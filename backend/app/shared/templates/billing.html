@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ title }} – {{ billing_no }}</title>
+<style>
+  :root { --red:#B3141B; --grey:#6D6E71; --line:#BFBFBF; --label:#F2F2F2; --ink:#262626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif; color:var(--ink); font-size:11pt; }
+  .page { width:297mm; min-height:210mm; background:#fff; padding:9mm 14mm 7mm; position:relative; display:flex; flex-direction:column; }
+  .letterhead img { width:56mm; display:block; }
+  .rule { border-top:2.2px solid var(--red); margin:5px 0 3mm; }
+  h1 { font:700 17pt Arial,sans-serif; text-align:center; margin:2mm 0 3mm; letter-spacing:.2px; }
+  h2 { font:700 10pt Arial,sans-serif; color:var(--red); letter-spacing:1px; border-bottom:1.5px solid var(--red); padding-bottom:2px; margin:0 0 2mm; }
+  table.details { width:100%; border-collapse:collapse; }
+  table.details th, table.details td { border:1px solid var(--line); padding:3px 9px; text-align:left; vertical-align:middle; height:6.2mm; }
+  table.details th { width:40mm; background:var(--label); font-size:10pt; color:#404040; }
+
+  table.bill { width:100%; border-collapse:collapse; table-layout:fixed; font-size:6.6pt; }
+  table.bill th, table.bill td { border:1px solid var(--line); padding:2px 1px; text-align:center; vertical-align:middle; overflow:hidden; }
+  table.bill th { background:var(--label); color:#404040; font-weight:700; line-height:1.15; font-family:Arial,sans-serif; }
+  table.bill th.grp { color:var(--red); letter-spacing:.8px; font-size:7pt; }
+  table.bill .g { border-left:1.5px solid #8c8c8c; }
+  table.bill .ge { border-right:1.5px solid #8c8c8c; }
+  table.bill thead th:last-child { border-right:1.5px solid #8c8c8c; }
+  table.bill tbody tr.b td { height:6mm; }
+  table.bill td.desc { text-align:left; padding:2px 4px; }
+
+  .lower { display:grid; grid-template-columns:40% 24% 1fr; gap:8mm; margin-top:4mm; align-items:start; }
+  table.summary { width:100%; border-collapse:collapse; }
+  table.summary th, table.summary td { border:1px solid var(--line); padding:2px 8px; vertical-align:middle; }
+  table.summary th { background:var(--label); color:#404040; font:700 8pt Arial,sans-serif; text-align:left; }
+  table.summary th.n { width:12%; text-align:center; }
+  table.summary th.l { width:56%; }
+  table.summary td { height:5.6mm; text-align:right; font:700 8.5pt Arial,sans-serif; }
+  table.summary tr.due th, table.summary tr.due td { height:11mm; border-top:1.5px solid var(--red); }
+  table.summary tr.due th { font-size:9pt; color:var(--ink); }
+  table.summary tr.due td { font:700 12pt Arial,sans-serif; text-align:center; }
+  .prep { margin-top:0; }
+  .prep table.details th { width:30mm; white-space:nowrap; }
+  .prep h2 { visibility:hidden; }
+  .lbl { font-weight:700; color:var(--grey); margin-bottom:1.5mm; }
+  .sigs { display:grid; grid-template-columns:1fr 1fr; gap:6mm; }
+  .sigs .line, .sigs .lbl { font-size:10pt; }
+  .sigs .lbl { margin-bottom:8mm; }
+  .sigs .line { border-top:1.3px solid #404040; padding-top:3px; line-height:1.3; }
+  .sigs .line + .lbl, .sigs .gap { margin-top:7mm; }
+  .sigs .gap { height:7mm; }
+  footer { margin-top:auto; border-top:1px solid var(--line); padding-top:5px; display:flex; justify-content:space-between; font:7.5pt Arial,sans-serif; color:var(--grey); }
+  @page { size:A4 landscape; margin:0; }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="letterhead"><img alt="Metal-Pro Industrial Products and Services" src="{{ letterhead_uri }}"></div>
+  <div class="rule"></div>
+  <table class="details">
+    <tr><th>Company Name</th><td>{{ client_name }}</td></tr>
+    <tr><th>Project</th><td>{{ project_subject }}</td></tr>
+    <tr><th>Location</th><td>{{ project_location or "—" }}</td></tr>
+    <tr><th>PO Number</th><td>{{ po_number or "—" }}</td></tr>
+  </table>
+  <h1>{{ title }}</h1>
+  <table class="bill">
+    <colgroup>{% for _ in range(19) %}<col>{% endfor %}</colgroup>
+    <thead>
+      <tr><th rowspan="2">ITEM</th><th rowspan="2">DESCRIPTION</th><th colspan="5" class="grp g">CONTRACT</th><th colspan="4" class="grp g">THIS PERIOD</th><th colspan="4" class="grp g">PREVIOUS</th><th colspan="4" class="grp g">TODATE</th></tr>
+      <tr><th class="g">QTY</th><th>UNIT</th><th>UNIT PRICE</th><th>TOTAL AMOUNT<br>VAT INC.</th><th>Weight (%)</th><th class="g">QTY</th><th>ACC(%)</th><th>AMOUNT<br>VAT INC.</th><th>Weight (%)</th><th class="g">QTY</th><th>ACC(%)</th><th>AMOUNT<br>VAT INC.</th><th>Weight (%)</th><th class="g">QTY</th><th>ACC(%)</th><th>AMOUNT</th><th class="ge">Weight (%)</th></tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr class="b">
+        <td>{{ row.item }}</td>
+        <td class="desc">{{ row.description }}</td>
+        <td class="g">{{ row.c_qty }}</td><td>{{ row.c_unit }}</td><td>{{ row.c_price }}</td><td>{{ row.c_amount }}</td><td>{{ row.c_weight }}</td>
+        <td class="g">{{ row.p_qty }}</td><td>{{ row.p_acc }}</td><td>{{ row.p_amount }}</td><td>{{ row.p_weight }}</td>
+        <td class="g">{{ row.v_qty }}</td><td>{{ row.v_acc }}</td><td>{{ row.v_amount }}</td><td>{{ row.v_weight }}</td>
+        <td class="g">{{ row.t_qty }}</td><td>{{ row.t_acc }}</td><td>{{ row.t_amount }}</td><td class="ge">{{ row.t_weight }}</td>
+      </tr>
+    {% endfor %}
+    {% for _ in range(pad_rows) %}
+      <tr class="b"><td></td><td></td><td class="g"></td><td></td><td></td><td></td><td></td><td class="g"></td><td></td><td></td><td></td><td class="g"></td><td></td><td></td><td></td><td class="g"></td><td></td><td></td><td class="ge"></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="lower">
+    <div>
+      <h2>SUMMARY</h2>
+      <table class="summary">
+        <tr><th class="n">1.0</th><th class="l">TOTAL ACCOMPLISHMENT TO DATE (VAT INC.)</th><td>{{ summary.accomplishment }}</td></tr>
+        <tr><th class="n">2.0</th><th class="l">RECOUPMENT OF DP</th><td>{{ summary.recoupment }}</td></tr>
+        {% for prior in summary.prior %}
+        <tr><th class="n">{{ prior.no }}</th><th class="l">{{ prior.label }}</th><td>{{ prior.amount }}</td></tr>
+        {% endfor %}
+        <tr class="due"><th class="n">5.0</th><th class="l">TOTAL AMOUNT DUE THIS BILLING<br>VAT INC.</th><td>{{ summary.due }}</td></tr>
+      </table>
+    </div>
+    <div class="prep">
+        <h2>.</h2>
+        <div class="lbl" style="margin-top:-1mm">Prepared by:</div>
+        <table class="details">
+          <tr><th>Name</th><td>{{ prepared_by.name or "" }}</td></tr>
+          <tr><th>Designation</th><td>{{ prepared_by.designation or "" }}</td></tr>
+          <tr><th>Company name</th><td>{{ prepared_by.company }}</td></tr>
+        </table>
+    </div>
+    <div class="sigs">
+      <div><div class="lbl">Evaluated by:</div><div class="line">{{ evaluated_by.name or "" }}</div><div class="gap"></div><div class="line">{{ evaluated_by.position }}<br>Metal-Pro</div></div>
+      <div><div class="lbl">Approved by:</div><div class="line">{{ approved_by.name or "" }}</div><div class="gap"></div><div class="line">{{ approved_by.position }}<br>Metal-Pro</div></div>
+    </div>
+  </div>
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ billing_no }} &nbsp;|&nbsp; Page 1 of 1</span></footer>
+</section>
+</body>
+</html>

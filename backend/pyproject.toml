@@ -1,0 +1,66 @@
+[project]
+name = "metal-pro-suite-backend"
+version = "0.1.0"
+description = "METAL PRO Suite — quotations, projects, BOM, billing, certificates"
+requires-python = ">=3.12"
+readme = "README.md"
+dependencies = [
+    "fastapi==0.115.*",
+    "uvicorn[standard]==0.34.*",
+    "pydantic==2.11.*",
+    "pydantic-settings==2.9.*",
+    "email-validator==2.2.*",
+    "sqlalchemy[asyncio]==2.0.*",
+    "asyncpg==0.30.*",
+    "alembic==1.15.*",
+    "redis==5.2.*",
+    "python-multipart==0.0.*",
+    "httpx==0.28.*",
+    "argon2-cffi==23.*",
+    "python-jose[cryptography]==3.4.*",
+    "pillow==13.*",
+]
+
+[project.optional-dependencies]
+pdf = ["playwright==1.*"]
+dev = [
+    "pytest==8.3.*",
+    "pytest-asyncio==0.26.*",
+    "pytest-cov==6.0.*",
+    "ruff==0.9.*",
+    "mypy==1.14.*",
+    "factory-boy==3.3.*",
+    "faker==33.*",
+    "aiosqlite==0.20.*",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM"]
+ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:anyio.*",
+    "ignore::DeprecationWarning:starlette.*",
+    "ignore::DeprecationWarning:fastapi.*",
+]

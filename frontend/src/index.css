@@ -1,0 +1,461 @@
+@import 'tailwindcss';
+
+/* Metal-Pro brand tokens (from the sample document formats) */
+@theme {
+  --color-brand: #b3141b;
+  --color-brand-dark: #8d1016;
+  --color-brand-light: #f8e9ea;
+  --color-steel: #6d6e71;
+  --color-ink: #262626;
+  --color-line: #bfbfbf;
+  --color-label: #f2f2f2;
+
+  --font-sans: 'Segoe UI', Calibri, Carlito, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #e9e9ec;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* ============================================================
+   Motion system — entrance, ambient and scroll-reveal animation.
+   All classes are plain CSS so they work anywhere in Tailwind.
+   Honors prefers-reduced-motion at the bottom of this file.
+   ============================================================ */
+
+@keyframes mps-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mps-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mps-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mps-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes mps-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes mps-float-tilt {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2.5deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1.5deg);
+  }
+}
+
+@keyframes mps-spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mps-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes mps-gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes mps-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  60%,
+  100% {
+    transform: translateX(320%) skewX(-18deg);
+  }
+}
+
+@keyframes mps-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes mps-dash-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+@keyframes mps-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mps-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* --- entrance utilities --- */
+.anim-fade-up {
+  animation: mps-fade-up 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.anim-fade {
+  animation: mps-fade 0.5s ease both;
+}
+.anim-slide-right {
+  animation: mps-slide-right 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.anim-scale-in {
+  animation: mps-scale-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.anim-rise {
+  animation: mps-rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.anim-grow-x {
+  transform-origin: left;
+  animation: mps-grow-x 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* stagger helpers: .anim-fade-up.delay-1 … delay-8 (70ms steps) */
+.delay-1 {
+  animation-delay: 0.07s;
+}
+.delay-2 {
+  animation-delay: 0.14s;
+}
+.delay-3 {
+  animation-delay: 0.21s;
+}
+.delay-4 {
+  animation-delay: 0.28s;
+}
+.delay-5 {
+  animation-delay: 0.35s;
+}
+.delay-6 {
+  animation-delay: 0.42s;
+}
+.delay-7 {
+  animation-delay: 0.49s;
+}
+.delay-8 {
+  animation-delay: 0.56s;
+}
+
+/* --- ambient motion --- */
+.anim-float {
+  animation: mps-float 6s ease-in-out infinite;
+}
+.anim-float-tilt {
+  animation: mps-float-tilt 7s ease-in-out infinite;
+}
+.anim-spin-slow {
+  animation: mps-spin-slow 26s linear infinite;
+}
+.anim-gradient-pan {
+  background-size: 220% 220%;
+  animation: mps-gradient-pan 14s ease infinite;
+}
+.anim-ping {
+  animation: mps-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* one-shot light sweep across the hero mockup */
+.sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.14) 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  animation: mps-sweep 6s ease-in-out 1.2s infinite;
+  pointer-events: none;
+}
+
+/* --- scroll reveal --- */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* --- surfaces --- */
+.lift {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    border-color 0.3s ease;
+}
+.lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px -18px rgb(15 15 20 / 0.4);
+}
+
+/* --- futuristic dashboard card ---
+   Gradient surface + faint dot-grid + a brand hairline across the top.
+   Hover feedback is light/colour only (HUD corner ticks + red glow) —
+   the card itself never moves. */
+.tech-card {
+  position: relative;
+  background-image:
+    radial-gradient(rgb(15 15 20 / 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, #ffffff 0%, #fafafb 100%),
+    linear-gradient(90deg, transparent, rgb(179 20 27 / 0.4), transparent);
+  background-size:
+    16px 16px,
+    100% 100%,
+    55% 1px;
+  background-position:
+    0 0,
+    0 0,
+    center top;
+  background-repeat: repeat, no-repeat, no-repeat;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+/* HUD corner ticks — top-left + bottom-right, fade in on hover */
+.tech-card::before,
+.tech-card::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(179 20 27 / 0.45);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.tech-card::before {
+  top: 8px;
+  left: 8px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.tech-card::after {
+  right: 8px;
+  bottom: 8px;
+  border-top: 0;
+  border-left: 0;
+}
+.tech-card:hover {
+  border-color: rgb(179 20 27 / 0.3);
+  box-shadow:
+    0 0 0 1px rgb(179 20 27 / 0.06),
+    0 14px 30px -18px rgb(179 20 27 / 0.45);
+}
+.tech-card:hover::before,
+.tech-card:hover::after {
+  opacity: 1;
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.05) 25%,
+    rgb(0 0 0 / 0.1) 50%,
+    rgb(0 0 0 / 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: mps-shimmer 1.5s linear infinite;
+}
+
+/* hero dot-grid backdrop with a soft vignette */
+.hero-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, #000 25%, transparent 78%);
+}
+
+/* dashed flow line between workflow steps */
+.flow-dash {
+  stroke-dasharray: 7 9;
+  animation: mps-dash-flow 1.6s linear infinite;
+}
+
+/* --- line-chart draw-in (landing insights section) ---
+   Paths declare pathLength="100", so a dasharray/offset of 100 covers the
+   whole line; the animation only starts once the parent Reveal is `.in`,
+   so charts draw when scrolled into view rather than on mount. */
+@keyframes mps-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.line-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.reveal.in .line-draw {
+  animation: mps-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+}
+.chart-area {
+  opacity: 0;
+}
+.reveal.in .chart-area {
+  animation: mps-fade 0.9s ease 0.7s forwards;
+}
+/* prior-year benchmark line — fades in slightly ahead of the area fill */
+.chart-fade {
+  opacity: 0;
+}
+.reveal.in .chart-fade {
+  animation: mps-fade 0.9s ease 0.55s forwards;
+}
+.chart-end {
+  opacity: 0;
+}
+.reveal.in .chart-end {
+  animation: mps-fade 0.5s ease 1.45s forwards;
+}
+.chart-dot {
+  opacity: 0;
+}
+.reveal.in .chart-dot {
+  animation: mps-scale-in 0.35s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* --- radar (spider-web) chart draw-in (dashboard) ---
+   Polygons scale out from the radar centre (230,120 in viewBox units) once
+   the parent Reveal is `.in`; the dashed "completed" web lands after the
+   filled one and the vertex dots pop in behind them. */
+@keyframes mps-radar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.radar-shape {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 230px 120px;
+}
+.reveal.in .radar-shape {
+  animation: mps-radar-in 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) 0.15s forwards;
+}
+.reveal.in .radar-shape.later {
+  animation-delay: 0.55s;
+}
+.radar-dot {
+  opacity: 0;
+  transform-box: view-box;
+}
+.reveal.in .radar-dot {
+  animation: mps-scale-in 0.35s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* --- progress bars grow when their Reveal enters the viewport --- */
+.bar-draw {
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.reveal.in .bar-draw {
+  animation: mps-grow-x 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

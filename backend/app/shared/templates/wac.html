@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Work Acceptance &amp; Warranty Certificate – {{ wac_no }}</title>
+<style>
+  :root { --red:#B3141B; --grey:#6D6E71; --line:#BFBFBF; --label:#F2F2F2; --ink:#262626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif; color:var(--ink); font-size:11pt; }
+  .page { width:210mm; min-height:297mm; background:#fff; padding:15mm 19mm 14mm; position:relative; display:flex; flex-direction:column; }
+  .letterhead img { width:78mm; display:block; }
+  .rule { border-top:2.2px solid var(--red); margin:8px 0 5mm; }
+  h1 { font:700 18pt Arial,sans-serif; text-align:center; margin:4mm 0 2px; letter-spacing:.2px; }
+  table.details { width:100%; border-collapse:collapse; }
+  table.details th, table.details td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:middle; }
+  table.details th { width:40mm; background:var(--label); font-size:10.5pt; color:#404040; }
+  .cert { margin:5mm 0 0; line-height:1.5; text-align:justify; }
+  footer { margin-top:auto; border-top:1px solid var(--line); padding-top:6px; display:flex; justify-content:space-between; font:7.5pt Arial,sans-serif; color:var(--grey); }
+  .sigs { display:grid; grid-template-columns:1fr 1fr; gap:16mm; margin-top:20mm; }
+  .sigs .lbl { font-weight:700; color:var(--grey); margin-bottom:3mm; }
+  .sigs .line { border-top:1.3px solid #404040; padding-top:4px; }
+  .sigs small { display:block; color:var(--grey); font-style:italic; font-size:9pt; }
+  .sigs .org { font-weight:700; min-height:2.9em; margin-bottom:14mm; line-height:1.4; }
+  .field { display:flex; align-items:flex-end; gap:8px; margin-top:7mm; }
+  .field b { color:var(--grey); font-weight:700; min-width:20mm; }
+  .field span.ln { flex:1; border-bottom:1.3px solid #404040; height:6mm; }
+  h1 { margin:10mm 0 9mm; font-size:17pt; }
+  table.details th { width:44mm; padding:11px 12px; font-size:10.5pt; }
+  table.details td { padding:11px 12px; }
+  table.details th small { display:block; font-weight:400; font-style:italic; color:#6D6E71; font-size:9pt; }
+  .cert { margin-top:12mm; font-size:11.5pt; }
+  @page { size:A4 portrait; margin:0; }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="letterhead"><img alt="Metal-Pro Industrial Products and Services" src="{{ letterhead_uri }}"></div>
+  <div class="rule"></div>
+  <h1>WORK ACCEPTANCE &amp; WARRANTY CERTIFICATE</h1>
+
+  <table class="details">
+    <tr><th>P.O. Number</th><td>{{ po_number or "—" }}</td></tr>
+    <tr><th>Scope of Supply<small>(Brief Description)</small></th><td>{{ scope_of_supply or "—" }}</td></tr>
+    <tr><th>Customer</th><td><strong>{{ customer_name }}</strong></td></tr>
+    <tr><th>Project</th><td><strong>{{ project_subject }}</strong></td></tr>
+    <tr><th>Network</th><td>{{ network_no or "—" }}</td></tr>
+    <tr><th>Location</th><td>{{ location or "—" }}</td></tr>
+    <tr><th>Warranty Period</th><td>{{ warranty_period }}</td></tr>
+  </table>
+
+  <p class="cert">This certificate acknowledges that the above has been satisfactorily completed as of <strong>{{ completion_date or "__________" }}</strong>.</p>
+
+  <div class="sigs">
+    <div>
+      <div class="lbl">Certified By:</div>
+      <div class="org">METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</div>
+      <div class="line"><strong>{{ certified_by_name or "ELMER E. DONATO" }}</strong>{% if certified_by_position %}<br>{{ certified_by_position }}{% elif not certified_by_name %}<br>General Manager, Metal-Pro{% endif %}<small>Signature over printed name</small></div>
+    </div>
+    <div>
+      <div class="lbl">Accepted By:</div>
+      <div class="org">{{ accepted_by_org or customer_name }}</div>
+      <div class="line">{% if accepted_by_name %}{{ accepted_by_name }}{% else %}<span class="ph">&nbsp;</span>{% endif %}<small>Signature over printed name and date</small></div>
+      <div class="field"><b>Name:</b><span class="ln">{{ accepted_by_name or "" }}</span></div>
+      <div class="field"><b>Position:</b><span class="ln">{{ accepted_by_position or "" }}</span></div>
+    </div>
+  </div>
+
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>Work Acceptance &amp; Warranty Certificate &nbsp;|&nbsp; {{ wac_no }}</span></footer>
+</section>
+</body>
+</html>

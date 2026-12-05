@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Certificate of Completion – {{ coc_no }}</title>
+<style>
+  :root { --red:#B3141B; --grey:#6D6E71; --line:#BFBFBF; --label:#F2F2F2; --ink:#262626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif; color:var(--ink); font-size:11pt; }
+  .page { width:297mm; min-height:210mm; background:#fff; padding:11mm 16mm 9mm; position:relative; display:flex; flex-direction:column; }
+  .letterhead img { width:62mm; display:block; }
+  .rule { border-top:2.2px solid var(--red); margin:8px 0 5mm; }
+  h1 { font:700 18pt Arial,sans-serif; text-align:center; margin:4mm 0 2px; letter-spacing:.2px; }
+  .coc-no { text-align:center; font:10pt Arial,sans-serif; color:var(--grey); margin-bottom:6mm; }
+  table.details { width:100%; border-collapse:collapse; }
+  table.details th, table.details td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:middle; }
+  table.details th { width:40mm; background:var(--label); font-size:10.5pt; color:#404040; }
+  .cert { margin:5mm 0 0; line-height:1.5; text-align:justify; }
+  h2 { font:700 10.5pt Arial,sans-serif; color:var(--red); letter-spacing:1px; border-bottom:1.5px solid var(--red); padding-bottom:3px; margin:8mm 0 3mm; }
+  .page.scope-page h2 { margin-top:0; }
+  .page:not(.scope-page) h2 { margin:5mm 0 2mm; }
+  .page > table.scope { margin-bottom:3mm; }
+  .scope { line-height:1.5; text-align:justify; }
+  .sigs { display:grid; grid-template-columns:1fr 1fr; gap:30mm; margin-top:8mm; }
+  .sigs .lbl { font-weight:700; color:var(--grey); margin-bottom:9mm; }
+  .sigs .line { border-top:1.3px solid #404040; padding-top:4px; }
+  .sigs small { display:block; color:var(--grey); font-style:italic; font-size:9pt; }
+  footer { margin-top:auto; border-top:1px solid var(--line); padding-top:6px; display:flex; justify-content:space-between; font:7.5pt Arial,sans-serif; color:var(--grey); }
+  .mini-head { border-bottom:2.2px solid var(--red); padding-bottom:5px; margin-bottom:4mm; }
+  .mini-head img { width:46mm; display:block; }
+  h3 { font:700 13pt Arial,sans-serif; margin:0 0 3px; }
+  .annex-sub { font-size:9.5pt; color:var(--grey); border-bottom:1.5px solid var(--red); padding-bottom:4px; margin-bottom:3mm; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:4mm 4mm; align-items:end; }
+  .grid.g8 { grid-template-columns:repeat(8,1fr); gap:3mm; }
+  .slot { border:1.5px dashed #B5B5B5; background:#FAFAFA; display:flex; align-items:flex-end; justify-content:center; color:var(--grey); font:8.5pt Arial,sans-serif; padding-bottom:4px; overflow:hidden; }
+  .slot.p { aspect-ratio:3/4; } .slot.l { aspect-ratio:4/3; }
+  .slot img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph { color:#7A7A7A; font-style:italic; font-weight:400; }
+  table.scope { width:100%; border-collapse:collapse; table-layout:fixed; }
+  table.scope th, table.scope td { border:1px solid var(--line); padding:6px 8px; vertical-align:middle; }
+  table.scope td.pic { padding:6px; text-align:center; }
+  table.scope th { background:var(--label); font-size:10pt; color:#404040; text-align:center; }
+  table.scope td.desc, table.scope td.rem { text-align:left; font-size:10.5pt; }
+  table.scope td.pic img { width:100%; height:44mm; object-fit:cover; display:block; }
+  .pic-box { border:1.5px dashed #B5B5B5; background:#FAFAFA; height:44mm; display:flex; align-items:center; justify-content:center; color:var(--grey); font:8.5pt Arial,sans-serif; }
+  h4.sub { font:700 10pt Arial,sans-serif; color:var(--red); letter-spacing:1px; margin:0 0 3mm; padding-bottom:2px; border-bottom:1px solid var(--line); }
+  h4.sub:not(:first-of-type) { margin-top:4mm; }
+  .annex-sigs { margin-top:6mm; }
+  .grid + h4.sub { margin-top:4mm; }
+  @page { size:A4 landscape; margin:0; }
+</style>
+</head>
+<body>
+{% macro scope_row(row) %}
+<tr>
+  <td class="desc">{{ row.description }}</td>
+  <td class="pic">{% if row.before_photo %}<img src="{{ row.before_photo }}" alt="">{% else %}<div class="pic-box">Before Photo</div>{% endif %}</td>
+  <td class="pic">{% if row.after_photo %}<img src="{{ row.after_photo }}" alt="">{% else %}<div class="pic-box">After Photo</div>{% endif %}</td>
+  <td class="rem">{{ row.remarks or "" }}</td>
+</tr>
+{% endmacro %}
+{% macro sigs_block(cls) %}
+<div class="sigs{{ " " + cls if cls }}">
+  <div><div class="lbl">Prepared By:</div><div class="line"><strong>{{ prepared_by_name or "Elmer Donato" }}</strong>{% if prepared_by_position %}<br>{{ prepared_by_position }}{% elif not prepared_by_name %}<br>General Manager, Metal-Pro{% endif %}<small>Signature over printed name</small></div></div>
+  <div><div class="lbl">Verified By:</div><div class="line">{% if verified_by_name %}{{ verified_by_name }}{% if verified_by_position %}<br>{{ verified_by_position }}{% endif %}{% else %}<span class="ph">&nbsp;</span>{% endif %}<small>Signature over printed name / Date</small></div></div>
+</div>
+{% endmacro %}
+
+<!-- PAGE 1: cover -->
+<section class="page">
+  <div class="letterhead"><img alt="Metal-Pro Industrial Products and Services" src="{{ letterhead_uri }}"></div>
+  <div class="rule"></div>
+  <h1>CERTIFICATE OF COMPLETION</h1>
+  <div class="coc-no">{{ coc_no }}</div>
+
+  <table class="details">
+    <tr><th>Customer</th><td><strong>{{ client_name }}</strong>{% if client_address %}<br>{{ client_address }}{% endif %}</td></tr>
+    <tr><th>COC No.</th><td><strong>{{ coc_no }}</strong></td></tr>
+    <tr><th>Date</th><td>{{ issue_date or "—" }}</td></tr>
+    <tr><th>Subject</th><td><strong>{{ subject }}</strong></td></tr>
+    <tr><th>Ref. PO No.</th><td><strong>{{ po_number or "—" }}</strong></td></tr>
+  </table>
+
+  <p class="cert">{% if certification_text %}{{ certification_text }}{% else %}This is to certify that as of <strong>{{ completion_date or "__________" }}</strong>, <strong>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</strong> has completed the Project <strong>&ldquo;{{ subject }}&rdquo;</strong>.{% endif %}</p>
+
+  <h2>SCOPE OF WORK</h2>
+  <table class="scope"><colgroup><col style="width:20%"><col style="width:29%"><col style="width:29%"><col style="width:22%"></colgroup><thead><tr><th>Work Description</th><th>Before (Picture)</th><th>After (Picture)</th><th>Remarks</th></tr></thead><tbody>
+  {% if scope_rows %}{{ scope_row(scope_rows[0]) }}{% else %}<tr><td class="desc"><span class="ph">[Work Description]</span></td><td class="pic"><div class="pic-box">Before Photo</div></td><td class="pic"><div class="pic-box">After Photo</div></td><td class="rem"></td></tr>{% endif %}
+  </tbody></table>
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page 1 of 3</span></footer>
+</section>
+
+<!-- PAGE 2: scope continuation + signatures -->
+<section class="page scope-page">
+  <div class="mini-head"><img alt="Metal-Pro" src="{{ letterhead_uri }}"></div>
+  <h2>SCOPE OF WORK</h2>
+  <table class="scope"><colgroup><col style="width:20%"><col style="width:29%"><col style="width:29%"><col style="width:22%"></colgroup><thead><tr><th>Work Description</th><th>Before (Picture)</th><th>After (Picture)</th><th>Remarks</th></tr></thead><tbody>
+  {% for row in scope_rows[1:] %}{{ scope_row(row) }}{% else %}<tr><td class="desc"></td><td class="pic"><div class="pic-box">Before Photo</div></td><td class="pic"><div class="pic-box">After Photo</div></td><td class="rem"></td></tr>{% endfor %}
+  </tbody></table>
+
+  {{ sigs_block("") }}
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page 2 of 3</span></footer>
+</section>
+
+<!-- PAGE 3: Annex A photo documentation -->
+<section class="page">
+  <div class="mini-head"><img alt="Metal-Pro" src="{{ letterhead_uri }}"></div>
+  <h3>ANNEX A &ndash; PHOTO DOCUMENTATION</h3>
+  <div class="annex-sub">{{ subject }} &nbsp;|&nbsp; {{ coc_no }}</div>
+
+  <h4 class="sub">FACILITY / AREA PHOTOS</h4>
+  <div class="grid">
+  {% for i in range(4) %}
+    {% set uri = facility_photos[i] if facility_photos|length > i else none %}
+    <div class="slot l">{% if uri %}<img src="{{ uri }}" alt="">{% else %}<span>Facility / Area Photo {{ i + 1 }}</span>{% endif %}</div>
+  {% endfor %}
+  </div>
+
+  <h4 class="sub">INSTALLATION PHOTOS</h4>
+  <div class="grid g8">
+  {% for i in range(8) %}
+    {% set uri = installation_photos[i] if installation_photos|length > i else none %}
+    <div class="slot p">{% if uri %}<img src="{{ uri }}" alt="">{% else %}<span>Photo {{ i + 1 }}</span>{% endif %}</div>
+  {% endfor %}
+  </div>
+
+  {{ sigs_block("annex-sigs") }}
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page 3 of 3</span></footer>
+</section>
+</body>
+</html>
