@@ -22,18 +22,13 @@ export function Icon({ d, className = 'h-4 w-4' }: { d: ReactNode; className?: s
 export function Chip({
   children,
   className = '',
-  dark = false,
 }: {
   children: ReactNode
   className?: string
-  /** chip on a dark surface (HUD chart panels) */
-  dark?: boolean
 }) {
   return (
     <span
-      className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] ${
-        dark ? 'bg-white/10 text-white/55' : 'bg-label text-steel'
-      } ${className}`}
+      className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] bg-label text-steel ${className}`}
     >
       {children}
     </span>
@@ -45,29 +40,18 @@ export function PanelHead({
   icon,
   title,
   right,
-  dark = false,
 }: {
   icon: ReactNode
   title: string
   right?: ReactNode
-  /** heading on a dark surface (HUD chart panels) */
-  dark?: boolean
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-2.5">
-        <span
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition group-hover:bg-brand-light group-hover:text-brand ${
-            dark ? 'bg-white/10 text-white/70' : 'bg-label text-steel'
-          }`}
-        >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-label text-steel transition group-hover:bg-brand-light group-hover:text-brand">
           <Icon d={icon} />
         </span>
-        <h2
-          className={`truncate text-[13px] font-bold uppercase tracking-wider ${
-            dark ? 'text-white' : 'text-ink'
-          }`}
-        >
+        <h2 className="truncate text-[13px] font-bold uppercase tracking-wider text-ink">
           {title}
         </h2>
       </span>
