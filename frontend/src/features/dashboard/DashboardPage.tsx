@@ -496,9 +496,15 @@ export function DashboardPage() {
                 right={
                   <button
                     onClick={() => navigate('/projects')}
-                    className="text-xs font-semibold text-brand transition hover:underline"
+                    className="group/va inline-flex items-center gap-1 text-xs font-semibold text-brand transition hover:text-brand-dark"
                   >
-                    View all →
+                    View all
+                    <span
+                      className="transition-transform duration-200 group-hover/va:translate-x-1"
+                      aria-hidden
+                    >
+                      →
+                    </span>
                   </button>
                 }
               />
@@ -511,6 +517,19 @@ export function DashboardPage() {
                   onRowClick={(p) => navigate(`/projects/${p.id}`)}
                   emptyMessage="No projects yet — create one from the Projects page."
                 />
+              </div>
+              {/* live footer strip */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3 text-[11px]">
+                <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-steel">
+                  <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                    <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  </span>
+                  Live · refreshes 15s
+                </span>
+                <span className="font-mono font-bold tabular-nums text-ink">
+                  Showing {Math.min(8, projects.length)} of {projects.length}
+                </span>
               </div>
             </div>
           </Reveal>
@@ -537,24 +556,42 @@ export function DashboardPage() {
                     label="Billed of contract"
                     amount={billedCents}
                     base={contractCents}
-                    barClass="bg-brand"
+                    barClass="bg-gradient-to-r from-[#b3141b] to-[#ef3b3f]"
+                    dotClass="bg-[#ef3b3f]"
+                    delay={0.1}
                   />
                   <ArBar
                     label="Collected of billed"
                     amount={collectedCents}
                     base={billedCents}
-                    barClass="bg-emerald-500"
+                    barClass="bg-gradient-to-r from-emerald-500 to-teal-400"
+                    dotClass="bg-emerald-500"
+                    delay={0.22}
                   />
-                  <div className="flex items-center justify-between rounded-xl bg-[#141519] px-4 py-3 text-white">
-                    <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10">
-                        <Icon d={ICON_WALLET} className="h-3.5 w-3.5" />
+                  {/* outstanding balance — dark HUD strip with a slow pan + live ping */}
+                  <div
+                    className="anim-fade-up relative overflow-hidden rounded-xl bg-[#141519] px-4 py-3.5 text-white"
+                    style={{ animationDelay: '0.34s' }}
+                  >
+                    <span
+                      className="anim-gradient-pan absolute inset-0 bg-[radial-gradient(ellipse_at_10%_50%,rgb(179_20_27/0.55),transparent_65%)]"
+                      aria-hidden
+                    />
+                    <div className="relative flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-white/60">
+                        <span className="relative flex h-7 w-7 items-center justify-center rounded-md bg-white/10">
+                          <Icon d={ICON_WALLET} className="h-4 w-4" />
+                          <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2" aria-hidden>
+                            <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-amber-400" />
+                            <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+                          </span>
+                        </span>
+                        Outstanding balance
                       </span>
-                      Outstanding balance
-                    </span>
-                    <span className="text-lg font-extrabold tabular-nums">
-                      {formatCurrency(centsToString(outstandingCents))}
-                    </span>
+                      <span className="font-mono text-lg font-extrabold tabular-nums">
+                        {formatCurrency(centsToString(outstandingCents))}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -583,35 +620,72 @@ export function DashboardPage() {
               ) : pipeline.length === 0 ? (
                 <p className="mt-3 text-sm text-steel">No projects yet.</p>
               ) : (
-                <div className="mt-4 space-y-3">
-                  {pipeline.map((s, i) => (
-                    <div key={s.status} className="flex items-center gap-3">
-                      <span className="flex w-24 shrink-0 items-center gap-1.5 truncate text-xs font-medium capitalize text-ink">
+                <>
+                  <div className="mt-3 space-y-0.5">
+                    {pipeline.map((s, i) => {
+                      const color = PIPELINE_COLORS[s.status] ?? 'bg-steel'
+                      return (
+                        <div
+                          key={s.status}
+                          className="anim-fade-up flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-label/70"
+                          style={{ animationDelay: `${0.08 + i * 0.08}s` }}
+                        >
+                          <span className="flex w-24 shrink-0 items-center gap-2 truncate text-xs font-medium capitalize text-ink">
+                            {/* halo dot — soft ring behind the solid core */}
+                            <span className="relative flex h-3 w-3 shrink-0 items-center justify-center">
+                              <span
+                                className={`absolute h-3 w-3 rounded-full ${color} opacity-25`}
+                                aria-hidden
+                              />
+                              <span
+                                className={`relative h-1.5 w-1.5 rounded-full ${color} ring-2 ring-white`}
+                                aria-hidden
+                              />
+                            </span>
+                            {s.status.replace('_', ' ')}
+                          </span>
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-label">
+                            <div
+                              className={`bar-draw h-full rounded-full ${color}`}
+                              style={{
+                                width: `${(s.count / pipelineMax) * 100}%`,
+                                animationDelay: `${0.15 + i * 0.12}s`,
+                              }}
+                            />
+                          </div>
+                          <span className="w-5 text-right font-mono text-xs font-bold tabular-nums text-ink">
+                            {s.count}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {/* summary footer */}
+                  <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-3 text-[11px]">
+                    <span className="flex items-center gap-3 text-steel">
+                      <span className="flex items-center gap-1.5">
                         <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            PIPELINE_COLORS[s.status] ?? 'bg-steel'
-                          }`}
+                          className="h-1.5 w-1.5 rounded-full bg-purple-500"
                           aria-hidden
                         />
-                        {s.status.replace('_', ' ')}
+                        {pipeline
+                          .filter((s) => ['quoting', 'awarded', 'in_progress'].includes(s.status))
+                          .reduce((n, s) => n + s.count, 0)}{' '}
+                        in motion
                       </span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-label">
-                        <div
-                          className={`bar-draw h-full rounded-full ${
-                            PIPELINE_COLORS[s.status] ?? 'bg-steel'
-                          }`}
-                          style={{
-                            width: `${(s.count / pipelineMax) * 100}%`,
-                            animationDelay: `${0.15 + i * 0.12}s`,
-                          }}
+                      <span className="flex items-center gap-1.5">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                          aria-hidden
                         />
-                      </div>
-                      <span className="w-5 text-right text-xs font-bold tabular-nums text-ink">
-                        {s.count}
+                        {pipeline.find((s) => s.status === 'completed')?.count ?? 0} completed
                       </span>
-                    </div>
-                  ))}
-                </div>
+                    </span>
+                    <span className="font-mono font-bold tabular-nums text-ink">
+                      {pipelineMax} peak
+                    </span>
+                  </div>
+                </>
               )}
             </div>
           </Reveal>
@@ -626,9 +700,22 @@ export function DashboardPage() {
                   <div className="skeleton h-9 w-full rounded-lg" />
                 </div>
               ) : pending === 0 ? (
-                <p className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-600">
-                  <Icon d={<path d="m5 13 4 4L19 7" />} className="h-4 w-4" />
-                  All caught up.
+                <p className="anim-fade-up mt-4 flex items-center gap-3 text-sm font-medium text-emerald-600">
+                  <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 ring-1 ring-emerald-200">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path className="check-draw" d="m5 13 4 4L19 7" />
+                    </svg>
+                  </span>
+                  All caught up — nothing needs you right now.
                 </p>
               ) : (
                 <div className="mt-3 space-y-2">
@@ -637,6 +724,7 @@ export function DashboardPage() {
                       count={draftQuotations}
                       label="quotation drafts to issue"
                       tone="bg-amber-50 text-amber-700 border-amber-200"
+                      delay={0.08}
                       onClick={() => navigate('/projects')}
                     />
                   )}
@@ -645,6 +733,7 @@ export function DashboardPage() {
                       count={issuedBillings}
                       label="billings awaiting approval"
                       tone="bg-blue-50 text-blue-700 border-blue-200"
+                      delay={0.18}
                       onClick={() => navigate('/projects')}
                     />
                   )}
@@ -662,9 +751,15 @@ export function DashboardPage() {
                 right={
                   <button
                     onClick={() => navigate('/clients')}
-                    className="text-xs font-semibold text-brand transition hover:underline"
+                    className="group/va inline-flex items-center gap-1 text-xs font-semibold text-brand transition hover:text-brand-dark"
                   >
-                    View all →
+                    View all
+                    <span
+                      className="transition-transform duration-200 group-hover/va:translate-x-1"
+                      aria-hidden
+                    >
+                      →
+                    </span>
                   </button>
                 }
               />
@@ -673,23 +768,37 @@ export function DashboardPage() {
               ) : (
                 <ul className="mt-2 divide-y divide-line/60">
                   {clients.map((c, i) => (
-                    <li
-                      key={c.id}
-                      onClick={() => navigate('/clients')}
-                      className="group flex cursor-pointer items-center gap-3 py-2.5"
-                      style={{ animationDelay: `${0.1 + i * 0.07}s` }}
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand transition group-hover:bg-brand group-hover:text-white">
-                        {c.name.slice(0, 1).toUpperCase()}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-ink transition group-hover:text-brand">
-                          {c.name}
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/clients')}
+                        className="anim-fade-up group flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-label/70"
+                        style={{ animationDelay: `${0.1 + i * 0.07}s` }}
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-sm font-bold text-brand ring-1 ring-brand/15 transition group-hover:bg-brand group-hover:text-white group-hover:ring-brand/40">
+                          {c.name.slice(0, 1).toUpperCase()}
                         </span>
-                        <span className="block font-mono text-[11px] text-steel">
-                          {c.client_code}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-ink transition group-hover:text-brand">
+                            {c.name}
+                          </span>
+                          <span className="block font-mono text-[11px] text-steel">
+                            {c.client_code}
+                          </span>
                         </span>
-                      </span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-4 w-4 shrink-0 -translate-x-1 text-steel opacity-0 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden
+                        >
+                          <path d="M9 6l6 6-6 6" />
+                        </svg>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -709,24 +818,28 @@ const KPI_TONES = {
     accent: 'from-[#b3141b] to-[#ef3b3f]',
     hover: 'hover:border-[#ef3b3f]/45',
     dot: 'bg-[#ef3b3f]',
+    ghost: 'text-[#ef3b3f]',
     glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(239,59,63,0.65)]',
   },
   blue: {
     accent: 'from-blue-600 to-sky-400',
     hover: 'hover:border-blue-400/50',
     dot: 'bg-blue-500',
+    ghost: 'text-blue-500',
     glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(14,165,233,0.65)]',
   },
   amber: {
     accent: 'from-amber-500 to-orange-400',
     hover: 'hover:border-amber-400/50',
     dot: 'bg-amber-500',
+    ghost: 'text-amber-500',
     glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(245,158,11,0.65)]',
   },
   purple: {
     accent: 'from-purple-600 to-fuchsia-400',
     hover: 'hover:border-purple-400/50',
     dot: 'bg-purple-500',
+    ghost: 'text-purple-500',
     glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)]',
   },
 } as const
@@ -753,8 +866,26 @@ function Kpi({
     <div
       className={`tech-card group anim-fade-up delay-${delay} overflow-hidden rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] ${t.hover}`}
     >
-      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.accent}`} aria-hidden />
-      <div className="flex items-start justify-between gap-3">
+      {/* accent hairline with a slow light sweep */}
+      <span
+        className={`sweep-thin absolute inset-x-0 top-0 h-1.5 overflow-hidden bg-gradient-to-r ${t.accent}`}
+        aria-hidden
+      />
+      {/* ghost watermark — the tile's own icon, floating very faintly */}
+      <svg
+        viewBox="0 0 24 24"
+        className={`anim-float absolute -bottom-5 -right-4 h-28 w-28 ${t.ghost} opacity-[0.07]`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.1}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        {icon}
+      </svg>
+
+      <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-steel">
             {label}
@@ -762,25 +893,37 @@ function Kpi({
           <div className="mt-2.5 text-[26px] font-extrabold leading-none tracking-tight text-ink">
             {loading ? <span className="skeleton inline-block h-8 w-24 rounded" /> : value}
           </div>
+          {/* growing brand underline */}
+          <span
+            className={`anim-grow-x mt-2.5 block h-0.5 w-12 rounded-full bg-gradient-to-r ${t.accent}`}
+            aria-hidden
+          />
           <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-steel">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${t.dot}`} aria-hidden />
             <span className="truncate">{sub}</span>
           </div>
         </div>
-        <span
-          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${t.accent} text-white shadow-md shadow-black/10 transition duration-300 ${t.glow}`}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* icon tile with a soft tone halo behind it */}
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center">
+          <span
+            className={`absolute -inset-1.5 rounded-2xl bg-gradient-to-br ${t.accent} opacity-25 blur`}
+            aria-hidden
+          />
+          <span
+            className={`relative flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${t.accent} text-white shadow-md shadow-black/10 transition duration-300 ${t.glow}`}
           >
-            {icon}
-          </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {icon}
+            </svg>
+          </span>
         </span>
       </div>
     </div>
@@ -792,27 +935,42 @@ function ArBar({
   amount,
   base,
   barClass,
+  dotClass,
+  delay,
 }: {
   label: string
   amount: bigint
   base: bigint
   barClass: string
+  dotClass: string
+  /** seconds of entrance stagger */
+  delay: number
 }) {
   const pct = base > 0n ? Number((amount * 10000n) / base) / 100 : 0
   return (
-    <div>
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="text-steel">{label}</span>
-        <span className="font-semibold tabular-nums text-ink">
-          {formatCurrency(centsToString(amount))}
-          <span className="ml-1.5 text-xs font-normal text-steel">{pct.toFixed(1)}%</span>
+    <div className="anim-fade-up" style={{ animationDelay: `${delay}s` }}>
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="flex min-w-0 items-center gap-2 text-steel">
+          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden />
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="font-semibold tabular-nums text-ink">
+            {formatCurrency(centsToString(amount))}
+          </span>
+          <span className="rounded bg-label px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-steel">
+            {pct.toFixed(1)}%
+          </span>
         </span>
       </div>
-      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-label">
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-label">
         <div
-          className={`bar-draw h-full rounded-full ${barClass}`}
+          className={`bar-draw relative h-full rounded-full ${barClass}`}
           style={{ width: `${Math.min(100, pct)}%` }}
-        />
+        >
+          {/* glossy highlight along the top of the bar */}
+          <span className="absolute inset-x-0 top-0 h-1/2 rounded-full bg-white/30" aria-hidden />
+        </div>
       </div>
     </div>
   )
@@ -822,28 +980,35 @@ function PendingRow({
   count,
   label,
   tone,
+  delay,
   onClick,
 }: {
   count: number
   label: string
   tone: string
+  /** seconds of entrance stagger */
+  delay: number
   onClick: () => void
 }) {
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:shadow-md ${tone}`}
+      className={`anim-fade-up group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:shadow-md ${tone}`}
+      style={{ animationDelay: `${delay}s` }}
     >
-      <span className="text-lg font-extrabold tabular-nums">{count}</span>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/70 text-base font-extrabold tabular-nums shadow-sm">
+        {count}
+      </span>
       <span className="flex-1 text-xs font-medium">{label}</span>
       <svg
         viewBox="0 0 24 24"
-        className="h-4 w-4 opacity-60"
+        className="h-4 w-4 shrink-0 opacity-40 transition duration-200 group-hover:translate-x-1 group-hover:opacity-90"
         fill="none"
         stroke="currentColor"
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden
       >
         <path d="M9 6l6 6-6 6" />
       </svg>
