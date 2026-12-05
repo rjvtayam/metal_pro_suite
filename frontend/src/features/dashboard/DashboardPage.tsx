@@ -258,11 +258,13 @@ export function DashboardPage() {
   })).filter((s) => s.count > 0)
   const pipelineMax = Math.max(1, ...pipeline.map((s) => s.count))
 
-  /* ---- live analytics: spider coverage + cumulative flow ---- */
+  /* ---- live analytics: spider coverage + cumulative flow ----
+     colours are the bright dark-surface variants of the brand palette
+     (shared by both HUD charts so the two stay tied together) */
   const radarAxes: RadarAxis[] = [
     {
       label: 'Inquiry',
-      color: '#64748b',
+      color: '#94a3b8',
       total: projects.length,
       done: projects.filter((p) =>
         ['quoting', 'awarded', 'in_progress', 'completed'].includes(p.status),
@@ -270,25 +272,25 @@ export function DashboardPage() {
     },
     {
       label: 'Quotation',
-      color: '#b3141b',
+      color: '#ef3b3f',
       total: quotations.length,
       done: quotations.filter((q) => q.status === 'accepted').length,
     },
-    { label: 'BOM', color: '#2563eb', total: boms.length, done: boms.filter((b) => b.status === 'released').length },
-    { label: 'COC', color: '#059669', total: cocs.length, done: cocs.filter((c) => c.status === 'signed').length },
-    { label: 'Warranty', color: '#7c3aed', total: wacs.length, done: wacs.filter((w) => w.status === 'signed').length },
+    { label: 'BOM', color: '#3b82f6', total: boms.length, done: boms.filter((b) => b.status === 'released').length },
+    { label: 'COC', color: '#10b981', total: cocs.length, done: cocs.filter((c) => c.status === 'signed').length },
+    { label: 'Warranty', color: '#8b5cf6', total: wacs.length, done: wacs.filter((w) => w.status === 'signed').length },
     {
       label: 'Billing',
-      color: '#d97706',
+      color: '#f59e0b',
       total: billings.length,
       done: billings.filter((b) => ['approved', 'paid'].includes(b.status)).length,
     },
   ]
   const flowSeries: FlowSeries[] = [
-    { label: 'Inquiry', color: '#64748b', values: cumulative(projects) },
-    { label: 'Quotation', color: '#b3141b', values: cumulative(quotations) },
-    { label: 'BOM', color: '#2563eb', values: cumulative(boms) },
-    { label: 'COC', color: '#059669', values: cumulative(cocs) },
+    { label: 'Inquiry', color: '#94a3b8', values: cumulative(projects) },
+    { label: 'Quotation', color: '#ef3b3f', values: cumulative(quotations) },
+    { label: 'BOM', color: '#3b82f6', values: cumulative(boms) },
+    { label: 'COC', color: '#10b981', values: cumulative(cocs) },
   ]
 
   const firstName = (user?.full_name ?? '').split(' ')[0] || 'there'
@@ -434,12 +436,13 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Reveal className="h-full">
-            <div className="tech-card group h-full rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+            <div className="tech-card tech-card-dark group h-full rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
               <PanelHead
+                dark
                 icon={ICON_FLOW}
                 title="Document flow"
                 right={
-                  <Chip>cumulative · 14 days</Chip>
+                  <Chip dark>cumulative · 14 days</Chip>
                 }
               />
               <div className="mt-4">
@@ -453,12 +456,13 @@ export function DashboardPage() {
           </Reveal>
 
           <Reveal delay={90} className="h-full">
-            <div className="tech-card group h-full rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+            <div className="tech-card tech-card-dark group h-full rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
               <PanelHead
+                dark
                 icon={ICON_RADAR}
                 title="Module coverage"
                 right={
-                  <Chip>live counts</Chip>
+                  <Chip dark>live counts</Chip>
                 }
               />
               <div className="mt-4">
