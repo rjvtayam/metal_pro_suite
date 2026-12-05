@@ -1,19 +1,18 @@
 /**
- * Dashboard analytics — Chart.js (react-chartjs-2), dark HUD theme matching
- * the reference design: near-black panels, gradient-filled smooth curves with
- * hollow ringed points, radio-dot legends, and a dotted-grid radar with
- * boxed legend chips stacked on the left.
+ * Dashboard analytics — Chart.js (react-chartjs-2), dark HUD theme.
  *
- *  * ModuleRadar — spider-web coverage of the six pipeline modules
- *    (all records vs. completed, straight off the live queries).
- *  * FlowChart   — cumulative line comparison across inquiry, quotation,
- *    BOM and COC over the trailing 14 days.
+ *  * FlowChart   — a KPI legend strip (dot + label + live total per series)
+ *    over a gradient-filled cumulative line chart with neon-glow strokes
+ *    and hollow ringed points, across the trailing 14 days.
+ *  * ModuleRadar — dotted-grid spider chart beside a per-module coverage
+ *    readout panel (swatch + done/total + progress bar per module), with
+ *    boxed series chips and scale readout underneath.
  *
- * Both are live: DashboardPage refetches every 15 s and Chart.js re-renders
- * with its built-in transitions. Hover gives index tooltips (every series at
- * the hovered day / module) in the dark METAL PRO tooltip theme; the HTML
- * legends keep the live totals. The radar draws its per-axis counts in each
- * axis colour via a small plugin, and reduced-motion users get static charts.
+ * Both cards flex-fill: the chart canvas grows to the card's stretched
+ * height so no dead space is left at the bottom. DashboardPage refetches
+ * every 15 s and Chart.js re-renders with its built-in transitions. Hover
+ * gives index tooltips in the dark METAL PRO tooltip theme, and
+ * reduced-motion users get static charts.
  */
 import {
   Chart as ChartJS,
@@ -41,7 +40,7 @@ ChartJS.register(
 /**
  * Chart.js 4.x omits `border` from `RadialLinearScaleOptions` even though the
  * runtime radar scale reads `options.border` for its rings (the shared `scale`
- * defaults define `border: { dash: [] }`). Reopen the option so the dotted
+ * defaults define `border: { dash: [] } }`). Reopen the option so the dotted
  * radar grid type-checks; cartesian scales already declare the same member.
  */
 declare module 'chart.js' {
@@ -107,11 +106,44 @@ function areaGradient(chart: ChartJS, color: string): string | CanvasGradient {
   return g
 }
 
+/** Neon glow on dataset strokes — the HUD signature. Balanced save/restore. */
+const lineGlow: Plugin<'line'> = {
+  id: 'datasetGlow',
+  beforeDatasetDraw(chart, args) {
+    const ctx = chart.ctx
+    ctx.save()
+    const border = chart.data.datasets[args.index]?.borderColor
+    if (typeof border === 'string') {
+      ctx.shadowColor = withAlpha(border, 0.5)
+      ctx.shadowBlur = 7
+    }
+  },
+  afterDatasetDraw(chart) {
+    chart.ctx.restore()
+  },
+}
+
+const radarGlow: Plugin<'radar'> = {
+  id: 'datasetGlow',
+  beforeDatasetDraw(chart, args) {
+    const ctx = chart.ctx
+    ctx.save()
+    const border = chart.data.datasets[args.index]?.borderColor
+    if (typeof border === 'string') {
+      ctx.shadowColor = withAlpha(border, 0.45)
+      ctx.shadowBlur = 6
+    }
+  },
+  afterDatasetDraw(chart) {
+    chart.ctx.restore()
+  },
+}
+
 /* --------------------------------------------------------------- radar */
 
 export function ModuleRadar({ axes, loading }: { axes: RadarAxis[]; loading: boolean }) {
   if (loading && axes.every((a) => a.total === 0)) {
-    return <div className="skeleton-dark h-[236px] w-full rounded-xl" />
+    return <div className="skeleton-dark h-full min-h-[260px] w-full rounded-xl" />
   }
 
   const maxTotal = Math.max(1, ...axes.map((a) => a.total))
@@ -126,7 +158,7 @@ export function ModuleRadar({ axes, loading }: { axes: RadarAxis[]; loading: boo
         label: 'All records',
         data: axes.map((a) => a.total),
         borderColor: '#ef3b3f',
-        backgroundColor: 'rgba(239, 59, 63, 0.18)',
+        backgroundColor: 'rgba(239, 59, 63, 0.2)',
         borderWidth: 2.5,
         pointBackgroundColor: SURFACE,
         pointBorderColor: '#ef3b3f',
@@ -174,42 +206,19 @@ export function ModuleRadar({ axes, loading }: { axes: RadarAxis[]; loading: boo
           backdropColor: 'transparent',
         },
         /* dotted rings + dotted spokes — the reference radar grid */
-        border: { dash: [1.5, 5] },
+        border: { dash: [2, 4] },
         grid: {
           color: (ctx) =>
-            ctx.tick.value === scaleMax ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.13)',
+            ctx.tick.value === scaleMax ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.16)',
         },
-        angleLines: { color: 'rgba(255,255,255,0.16)', borderDash: [2, 4] },
+        angleLines: { color: 'rgba(255,255,255,0.18)', borderDash: [2, 4] },
         pointLabels: {
           color: '#e8e8ec',
           font: { family: MONO, size: 10.5, weight: 'bold' },
-          /* room between the polygon and the label for the coloured count */
-          padding: 22,
+          /* snug to the polygon — the counts live in the readout panel */
+          padding: 14,
         },
       },
-    },
-  }
-
-  /* live per-axis totals drawn in each axis colour, just outside the polygon */
-  const axisCounts: Plugin<'radar'> = {
-    id: 'axisCounts',
-    afterDatasetsDraw(chart) {
-      const scale = chart.scales.r as RadialLinearScale | undefined
-      if (!scale) return
-      const center = scale.getPointPosition(0, 0)
-      const ctx = chart.ctx
-      ctx.save()
-      ctx.textBaseline = 'middle'
-      for (let i = 0; i < axes.length; i++) {
-        const pos = scale.getPointPosition(i, scale.drawingArea + 12)
-        const dx = pos.x - center.x
-        const dy = pos.y - center.y
-        ctx.textAlign = Math.abs(dy) > Math.abs(dx) ? 'center' : dx > 0 ? 'left' : 'right'
-        ctx.fillStyle = axes[i].color
-        ctx.font = `800 12px ${MONO}`
-        ctx.fillText(String(axes[i].total), pos.x, pos.y)
-      }
-      ctx.restore()
     },
   }
 
@@ -218,34 +227,72 @@ export function ModuleRadar({ axes, loading }: { axes: RadarAxis[]; loading: boo
     .join('; ')}`
 
   return (
-    <div className="flex gap-3">
-      {/* boxed legend chips, stacked on the left */}
-      <div className="flex w-[156px] shrink-0 flex-col justify-center gap-2">
-        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1.5">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-[3px] border-2 border-[#ef3b3f] bg-[#ef3b3f]/40" />
-          <span className="truncate text-[10px] font-bold uppercase tracking-wider text-white/55">
-            All records
-          </span>
-          <span className="ml-auto font-mono text-xs font-bold tabular-nums text-white">
-            {sumTotal}
-          </span>
+    <div className="flex h-full min-h-[260px] flex-col">
+      <div className="flex min-h-0 flex-1 gap-3">
+        {/* per-module coverage readout */}
+        <div className="flex w-[188px] shrink-0 flex-col rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/40">
+              Coverage
+            </span>
+            <span className="font-mono text-[10px] font-bold tabular-nums text-white/70">
+              {sumDone}/{sumTotal}
+            </span>
+          </div>
+          <div className="mt-3 flex flex-1 flex-col justify-between gap-2.5">
+            {axes.map((a) => {
+              const pct = a.total > 0 ? Math.round((a.done / a.total) * 100) : 0
+              return (
+                <div key={a.label} className={a.total === 0 ? 'opacity-45' : ''}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: a.color }}
+                    />
+                    <span className="truncate text-[10px] font-bold uppercase tracking-wider text-white/60">
+                      {a.label}
+                    </span>
+                    <span className="ml-auto font-mono text-[11px] font-bold tabular-nums text-white">
+                      {a.done}/{a.total}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-500"
+                      style={{ width: `${pct}%`, backgroundColor: a.color }}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1.5">
-          <span className="h-0 w-3 shrink-0 border-t-2 border-dashed border-white/75" />
-          <span className="truncate text-[10px] font-bold uppercase tracking-wider text-white/55">
-            Completed
-          </span>
-          <span className="ml-auto font-mono text-xs font-bold tabular-nums text-white">
-            {sumDone}
-          </span>
+
+        {/* dotted-grid spider chart */}
+        <div className="relative min-w-0 flex-1" role="img" aria-label={aria}>
+          <Radar data={data} options={options} plugins={[radarGlow]} />
         </div>
-        <p className="px-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white/35">
-          scale 0–{scaleMax}
-        </p>
       </div>
 
-      <div className="h-[244px] min-w-0 flex-1" role="img" aria-label={aria}>
-        <Radar data={data} options={options} plugins={[axisCounts]} />
+      {/* boxed series chips + scale readout */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/55">
+          <span className="h-2.5 w-2.5 rounded-[3px] border-2 border-[#ef3b3f] bg-[#ef3b3f]/40" />
+          All records
+          <span className="font-mono text-[11px] font-bold tabular-nums text-white">
+            {sumTotal}
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/55">
+          <span className="h-0 w-3 border-t-2 border-dashed border-white/75" />
+          Completed
+          <span className="font-mono text-[11px] font-bold tabular-nums text-white">
+            {sumDone}
+          </span>
+        </span>
+        <span className="ml-auto font-mono text-[10px] font-bold uppercase tracking-wider text-white/35">
+          scale 0–{scaleMax}
+        </span>
       </div>
     </div>
   )
@@ -259,12 +306,12 @@ export function FlowChart({
   loading,
 }: {
   series: FlowSeries[]
-  /** day-of-month label per value index (oldest first) */
+  /** short day label per value index (oldest first) */
   dayLabels: string[]
   loading: boolean
 }) {
   if (loading) {
-    return <div className="skeleton-dark h-[236px] w-full rounded-xl" />
+    return <div className="skeleton-dark h-full min-h-[236px] w-full rounded-xl" />
   }
 
   const lastIdx = dayLabels.length - 1
@@ -361,32 +408,39 @@ export function FlowChart({
   }
 
   return (
-    <div className="relative">
-      {/* radio-dot legend, top-left over the plot */}
-      <div className="pointer-events-none absolute left-1 top-1 z-10 flex flex-col gap-1.5">
-        {series.map((s) => (
+    <div className="flex h-full min-h-[236px] flex-col">
+      {/* KPI legend strip — dot + label + live total, one row, never wraps */}
+      <div className="flex flex-wrap overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]">
+        {series.map((s, i) => (
           <span
             key={s.label}
-            className="inline-flex items-center gap-2 text-[11px] font-semibold text-white/55"
+            className={`flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap px-3 py-2 ${
+              i > 0 ? 'border-l border-white/10' : ''
+            }`}
           >
             <span
-              className="h-2.5 w-2.5 rounded-full border-2"
+              className="h-2.5 w-2.5 shrink-0 rounded-full border-2"
               style={{ borderColor: s.color, backgroundColor: SURFACE }}
             />
-            {s.label}
-            <span className="font-mono font-bold tabular-nums text-white">
+            <span className="truncate text-[10px] font-bold uppercase tracking-wider text-white/55">
+              {s.label}
+            </span>
+            <span className="ml-auto font-mono text-sm font-bold tabular-nums text-white">
               {s.values[lastIdx]}
             </span>
           </span>
         ))}
       </div>
 
-      <div
-        className="h-[200px]"
-        role="img"
-        aria-label={`Cumulative records over the last ${dayLabels.length} days: ${summary}`}
-      >
-        <Line data={data} options={options} plugins={[todayMarker]} />
+      {/* the canvas grows into the card's stretched height */}
+      <div className="relative mt-3 min-h-0 flex-1">
+        <div
+          className="absolute inset-0"
+          role="img"
+          aria-label={`Cumulative records over the last ${dayLabels.length} days: ${summary}`}
+        >
+          <Line data={data} options={options} plugins={[todayMarker, lineGlow]} />
+        </div>
       </div>
     </div>
   )

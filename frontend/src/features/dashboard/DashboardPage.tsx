@@ -112,6 +112,7 @@ const PIPELINE_ORDER = [
 const LIVE_MS = 15_000
 
 const DAY_MS = 86_400_000
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** Last 14 local calendar days, oldest first (computed once — Date stays out of render). */
 const WINDOW = (() => {
   const now = new Date()
@@ -120,7 +121,7 @@ const WINDOW = (() => {
     const d = new Date(startOfToday.getTime() - (13 - i) * DAY_MS)
     return {
       key: `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-      label: String(d.getDate()),
+      label: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`,
     }
   })
 })()
@@ -436,7 +437,7 @@ export function DashboardPage() {
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Reveal className="h-full">
-            <div className="tech-card tech-card-dark group h-full rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
+            <div className="tech-card tech-card-dark group flex h-full flex-col rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
               <PanelHead
                 dark
                 icon={ICON_FLOW}
@@ -445,7 +446,7 @@ export function DashboardPage() {
                   <Chip dark>cumulative · 14 days</Chip>
                 }
               />
-              <div className="mt-4">
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <FlowChart
                   series={flowSeries}
                   dayLabels={WINDOW.map((w) => w.label)}
@@ -456,7 +457,7 @@ export function DashboardPage() {
           </Reveal>
 
           <Reveal delay={90} className="h-full">
-            <div className="tech-card tech-card-dark group h-full rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
+            <div className="tech-card tech-card-dark group flex h-full flex-col rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
               <PanelHead
                 dark
                 icon={ICON_RADAR}
@@ -465,7 +466,7 @@ export function DashboardPage() {
                   <Chip dark>live counts</Chip>
                 }
               />
-              <div className="mt-4">
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <ModuleRadar
                   axes={radarAxes}
                   loading={
