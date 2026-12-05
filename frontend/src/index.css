@@ -334,12 +334,43 @@ html {
   opacity: 1;
 }
 
+/* dark twin of .tech-card — HUD chart panels (document flow / coverage).
+   Same 3-layer language (dot grid + gradient + brand hairline) inverted for
+   dark surfaces. Applied together with .tech-card so the size/position/
+   repeat rules, corner ticks and hover glow above are inherited. */
+.tech-card-dark {
+  background-color: #141519;
+  background-image:
+    radial-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(180deg, #1a1c22 0%, #141519 100%),
+    linear-gradient(90deg, transparent, rgb(179 20 27 / 0.55), transparent);
+}
+/* brighter hover on the dark surface — still light/colour only, never motion */
+.tech-card-dark:hover {
+  border-color: rgb(239 59 63 / 0.4);
+  box-shadow:
+    0 0 0 1px rgb(239 59 63 / 0.12),
+    0 18px 40px -22px rgb(239 59 63 / 0.5);
+}
+
 .skeleton {
   background: linear-gradient(
     90deg,
     rgb(0 0 0 / 0.05) 25%,
     rgb(0 0 0 / 0.1) 50%,
     rgb(0 0 0 / 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: mps-shimmer 1.5s linear infinite;
+}
+
+/* loading shimmer for the dark HUD panels */
+.skeleton-dark {
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.05) 25%,
+    rgb(255 255 255 / 0.11) 50%,
+    rgb(255 255 255 / 0.05) 75%
   );
   background-size: 200% 100%;
   animation: mps-shimmer 1.5s linear infinite;

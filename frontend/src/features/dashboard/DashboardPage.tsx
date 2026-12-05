@@ -1,22 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../../shared/lib/api'
-import { formatCurrency } from '../../shared/lib/formatters'
+import { formatCurrency, formatDate } from '../../shared/lib/formatters'
 import { centsToString } from '../../shared/lib/money'
-import { Reveal } from '../../shared/lib/motion'
-import { Icon } from '../../shared/ui/Panel'
+import { CountUp, Reveal } from '../../shared/lib/motion'
+import { DataTable, type Column } from '../../shared/ui/DataTable'
+import { Chip, Icon, PanelHead } from '../../shared/ui/Panel'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
-import {
-  DonutGauge,
-  FlowChart,
-  MiniRing,
-  ModuleBars,
-  StatGauge,
-  TimeChart,
-  type BarSeries,
-} from './DashboardCharts'
+import { FlowChart, ModuleRadar, type FlowSeries, type RadarAxis } from './DashboardCharts'
 
 interface Project {
   id: string
@@ -25,6 +19,12 @@ interface Project {
   status: string
   contract_amount: string
   created_at: string
+}
+
+interface Client {
+  id: string
+  client_code: string
+  name: string
 }
 
 interface LedgerRow {
@@ -85,150 +85,114 @@ function sumCents(rows: { v: string }[]): bigint {
   return rows.reduce<bigint>((acc, r) => acc + toCents(r.v), 0n)
 }
 
-/* ------------------------------------------------------------ time windows */
+/** CountUp formatter for money: animates a float, lands on exact cents. */
+function moneyCounter(n: number): string {
+  return formatCurrency(centsToString(BigInt(Math.max(0, Math.round(n * 100)))))
+}
+
+const PIPELINE_COLORS: Record<string, string> = {
+  inquiry: 'bg-steel',
+  quoting: 'bg-blue-500',
+  awarded: 'bg-purple-500',
+  in_progress: 'bg-sky-500',
+  completed: 'bg-emerald-500',
+  cancelled: 'bg-rose-500',
+}
+
+const PIPELINE_ORDER = [
+  'inquiry',
+  'quoting',
+  'awarded',
+  'in_progress',
+  'completed',
+  'cancelled',
+]
 
 /** Every dashboard query re-fetches on this cadence — the "live" charts. */
 const LIVE_MS = 15_000
 
 const DAY_MS = 86_400_000
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const YEAR = new Date().getFullYear()
-
-type RangeDays = 7 | 14 | 30
-type WinDay = { key: string; label: string }
-
-/**
- * `days` local calendar days ending today; `back` shifts the window into the
- * past (used to build the preceding comparison period). Computed once at
- * module load — Date stays out of render.
- */
-function makeWindow(days: number, back = 0): WinDay[] {
+/** Last 14 local calendar days, oldest first (computed once — Date stays out of render). */
+const WINDOW = (() => {
   const now = new Date()
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(startOfToday.getTime() - (days - 1 - i + back) * DAY_MS)
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(startOfToday.getTime() - (13 - i) * DAY_MS)
     return {
       key: `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
       label: `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`,
     }
   })
-}
+})()
 
-const WINDOWS: Record<RangeDays, { cur: WinDay[]; prev: WinDay[] }> = {
-  7: { cur: makeWindow(7), prev: makeWindow(7, 7) },
-  14: { cur: makeWindow(14), prev: makeWindow(14, 14) },
-  30: { cur: makeWindow(30), prev: makeWindow(30, 30) },
-}
-
-const RANGE_OPTIONS: RangeDays[] = [7, 14, 30]
-
-function dayKey(iso: string): string {
-  return iso.slice(5, 10)
-}
-
-function inWin(iso: string, win: WinDay[]): boolean {
-  const key = dayKey(iso)
-  return win.some((w) => w.key === key)
-}
-
-/** Per-day record counts for a set of dated records, aligned to the window. */
-function daily(rows: { created_at: string }[], win: WinDay[]): number[] {
+/** Cumulative count per window day for a set of dated records. */
+function cumulative(rows: { created_at: string }[]): number[] {
   const byDay = new Map<string, number>()
   for (const r of rows) {
-    const key = dayKey(r.created_at)
+    const d = new Date(r.created_at)
+    const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     byDay.set(key, (byDay.get(key) ?? 0) + 1)
   }
-  return win.map((w) => byDay.get(w.key) ?? 0)
-}
-
-/** Cumulative count per window day (running total of `daily`). */
-function cumulative(rows: { created_at: string }[], win: WinDay[]): number[] {
   let run = 0
-  return daily(rows, win).map((v) => (run += v))
+  return WINDOW.map((w) => {
+    run += byDay.get(w.key) ?? 0
+    return run
+  })
 }
 
-/* ------------------------------------------------------------------ icons */
+/* Evaluated once at module load — keeps `Date` out of render (oxlint purity). */
+const TODAY = formatDate(new Date().toISOString())
+const GREETING = (() => {
+  const hour = new Date().getHours()
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+})()
 
-const ICON_CALENDAR = (
+/* --------------------------------------------------------------- icons */
+
+const ICON_FLOW = (
   <>
-    <rect x="3" y="5" width="18" height="16" rx="2" />
-    <path d="M8 3v4M16 3v4M3 10h18" />
+    <path d="M3 3v18h18" />
+    <path d="m6 16 4-5 3 3 5-7" />
+    <path d="M17 7h2v2" />
   </>
 )
-const ICON_CHEVRON = <path d="m6 9 6 6 6-6" />
-const ICON_INFO = (
+const ICON_RADAR = (
   <>
     <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5M12 8h.01" />
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 3v18M3 12h18" />
+  </>
+)
+const ICON_FOLDER = (
+  <path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" />
+)
+const ICON_WALLET = (
+  <>
+    <path d="M3 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" />
+    <path d="M16 12h5v4h-5a2 2 0 0 1 0-4Z" />
+  </>
+)
+const ICON_FUNNEL = <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />
+const ICON_BELL = (
+  <>
+    <path d="M6 9a6 6 0 0 1 12 0c0 4.5 2 5.5 2 5.5H4S6 13.5 6 9Z" />
+    <path d="M10 18.5a2 2 0 0 0 4 0" />
+  </>
+)
+const ICON_USERS = (
+  <>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 11a3 3 0 1 0 0-6M17.5 20a5.6 5.6 0 0 0-2-4.3" />
   </>
 )
 
-/* ------------------------------------------------------------ page pieces */
-
-function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={`tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] ${className}`}
-    >
-      {children}
-    </div>
-  )
-}
-
-/** Sentence-case card heading (+ optional hint icon) with a right slot. */
-function CardHead({
-  title,
-  hint,
-  right,
-}: {
-  title: string
-  /** hover hint shown as a small ⓘ next to the title */
-  hint?: string
-  right?: ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <h3 className="truncate text-[13.5px] font-semibold text-ink">{title}</h3>
-        {hint && (
-          <span title={hint} className="text-steel" aria-hidden>
-            <Icon d={ICON_INFO} className="h-3.5 w-3.5" />
-          </span>
-        )}
-      </span>
-      {right && <span className="flex shrink-0 items-center gap-1.5">{right}</span>}
-    </div>
-  )
-}
-
-/** Grey micro-pill used for card metadata, like the reference dropdowns. */
-function Pill({ children, swatch }: { children: ReactNode; swatch?: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-label px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-steel">
-      {swatch}
-      {children}
-    </span>
-  )
-}
-
-const QUICK_LINKS = [
-  { label: 'Projects', to: '/projects' },
-  { label: 'Clients', to: '/clients' },
-  { label: 'Certificates', to: '/certificates/coc' },
-  { label: 'Dashboard', to: '/dashboard' },
-]
-
-function pctOf(done: number, total: number): number {
-  return total > 0 ? Math.round((done / total) * 100) : 0
-}
-
-/* ------------------------------------------------------------------- page */
+/* ---------------------------------------------------------------- page */
 
 export function DashboardPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const role = user?.role ?? null
-  const [rangeDays, setRangeDays] = useState<RangeDays>(14)
 
   const { data: projects = [], isLoading: loadingProjects } = useQuery({
     queryKey: ['dashboard', 'projects'],
@@ -239,6 +203,12 @@ export function DashboardPage() {
   const { data: ledger = [], isLoading: loadingLedger } = useQuery({
     queryKey: ['dashboard', 'ledger'],
     queryFn: () => api.get<LedgerRow[]>('/billings/ledger'),
+    refetchInterval: LIVE_MS,
+  })
+
+  const { data: clients = [] } = useQuery({
+    queryKey: ['dashboard', 'clients'],
+    queryFn: () => api.get<Client[]>('/clients?limit=6'),
     refetchInterval: LIVE_MS,
   })
 
@@ -278,354 +248,605 @@ export function DashboardPage() {
   const billedCents = sumCents(ledger.map((r) => ({ v: r.billed_amount })))
   const collectedCents = sumCents(ledger.map((r) => ({ v: r.collected_amount })))
   const outstandingCents = sumCents(ledger.map((r) => ({ v: r.outstanding_amount })))
-  const unbilledCents = contractCents > billedCents ? contractCents - billedCents : 0n
 
   const draftQuotations = quotations.filter((q) => q.status === 'draft').length
   const issuedBillings = billings.filter((b) => b.status === 'issued').length
   const pending = draftQuotations + issuedBillings
 
-  const money = (c: bigint) => formatCurrency(centsToString(c))
-  const portfolioRows = [
-    { label: 'Collected', value: money(collectedCents), unit: 'received', color: '#10b981' },
-    { label: 'Outstanding', value: money(outstandingCents), unit: 'due', color: '#f59e0b' },
-    { label: 'Unbilled', value: money(unbilledCents), unit: 'remaining', color: '#94a3b8' },
-  ]
+  const pipeline = PIPELINE_ORDER.map((status) => ({
+    status,
+    count: projects.filter((p) => p.status === status).length,
+  })).filter((s) => s.count > 0)
+  const pipelineMax = Math.max(1, ...pipeline.map((s) => s.count))
 
-  /* ---- module coverage (all six pipeline modules) ---- */
-  const moduleStats = [
+  /* ---- live analytics: spider coverage + cumulative flow ----
+     colours are the bright dark-surface variants of the brand palette
+     (shared by both HUD charts so the two stay tied together) */
+  const radarAxes: RadarAxis[] = [
     {
-      label: 'Projects',
+      label: 'Inquiry',
+      color: '#94a3b8',
       total: projects.length,
       done: projects.filter((p) =>
         ['quoting', 'awarded', 'in_progress', 'completed'].includes(p.status),
       ).length,
     },
     {
-      label: 'Quotations',
+      label: 'Quotation',
+      color: '#ef3b3f',
       total: quotations.length,
       done: quotations.filter((q) => q.status === 'accepted').length,
     },
-    { label: 'BOM', total: boms.length, done: boms.filter((b) => b.status === 'released').length },
-    { label: 'COC', total: cocs.length, done: cocs.filter((c) => c.status === 'signed').length },
-    { label: 'Warranty', total: wacs.length, done: wacs.filter((w) => w.status === 'signed').length },
+    { label: 'BOM', color: '#3b82f6', total: boms.length, done: boms.filter((b) => b.status === 'released').length },
+    { label: 'COC', color: '#10b981', total: cocs.length, done: cocs.filter((c) => c.status === 'signed').length },
+    { label: 'Warranty', color: '#8b5cf6', total: wacs.length, done: wacs.filter((w) => w.status === 'signed').length },
     {
       label: 'Billing',
+      color: '#f59e0b',
       total: billings.length,
       done: billings.filter((b) => ['approved', 'paid'].includes(b.status)).length,
     },
   ]
-  const covTotal = moduleStats.reduce((n, m) => n + m.total, 0)
-  const covDone = moduleStats.reduce((n, m) => n + m.done, 0)
-  const covPct = pctOf(covDone, covTotal)
-  const miniRings = [
-    { ...moduleStats[2], color: '#3b82f6', sub: 'released' },
-    { ...moduleStats[3], color: '#10b981', sub: 'signed' },
-    { ...moduleStats[5], color: '#f59e0b', sub: 'approved' },
+  const flowSeries: FlowSeries[] = [
+    { label: 'Inquiry', color: '#94a3b8', values: cumulative(projects) },
+    { label: 'Quotation', color: '#ef3b3f', values: cumulative(quotations) },
+    { label: 'BOM', color: '#3b82f6', values: cumulative(boms) },
+    { label: 'COC', color: '#10b981', values: cumulative(cocs) },
   ]
 
-  /* ---- selected window ---- */
-  const win = WINDOWS[rangeDays]
-  const dateRange = `${win.cur[0].label} – ${win.cur[win.cur.length - 1].label}, ${YEAR}`
-
-  const allRows: { created_at: string }[] = [...projects, ...quotations, ...boms, ...cocs]
-  const flowCurrent = cumulative(allRows, win.cur)
-  const flowPrevious = cumulative(allRows, win.prev)
-  const dailyAll = daily(allRows, win.cur)
-  const dayLabels = win.cur.map((w) => w.label)
-
-  const barSeries: BarSeries[] = [
-    { label: 'Inquiry', color: '#64748b', values: daily(projects, win.cur) },
-    { label: 'Quotation', color: '#ef3b3f', values: daily(quotations, win.cur) },
-    { label: 'BOM', color: '#3b82f6', values: daily(boms, win.cur) },
-    { label: 'COC', color: '#10b981', values: daily(cocs, win.cur) },
+  const firstName = (user?.full_name ?? '').split(' ')[0] || 'there'
+  const columns: Column<Project>[] = [
+    {
+      key: 'code',
+      header: 'Code',
+      render: (p) => (
+        <span className="font-mono text-xs font-semibold text-brand">{p.project_code}</span>
+      ),
+    },
+    { key: 'subject', header: 'Subject', render: (p) => p.subject },
+    { key: 'status', header: 'Status', render: (p) => <StatusBadge status={p.status} /> },
+    {
+      key: 'amount',
+      header: 'Contract',
+      className: 'text-right',
+      render: (p) => (
+        <span className="tabular-nums">{formatCurrency(p.contract_amount)}</span>
+      ),
+    },
   ]
-
-  /* ---- period deltas for the statistics gauges ---- */
-  const qDelta = quotations.filter((q) => inWin(q.created_at, win.cur)).length
-  const certRows: { created_at: string }[] = [...cocs, ...wacs]
-  const certDelta = certRows.filter((r) => inWin(r.created_at, win.cur)).length
-  const certTotal = cocs.length + wacs.length
-
-  const chartsLoading = loadingProjects || loadingQuotations || loadingBoms || loadingCocs
 
   return (
-    <div className="space-y-4">
-      <h1 className="sr-only">Dashboard</h1>
+    <div className="space-y-5">
+      {/* ------------------------------------------------------------- hero */}
+      <section className="anim-fade-up relative overflow-hidden rounded-2xl bg-[#141519] px-6 py-7 text-white sm:px-8">
+        <div className="hero-grid absolute inset-0 opacity-70" aria-hidden />
+        <div
+          className="anim-gradient-pan absolute inset-0 bg-[radial-gradient(ellipse_at_85%_15%,rgb(179_20_27/0.4),transparent_55%)]"
+          aria-hidden
+        />
+        <div
+          className="anim-float absolute -right-10 -top-16 h-52 w-52 rounded-full bg-[#b3141b]/40 blur-3xl"
+          aria-hidden
+        />
 
-      {/* ------------------------------------- date range + window tabs + actions */}
-      <div className="anim-fade-up flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-xs font-semibold text-ink shadow-sm">
-          <Icon d={ICON_CALENDAR} className="h-4 w-4 text-steel" />
-          {dateRange}
-          <Icon d={ICON_CHEVRON} className="h-3 w-3 text-steel" />
-        </span>
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <div className="anim-fade-up delay-1 text-xs font-semibold uppercase tracking-[0.22em] text-white/50">
+              {TODAY} ·{' '}
+              <span className="inline-flex items-center gap-1.5 align-middle">
+                <span className="relative flex h-2 w-2">
+                  <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                Suite operational
+              </span>
+            </div>
+            <h1 className="anim-fade-up delay-2 mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {GREETING}, {firstName}
+            </h1>
+            <p className="anim-fade-up delay-3 mt-1.5 text-sm text-white/60">
+              Here&rsquo;s where Metal-Pro stands today —{' '}
+              <span className="font-semibold text-white">{active.length} active projects</span>{' '}
+              and{' '}
+              <span className="font-semibold text-white">{pending} items</span> waiting on you.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-4">
-          <nav className="flex items-center gap-5" aria-label="Time window">
-            {RANGE_OPTIONS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setRangeDays(d)}
-                aria-current={rangeDays === d ? 'page' : undefined}
-                className={`relative pb-1.5 text-[13px] font-semibold transition-colors ${
-                  rangeDays === d ? 'text-ink' : 'text-steel hover:text-ink'
-                }`}
-              >
-                {d} days
-                {rangeDays === d && (
-                  <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-brand" />
-                )}
-              </button>
-            ))}
-          </nav>
-
-          {pending > 0 && (
+          <div className="anim-fade-up delay-4 flex items-center gap-3">
             <button
-              type="button"
               onClick={() => navigate('/projects')}
-              className="rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] font-bold text-amber-700 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100"
+              className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-ink shadow-lg transition hover:bg-white/90 active:scale-[.97]"
             >
-              {pending} need action
+              Open projects
             </button>
-          )}
-
-          {can(role, 'project.write') && (
-            <button
-              type="button"
-              onClick={() => navigate('/projects')}
-              className="rounded-lg bg-brand px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-90 active:scale-[.97]"
-            >
-              + New project
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ---------------------------------------------------- row 1 — KPI gauges */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {/* portfolio donut + money split */}
-        <Reveal>
-          <Card className="h-full">
-            <CardHead title="Portfolio" right={<Pill>{active.length} active</Pill>} />
-            {loadingLedger ? (
-              <div className="skeleton mt-4 h-[124px] rounded-xl" />
-            ) : (
-              <div className="mt-4 flex items-center gap-4">
-                <DonutGauge
-                  segments={[
-                    { value: Number(collectedCents), color: '#10b981' },
-                    { value: Number(outstandingCents), color: '#f59e0b' },
-                    { value: Number(unbilledCents), color: '#94a3b8' },
-                  ]}
-                  center={money(contractCents)}
-                  centerLabel="portfolio"
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-                  {portfolioRows.map((r) => (
-                    <div key={r.label} className="flex items-center gap-2.5">
-                      <span
-                        className="h-8 w-1 shrink-0 rounded-full"
-                        style={{ backgroundColor: r.color }}
-                        aria-hidden
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-medium text-steel">{r.label}</div>
-                        <div className="truncate font-mono text-[15px] font-extrabold tabular-nums text-ink">
-                          {r.value}
-                          <span className="ml-1.5 text-[11px] font-medium text-steel">
-                            {r.unit}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
-        </Reveal>
-
-        {/* overall coverage + module rings */}
-        <Reveal delay={70}>
-          <Card className="h-full">
-            <CardHead title="Module coverage" right={<Pill>live</Pill>} />
-            {loadingBoms || loadingCocs || loadingBillings ? (
-              <div className="skeleton mt-4 h-[124px] rounded-xl" />
-            ) : (
-              <>
-                <div className="mt-4">
-                  <div className="flex items-end justify-between gap-2">
-                    <div className="font-mono text-2xl font-extrabold leading-none tabular-nums text-ink">
-                      {covDone}/{covTotal}
-                    </div>
-                    <div className="text-[11px] font-medium text-steel">{covPct}% completed</div>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-label">
-                    <div
-                      className="bar-draw h-full rounded-full bg-gradient-to-r from-[#b3141b] to-[#ef3b3f]"
-                      style={{ width: `${covPct}%` }}
-                    />
-                  </div>
-                </div>
-                <div className="mt-4 grid grid-cols-3 gap-1">
-                  {miniRings.map((m) => (
-                    <MiniRing
-                      key={m.label}
-                      pct={pctOf(m.done, m.total)}
-                      color={m.color}
-                      label={m.label}
-                      count={`${m.done}/${m.total}`}
-                      sub={m.sub}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-          </Card>
-        </Reveal>
-
-        {/* period deltas as open gauges */}
-        <Reveal delay={140}>
-          <Card className="h-full">
-            <CardHead title="Statistics" right={<Pill>Last {rangeDays} days</Pill>} />
-            {loadingQuotations || loadingCocs || loadingWacs ? (
-              <div className="skeleton mt-4 h-[124px] rounded-xl" />
-            ) : (
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <StatGauge
-                  delta={qDelta}
-                  total={quotations.length}
-                  label="Quotations"
-                  color="#ef3b3f"
-                />
-                <StatGauge
-                  delta={certDelta}
-                  total={certTotal}
-                  label="Certificates"
-                  color="#ef3b3f"
-                />
-              </div>
-            )}
-          </Card>
-        </Reveal>
-      </section>
-
-      {/* ----------------------------------------- row 2 — flow chart + time view */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Reveal className="lg:col-span-2">
-          <Card className="flex h-full flex-col">
-            <CardHead
-              title="Document flow"
-              hint="Cumulative records created in the selected window, compared with the preceding period of equal length."
-              right={
-                <>
-                  <Pill
-                    swatch={
-                      <span className="h-0 w-3 border-t-2 border-dashed border-[#f59e0b]" />
-                    }
-                  >
-                    Previous
-                  </Pill>
-                  <Pill>{dateRange}</Pill>
-                </>
-              }
-            />
-            <div className="mt-4 flex min-h-0 flex-1 flex-col">
-              <FlowChart
-                current={flowCurrent}
-                previous={flowPrevious}
-                dayLabels={dayLabels}
-                loading={chartsLoading}
-              />
-            </div>
-          </Card>
-        </Reveal>
-
-        <Reveal delay={70}>
-          <Card className="flex h-full flex-col">
-            <CardHead title="Daily activity" right={<Pill>{rangeDays} days</Pill>} />
-            <div className="mt-4 flex min-h-0 flex-1 flex-col">
-              <TimeChart values={dailyAll} dayLabels={dayLabels} loading={chartsLoading} />
-            </div>
-          </Card>
-        </Reveal>
-      </section>
-
-      {/* -------------------------------------- row 3 — stacked bars + recent list */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Reveal className="lg:col-span-2">
-          <Card className="flex h-full flex-col">
-            <CardHead title="Records by day" right={<Pill>{rangeDays} days</Pill>} />
-            <div className="mt-4 flex min-h-0 flex-1 flex-col">
-              <ModuleBars series={barSeries} dayLabels={dayLabels} loading={chartsLoading} />
-            </div>
-          </Card>
-        </Reveal>
-
-        <Reveal delay={70}>
-          <Card className="flex h-full flex-col">
-            <CardHead title="Recent projects" right={<Pill>{projects.length} total</Pill>} />
-            {loadingProjects ? (
-              <div className="mt-3 space-y-3">
-                <div className="skeleton h-12 rounded-lg" />
-                <div className="skeleton h-12 rounded-lg" />
-                <div className="skeleton h-12 rounded-lg" />
-              </div>
-            ) : projects.length === 0 ? (
-              <p className="mt-4 text-sm text-steel">
-                No projects yet — create one from the button above.
-              </p>
-            ) : (
-              <ul className="mt-1 divide-y divide-line/60">
-                {projects.slice(0, 5).map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/projects/${p.id}`)}
-                      className="flex w-full items-center gap-3 rounded-lg px-1 py-2.5 text-left transition hover:bg-label/70"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-ink">
-                          {p.subject}
-                        </span>
-                        <span className="block font-mono text-[11px] font-semibold text-brand">
-                          {p.project_code}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-ink">
-                        {formatCurrency(p.contract_amount)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-2 text-center">
+            {can(role, 'project.write') && (
               <button
-                type="button"
                 onClick={() => navigate('/projects')}
-                className="text-xs font-semibold text-steel transition hover:text-brand"
+                className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 active:scale-[.97]"
               >
-                See More
+                + New project
               </button>
-            </div>
+            )}
+          </div>
+        </div>
+      </section>
 
-            <div className="mt-auto flex justify-between gap-1 rounded-lg bg-[#141519] px-3 py-2.5">
-              {QUICK_LINKS.map((l) => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  className="text-[11px] font-semibold text-white/55 transition hover:text-white"
-                >
-                  {l.label}
-                </Link>
-              ))}
+      {/* -------------------------------------------------------------- KPIs */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi
+          label="Active projects"
+          tone="red"
+          icon={
+            <path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm5 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          }
+          delay={1}
+          loading={loadingProjects}
+          value={<CountUp value={active.length} format={(n) => String(Math.round(n))} />}
+          sub={`${projects.length} total in portfolio`}
+        />
+        <Kpi
+          label="Portfolio value"
+          tone="blue"
+          icon={<path d="M4 19V9m5 10V5m5 14v-7m5 7V8M3 21h18" />}
+          delay={2}
+          loading={loadingLedger}
+          value={<CountUp value={Number(contractCents) / 100} format={moneyCounter} />}
+          sub="Sum of live contract amounts"
+        />
+        <Kpi
+          label="Outstanding A/R"
+          tone="amber"
+          icon={
+            <path d="M12 3v18m5-14.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 3 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3" />
+          }
+          delay={3}
+          loading={loadingLedger}
+          value={<CountUp value={Number(outstandingCents) / 100} format={moneyCounter} />}
+          sub={`${formatCurrency(centsToString(collectedCents))} collected to date`}
+        />
+        <Kpi
+          label="Needs your action"
+          tone="purple"
+          icon={
+            <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          }
+          delay={4}
+          loading={loadingQuotations || loadingBillings}
+          value={<CountUp value={pending} format={(n) => String(Math.round(n))} />}
+          sub={`${draftQuotations} quotations · ${issuedBillings} billings`}
+        />
+      </section>
+
+      {/* ------------------------------------------- live analytics charts */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-steel">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-light text-brand">
+              <Icon d={ICON_RADAR} className="h-3.5 w-3.5" />
+            </span>
+            Live analytics
+          </h2>
+          <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            <span className="relative flex h-1.5 w-1.5">
+              <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            </span>
+            Auto-refresh · 15s
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Reveal className="h-full">
+            <div className="tech-card tech-card-dark group flex h-full flex-col rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
+              <PanelHead
+                dark
+                icon={ICON_FLOW}
+                title="Document flow"
+                right={
+                  <Chip dark>cumulative · 14 days</Chip>
+                }
+              />
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
+                <FlowChart
+                  series={flowSeries}
+                  dayLabels={WINDOW.map((w) => w.label)}
+                  loading={loadingProjects || loadingQuotations || loadingBoms || loadingCocs}
+                />
+              </div>
             </div>
-          </Card>
-        </Reveal>
+          </Reveal>
+
+          <Reveal delay={90} className="h-full">
+            <div className="tech-card tech-card-dark group flex h-full flex-col rounded-2xl border border-white/10 p-5 shadow-[0_18px_44px_-26px_rgba(0,0,0,0.85)]">
+              <PanelHead
+                dark
+                icon={ICON_RADAR}
+                title="Module coverage"
+                right={
+                  <Chip dark>live counts</Chip>
+                }
+              />
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
+                <ModuleRadar
+                  axes={radarAxes}
+                  loading={
+                    loadingProjects ||
+                    loadingQuotations ||
+                    loadingBoms ||
+                    loadingCocs ||
+                    loadingWacs ||
+                    loadingBillings
+                  }
+                />
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* --------------------------------------------------- main + side col */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {/* left: recent projects + A/R */}
+        <div className="space-y-5 lg:col-span-2">
+          <Reveal>
+            <div className="tech-card group rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+              <PanelHead
+                icon={ICON_FOLDER}
+                title="Recent projects"
+                right={
+                  <button
+                    onClick={() => navigate('/projects')}
+                    className="text-xs font-semibold text-brand transition hover:underline"
+                  >
+                    View all →
+                  </button>
+                }
+              />
+              <div className="mt-4">
+                <DataTable
+                  columns={columns}
+                  rows={projects.slice(0, 8)}
+                  rowKey={(p) => p.id}
+                  loading={loadingProjects}
+                  onRowClick={(p) => navigate(`/projects/${p.id}`)}
+                  emptyMessage="No projects yet — create one from the Projects page."
+                />
+              </div>
+            </div>
+          </Reveal>
+
+          {/* A/R ledger summary */}
+          <Reveal delay={80}>
+            <div className="tech-card group rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+              <PanelHead
+                icon={ICON_WALLET}
+                title="Accounts receivable"
+                right={
+                  <Chip>ledger-wide</Chip>
+                }
+              />
+
+              {loadingLedger ? (
+                <div className="mt-4 space-y-3">
+                  <div className="skeleton h-5 w-full rounded" />
+                  <div className="skeleton h-5 w-4/5 rounded" />
+                </div>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  <ArBar
+                    label="Billed of contract"
+                    amount={billedCents}
+                    base={contractCents}
+                    barClass="bg-brand"
+                  />
+                  <ArBar
+                    label="Collected of billed"
+                    amount={collectedCents}
+                    base={billedCents}
+                    barClass="bg-emerald-500"
+                  />
+                  <div className="flex items-center justify-between rounded-xl bg-[#141519] px-4 py-3 text-white">
+                    <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/60">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10">
+                        <Icon d={ICON_WALLET} className="h-3.5 w-3.5" />
+                      </span>
+                      Outstanding balance
+                    </span>
+                    <span className="text-lg font-extrabold tabular-nums">
+                      {formatCurrency(centsToString(outstandingCents))}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </Reveal>
+        </div>
+
+        {/* right: pipeline, pending, clients */}
+        <div className="space-y-5">
+          {/* pipeline */}
+          <Reveal delay={60}>
+            <div className="tech-card group rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+              <PanelHead
+                icon={ICON_FUNNEL}
+                title="Project pipeline"
+                right={
+                  <Chip>{projects.length} total</Chip>
+                }
+              />
+              {loadingProjects ? (
+                <div className="mt-4 space-y-3">
+                  <div className="skeleton h-4 w-full rounded" />
+                  <div className="skeleton h-4 w-3/4 rounded" />
+                  <div className="skeleton h-4 w-1/2 rounded" />
+                </div>
+              ) : pipeline.length === 0 ? (
+                <p className="mt-3 text-sm text-steel">No projects yet.</p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {pipeline.map((s, i) => (
+                    <div key={s.status} className="flex items-center gap-3">
+                      <span className="flex w-24 shrink-0 items-center gap-1.5 truncate text-xs font-medium capitalize text-ink">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            PIPELINE_COLORS[s.status] ?? 'bg-steel'
+                          }`}
+                          aria-hidden
+                        />
+                        {s.status.replace('_', ' ')}
+                      </span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-label">
+                        <div
+                          className={`bar-draw h-full rounded-full ${
+                            PIPELINE_COLORS[s.status] ?? 'bg-steel'
+                          }`}
+                          style={{
+                            width: `${(s.count / pipelineMax) * 100}%`,
+                            animationDelay: `${0.15 + i * 0.12}s`,
+                          }}
+                        />
+                      </div>
+                      <span className="w-5 text-right text-xs font-bold tabular-nums text-ink">
+                        {s.count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Reveal>
+
+          {/* pending actions */}
+          <Reveal delay={140}>
+            <div className="tech-card group rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+              <PanelHead icon={ICON_BELL} title="Awaiting action" />
+              {loadingQuotations || loadingBillings ? (
+                <div className="mt-3 space-y-2">
+                  <div className="skeleton h-9 w-full rounded-lg" />
+                  <div className="skeleton h-9 w-full rounded-lg" />
+                </div>
+              ) : pending === 0 ? (
+                <p className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-600">
+                  <Icon d={<path d="m5 13 4 4L19 7" />} className="h-4 w-4" />
+                  All caught up.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {draftQuotations > 0 && (
+                    <PendingRow
+                      count={draftQuotations}
+                      label="quotation drafts to issue"
+                      tone="bg-amber-50 text-amber-700 border-amber-200"
+                      onClick={() => navigate('/projects')}
+                    />
+                  )}
+                  {issuedBillings > 0 && (
+                    <PendingRow
+                      count={issuedBillings}
+                      label="billings awaiting approval"
+                      tone="bg-blue-50 text-blue-700 border-blue-200"
+                      onClick={() => navigate('/projects')}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          </Reveal>
+
+          {/* recent clients */}
+          <Reveal delay={220}>
+            <div className="tech-card group rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+              <PanelHead
+                icon={ICON_USERS}
+                title="Clients"
+                right={
+                  <button
+                    onClick={() => navigate('/clients')}
+                    className="text-xs font-semibold text-brand transition hover:underline"
+                  >
+                    View all →
+                  </button>
+                }
+              />
+              {clients.length === 0 ? (
+                <p className="mt-3 text-sm text-steel">No clients yet.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-line/60">
+                  {clients.map((c, i) => (
+                    <li
+                      key={c.id}
+                      onClick={() => navigate('/clients')}
+                      className="group flex cursor-pointer items-center gap-3 py-2.5"
+                      style={{ animationDelay: `${0.1 + i * 0.07}s` }}
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand transition group-hover:bg-brand group-hover:text-white">
+                        {c.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-ink transition group-hover:text-brand">
+                          {c.name}
+                        </span>
+                        <span className="block font-mono text-[11px] text-steel">
+                          {c.client_code}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Reveal>
+        </div>
       </section>
     </div>
+  )
+}
+
+/* -------------------------------------------------------------- pieces */
+
+const KPI_TONES = {
+  red: {
+    accent: 'from-[#b3141b] to-[#ef3b3f]',
+    hover: 'hover:border-[#ef3b3f]/45',
+    dot: 'bg-[#ef3b3f]',
+    glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(239,59,63,0.65)]',
+  },
+  blue: {
+    accent: 'from-blue-600 to-sky-400',
+    hover: 'hover:border-blue-400/50',
+    dot: 'bg-blue-500',
+    glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(14,165,233,0.65)]',
+  },
+  amber: {
+    accent: 'from-amber-500 to-orange-400',
+    hover: 'hover:border-amber-400/50',
+    dot: 'bg-amber-500',
+    glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(245,158,11,0.65)]',
+  },
+  purple: {
+    accent: 'from-purple-600 to-fuchsia-400',
+    hover: 'hover:border-purple-400/50',
+    dot: 'bg-purple-500',
+    glow: 'group-hover:shadow-[0_0_18px_-4px_rgba(168,85,247,0.65)]',
+  },
+} as const
+
+function Kpi({
+  label,
+  value,
+  sub,
+  tone,
+  icon,
+  delay,
+  loading,
+}: {
+  label: string
+  value: ReactNode
+  sub: string
+  tone: keyof typeof KPI_TONES
+  icon: ReactNode
+  delay: number
+  loading: boolean
+}) {
+  const t = KPI_TONES[tone]
+  return (
+    <div
+      className={`tech-card group anim-fade-up delay-${delay} overflow-hidden rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] ${t.hover}`}
+    >
+      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.accent}`} aria-hidden />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-steel">
+            {label}
+          </div>
+          <div className="mt-2.5 text-[26px] font-extrabold leading-none tracking-tight text-ink">
+            {loading ? <span className="skeleton inline-block h-8 w-24 rounded" /> : value}
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 truncate text-xs text-steel">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${t.dot}`} aria-hidden />
+            <span className="truncate">{sub}</span>
+          </div>
+        </div>
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${t.accent} text-white shadow-md shadow-black/10 transition duration-300 ${t.glow}`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {icon}
+          </svg>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function ArBar({
+  label,
+  amount,
+  base,
+  barClass,
+}: {
+  label: string
+  amount: bigint
+  base: bigint
+  barClass: string
+}) {
+  const pct = base > 0n ? Number((amount * 10000n) / base) / 100 : 0
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="text-steel">{label}</span>
+        <span className="font-semibold tabular-nums text-ink">
+          {formatCurrency(centsToString(amount))}
+          <span className="ml-1.5 text-xs font-normal text-steel">{pct.toFixed(1)}%</span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-label">
+        <div
+          className={`bar-draw h-full rounded-full ${barClass}`}
+          style={{ width: `${Math.min(100, pct)}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
+function PendingRow({
+  count,
+  label,
+  tone,
+  onClick,
+}: {
+  count: number
+  label: string
+  tone: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:shadow-md ${tone}`}
+    >
+      <span className="text-lg font-extrabold tabular-nums">{count}</span>
+      <span className="flex-1 text-xs font-medium">{label}</span>
+      <svg
+        viewBox="0 0 24 24"
+        className="h-4 w-4 opacity-60"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </button>
   )
 }
