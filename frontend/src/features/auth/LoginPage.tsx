@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../shared/lib/api'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
+import { Logo } from '../../shared/ui/Logo'
 import { useAuth } from './auth'
 
 /**
@@ -59,11 +60,14 @@ export function LoginPage() {
         </svg>
 
         <div className="relative flex h-full flex-col justify-between p-10">
-          <Link to="/" className="anim-fade-up flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold tracking-tight text-white">
-              METAL <span className="text-[#ef3b3f]">PRO</span>
-            </span>
-            <span className="text-xs text-white/45">Industrial Products &amp; Services</span>
+          <Link to="/" className="anim-fade-up flex items-center">
+            <Logo
+              tone="dark"
+              markClass="h-11 w-11"
+              textClass="text-2xl"
+              tagline="Industrial Products &amp; Services"
+              taglineClass="text-xs text-white/45"
+            />
           </Link>
 
           <div>
@@ -105,10 +109,16 @@ export function LoginPage() {
       <main className="flex flex-1 items-center justify-center p-5">
         <div className="w-full max-w-sm">
           <div className="anim-fade-up mb-7 lg:hidden">
-            <Link to="/" className="text-xl font-extrabold tracking-tight text-ink">
-              METAL <span className="text-brand">PRO</span>
+            <Link to="/" className="flex items-center">
+              <Logo
+                tone="light"
+                stacked
+                markClass="h-9 w-9"
+                textClass="text-xl"
+                tagline="Industrial Products &amp; Services"
+                taglineClass="text-xs text-steel"
+              />
             </Link>
-            <div className="text-xs text-steel">Industrial Products &amp; Services</div>
           </div>
 
           <form

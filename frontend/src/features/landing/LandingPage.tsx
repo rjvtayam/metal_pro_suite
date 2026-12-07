@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/auth'
 import { CountUp, Reveal } from '../../shared/lib/motion'
+import { Logo } from '../../shared/ui/Logo'
 import letterhead from '../../assets/letterhead.jpg'
 
 /* ------------------------------------------------------------------ icons */
@@ -270,13 +271,14 @@ function Nav() {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link to="/" className="group flex items-baseline gap-2">
-          <span className="text-lg font-extrabold tracking-tight text-white">
-            METAL <span className="text-[#ef3b3f]">PRO</span>
-          </span>
-          <span className="hidden text-[11px] text-white/45 transition group-hover:text-white/70 sm:inline">
-            Industrial Products &amp; Services
-          </span>
+        <Link to="/" className="group flex items-center">
+          <Logo
+            tone="dark"
+            markClass="h-8 w-8"
+            textClass="text-lg"
+            tagline="Industrial Products &amp; Services"
+            taglineClass="hidden text-[11px] text-white/45 transition group-hover:text-white/70 sm:block"
+          />
         </Link>
 
         <div className="flex items-center gap-6">
@@ -1077,9 +1079,11 @@ function Footer() {
         <div className="flex flex-col justify-between gap-10 md:flex-row">
           <Reveal>
             <div className="max-w-sm">
-              <div className="text-sm font-extrabold tracking-tight text-white">
-                METAL <span className="text-[#ef3b3f]">PRO</span>
-              </div>
+              <Logo
+                tone="dark"
+                markClass="h-7 w-7"
+                textClass="text-sm"
+              />
               <p className="mt-2 text-xs leading-relaxed">
                 The project suite of Metal-Pro Industrial Products and Services — quotations,
                 bills of materials, certificates and billing held in one auditable record.

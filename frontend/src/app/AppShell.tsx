@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth'
+import { Logo, LogoMark } from '../shared/ui/Logo'
 
 const NAV: { label: string; items: { to: string; label: string; end?: boolean }[] }[] = [
   { label: '', items: [{ to: '/dashboard', label: 'Dashboard', end: true }] },
@@ -47,19 +48,14 @@ export function AppShell() {
       {/* ------------------------------------------------------- sidebar */}
       <aside className="anim-slide-right sticky top-0 flex h-svh w-56 shrink-0 flex-col overflow-y-auto border-r border-line/70 bg-white">
         <NavLink to="/dashboard" className="group block border-b border-line/70 px-4 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-black text-white shadow-md shadow-brand/25 transition group-hover:rotate-[-6deg] group-hover:shadow-brand/40">
-              MP
-            </span>
-            <span>
-              <span className="block text-sm font-extrabold tracking-tight text-ink">
-                METAL <span className="text-brand">PRO</span>
-              </span>
-              <span className="block text-[10px] leading-tight text-steel">
-                Industrial Products &amp; Services
-              </span>
-            </span>
-          </div>
+          <Logo
+            tone="light"
+            stacked
+            markClass="h-9 w-9"
+            textClass="text-sm"
+            tagline="Industrial Products &amp; Services"
+            taglineClass="text-[10px] leading-tight text-steel"
+          />
         </NavLink>
 
         <nav className="flex flex-1 flex-col gap-0.5 p-2">
@@ -134,6 +130,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="anim-fade sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line/70 bg-white/85 px-6 backdrop-blur">
           <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-steel">
+            <LogoMark className="h-4 w-4 shrink-0" />
             <span className="relative flex h-2 w-2">
               <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
