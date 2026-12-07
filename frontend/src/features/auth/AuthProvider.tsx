@@ -21,11 +21,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
 
   const login = async (email: string, password: string) => {
-    const res = await api.post<{ access_token: string; user: AuthUser }>('/auth/login', {
+    const res = await api.post<{
+      access_token: string
+      refresh_token?: string | null
+      user: AuthUser
+    }>('/auth/login', {
       email,
       password,
     })
     tokenStore.set(res.access_token)
+    tokenStore.setRefresh(res.refresh_token)
     setHasToken(true)
     // Seed the cache so RequireAuth sees the user without a loading flash.
     queryClient.setQueryData(['auth', 'me'], res.user)

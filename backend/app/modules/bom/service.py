@@ -21,6 +21,7 @@ from app.modules.bom.models import Bom, BomItem, BomStatus
 from app.modules.bom.schemas import BomCreate, BomItemIn
 from app.modules.projects.service import get_project
 from app.shared import audit
+from app.shared.events import queue_event
 
 MONEY = Decimal("0.01")
 
@@ -87,6 +88,13 @@ async def create_bom(session: AsyncSession, payload: BomCreate, *, actor_id=None
         entity_id=bom.id,
         diff={"version": version, "bom_type": str(bom.bom_type)},
     )
+    queue_event(
+        session,
+        entity="bom",
+        action="created",
+        entity_id=bom.id,
+        project_id=bom.project_id,
+    )
     await session.flush()
     return bom
 
@@ -97,11 +105,13 @@ async def list_boms(
     project_id: uuid.UUID | None = None,
     status: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[Bom]:
     stmt = (
         select(Bom)
         .options(selectinload(Bom.items))  # avoid N+1 when serializing items
         .order_by(Bom.created_at.desc())
+        .offset(max(offset, 0))
         .limit(min(limit, 100))
     )
     if project_id:
@@ -109,6 +119,20 @@ async def list_boms(
     if status:
         stmt = stmt.where(Bom.status == status)
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_boms(
+    session: AsyncSession,
+    *,
+    project_id: uuid.UUID | None = None,
+    status: str | None = None,
+) -> int:
+    stmt = select(func.count(Bom.id))
+    if project_id:
+        stmt = stmt.where(Bom.project_id == project_id)
+    if status:
+        stmt = stmt.where(Bom.status == status)
+    return int((await session.execute(stmt)).scalar_one())
 
 
 async def get_bom(session: AsyncSession, bom_id: uuid.UUID) -> Bom:
@@ -138,6 +162,13 @@ async def update_bom_items(
         entity="bom",
         entity_id=bom.id,
         diff={"lines": len(items)},
+    )
+    queue_event(
+        session,
+        entity="bom",
+        action="items_updated",
+        entity_id=bom.id,
+        project_id=bom.project_id,
     )
     await session.flush()
     return bom
@@ -184,6 +215,13 @@ async def transition_status(
         entity="bom",
         entity_id=bom.id,
         diff={"from": str(old), "to": str(new_status)},
+    )
+    queue_event(
+        session,
+        entity="bom",
+        action="status_changed",
+        entity_id=bom.id,
+        project_id=bom.project_id,
     )
     await session.flush()
     return bom

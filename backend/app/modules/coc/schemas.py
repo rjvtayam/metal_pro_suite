@@ -112,6 +112,9 @@ class CocOut(BaseSchemaORM):
     voided_at: date | None = None
     void_reason: str | None = None
     prepared_by_name: str | None = None
+    prepared_by_position: str | None = None
+    client_name: str | None = None
+    client_address: str | None = None
     verified_by_name: str | None = None
     verified_by_position: str | None = None
     verified_at: date | None = None

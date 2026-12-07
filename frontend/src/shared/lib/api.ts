@@ -1,11 +1,6 @@
 /**
- * Thin typed fetch client for hand-rolled calls (login, media uploads, blobs).
- *
- * `src/shared/api/generated/` is produced by orval from the FastAPI
- * openapi.json (`npm run codegen`, backend must be up on :8000) — types in
- * `generated/model/`, TanStack Query hooks in `generated/endpoints.ts`, all
- * HTTP routed through `shared/lib/mutator.ts` (same contract as `request`
- * below: Bearer token, 401 redirect, error envelope -> ApiError).
+ * Thin typed fetch client for hand-rolled calls (login, media uploads, blobs)
+ * plus single-flight JWT refresh shared with the Orval mutator and SSE stream.
  */
 
 export class ApiError extends Error {
@@ -22,24 +17,97 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  // Attach the JWT when present (features/auth/auth.ts owns storage).
-  const token = localStorage.getItem('mps.access_token')
-  const res = await fetch(`/api/v1${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
-  })
+const ACCESS_KEY = 'mps.access_token'
+const REFRESH_KEY = 'mps.refresh_token'
 
-  if (res.status === 401 && !path.startsWith('/auth/')) {
-    // Expired/invalid token — drop it and bounce to the login page.
-    localStorage.removeItem('mps.access_token')
-    if (!window.location.pathname.startsWith('/login')) {
-      window.location.assign('/login')
+let refreshInFlight: Promise<string | null> | null = null
+
+export function clearSessionTokens(): void {
+  localStorage.removeItem(ACCESS_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+}
+
+export function redirectToLogin(): void {
+  clearSessionTokens()
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.assign('/login')
+  }
+}
+
+/**
+ * Single-flight refresh against POST /api/v1/auth/refresh.
+ * Returns the new access token on success, or null if refresh failed/unavailable.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight
+  const refreshToken = localStorage.getItem(REFRESH_KEY)
+  if (!refreshToken) return null
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch('/api/v1/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      })
+      if (!res.ok) return null
+      const data = (await res.json().catch(() => null)) as {
+        access_token?: string
+        refresh_token?: string | null
+      } | null
+      if (!data?.access_token) return null
+      localStorage.setItem(ACCESS_KEY, data.access_token)
+      if (data.refresh_token) {
+        localStorage.setItem(REFRESH_KEY, data.refresh_token)
+      }
+      return data.access_token
+    } catch {
+      return null
+    } finally {
+      refreshInFlight = null
     }
+  })()
+
+  return refreshInFlight
+}
+
+async function fetchWithRefresh(input: string, init?: RequestInit, skipAuthRedirect = false): Promise<Response> {
+  const token = localStorage.getItem(ACCESS_KEY)
+  const doFetch = (tok: string | null) =>
+    fetch(input, {
+      ...init,
+      headers: {
+        ...init?.headers,
+        ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+      },
+    })
+
+  let res = await doFetch(token)
+  if (res.status === 401 && !skipAuthRedirect) {
+    const nextToken = await refreshAccessToken()
+    if (nextToken) {
+      res = await doFetch(nextToken)
+    }
+  }
+  return res
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const isAuthRoute = path.startsWith('/auth/')
+  const res = await fetchWithRefresh(
+    `/api/v1${path}`,
+    {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...init?.headers,
+      },
+    },
+    isAuthRoute,
+  )
+
+  if (res.status === 401 && !isAuthRoute) {
+    redirectToLogin()
     throw new ApiError('unauthorized', 'Session expired — please sign in again.', 401)
   }
 
@@ -73,15 +141,10 @@ export const api = {
    * <a href> can't reach them). Downloads the file under the given name.
    */
   download: async (path: string, filename: string): Promise<void> => {
-    const token = localStorage.getItem('mps.access_token')
-    const res = await fetch(`/api/v1${path}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
-    if (res.status === 401 && !path.startsWith('/auth/')) {
-      localStorage.removeItem('mps.access_token')
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.assign('/login')
-      }
+    const isAuthRoute = path.startsWith('/auth/')
+    const res = await fetchWithRefresh(`/api/v1${path}`, undefined, isAuthRoute)
+    if (res.status === 401 && !isAuthRoute) {
+      redirectToLogin()
       throw new ApiError('unauthorized', 'Session expired — please sign in again.', 401)
     }
     if (!res.ok) {

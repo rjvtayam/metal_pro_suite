@@ -8,7 +8,7 @@ GET /{id}/pdf renders the 19-column matrix form (sample 3).
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.db import SessionDep
 from app.core.rbac import require
@@ -34,19 +34,30 @@ def _actor_id(request: Request) -> uuid.UUID | None:
 
 @router.get("", response_model=list[BillingOut])
 async def list_billings(
+    response: Response,
     session: SessionDep,
     project_id: uuid.UUID | None = Query(default=None),
     billing_type: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     _: object = Depends(require("billing.read")),
 ):
+    response.headers["X-Total-Count"] = str(
+        await service.count_billings(
+            session,
+            project_id=project_id,
+            billing_type=billing_type,
+            status_filter=status_filter,
+        )
+    )
     return await service.list_billings(
         session,
         project_id=project_id,
         billing_type=billing_type,
         status_filter=status_filter,
         limit=limit,
+        offset=offset,
     )
 
 

@@ -6,6 +6,7 @@
 import { createContext, useContext } from 'react'
 
 export const TOKEN_KEY = 'mps.access_token'
+export const REFRESH_KEY = 'mps.refresh_token'
 
 export interface AuthUser {
   id: string
@@ -21,8 +22,16 @@ export const tokenStore = {
   set(token: string) {
     localStorage.setItem(TOKEN_KEY, token)
   },
+  getRefresh(): string | null {
+    return localStorage.getItem(REFRESH_KEY)
+  },
+  setRefresh(token: string | null | undefined) {
+    if (token) localStorage.setItem(REFRESH_KEY, token)
+    else localStorage.removeItem(REFRESH_KEY)
+  },
   clear() {
     localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(REFRESH_KEY)
   },
 }
 

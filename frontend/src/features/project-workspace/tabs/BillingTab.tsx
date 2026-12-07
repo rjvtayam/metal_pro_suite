@@ -604,35 +604,31 @@ function BillingItemsSection({
   singleLine: boolean
 }) {
   const queryClient = useQueryClient()
-  const toDraft = (items: NonNullable<BillingOut['items']>) =>
-    Object.fromEntries(
-      items.map((i) => [
-        i.id,
-        {
-          line_no: i.line_no,
-          period_qty: i.period_qty,
-          period_acc_percent: i.period_acc_percent,
-          period_amount: i.period_amount,
-          period_weight_percent: i.period_weight_percent,
-        },
-      ]),
-    )
-  const [draft, setDraft] = useState<Record<string, BillingItemIn>>(() =>
-    toDraft(billing.items ?? []),
-  )
+  const [edits, setEdits] = useState<Record<string, BillingItemIn>>({})
 
   const saveItems = useUpdateItemsApiV1BillingsBillingIdItemsPut({
     mutation: {
       onSuccess: (r) => {
-        // Re-seed from the server's normalized Decimals so "dirty" clears.
-        if (r.status === 200) setDraft(toDraft(r.data.items ?? []))
+        if (r.status === 200) setEdits({})
         void queryClient.invalidateQueries({ queryKey: ['billings'] })
       },
     },
   })
   const items = billing.items ?? []
+  const draft: Record<string, BillingItemIn> = Object.fromEntries(
+    items.map((i) => [
+      i.id,
+      edits[i.id] ?? {
+        line_no: i.line_no,
+        period_qty: i.period_qty,
+        period_acc_percent: i.period_acc_percent,
+        period_amount: i.period_amount,
+        period_weight_percent: i.period_weight_percent,
+      },
+    ]),
+  )
   const dirty = items.some((i) => {
-    const d = draft[i.id]
+    const d = edits[i.id]
     return (
       d &&
       (d.period_qty !== i.period_qty ||
@@ -642,7 +638,10 @@ function BillingItemsSection({
   })
 
   const setField = (itemId: string, key: keyof BillingItemIn, value: string) =>
-    setDraft((d) => ({ ...d, [itemId]: { ...d[itemId], [key]: value } }))
+    setEdits((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] ?? draft[itemId]), [key]: value },
+    }))
 
   return (
     <div className="mt-4">

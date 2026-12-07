@@ -11,5 +11,7 @@ export type ListClientsApiV1ClientsGetParams = {
    * @maximum 100
    */
   limit?: number;
+  /** @minimum 0 */
+  offset?: number;
   search?: string | null;
 };

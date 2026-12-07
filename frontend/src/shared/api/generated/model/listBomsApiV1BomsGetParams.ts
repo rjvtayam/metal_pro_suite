@@ -13,4 +13,6 @@ export type ListBomsApiV1BomsGetParams = {
    * @maximum 100
    */
   limit?: number;
+  /** @minimum 0 */
+  offset?: number;
 };

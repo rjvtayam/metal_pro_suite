@@ -44,8 +44,9 @@ from app.modules.billing.schemas import (
 )
 from app.modules.projects.models import Project
 from app.modules.projects.service import get_project
-from app.modules.quotations.models import Quotation, QuotationType
+from app.modules.quotations.models import Quotation, QuotationItem, QuotationStatus, QuotationType
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, project_scope
 
 MONEY = Decimal("0.01")
@@ -63,7 +64,8 @@ def _project_seq(project_code: str) -> int:
     return int(project_code.rsplit("-", 1)[-1])
 
 
-async def _baseline_lines(session: AsyncSession, project_id: UUID) -> list[Quotation]:
+async def _baseline_lines(session: AsyncSession, project_id: UUID) -> list[QuotationItem]:
+    """Contract lines: approved ORIGINAL baseline + any accepted VARIATION items."""
     stmt = (
         select(Quotation)
         .where(
@@ -74,12 +76,27 @@ async def _baseline_lines(session: AsyncSession, project_id: UUID) -> list[Quota
         )
         .options(selectinload(Quotation.items))
     )
-    result = (await session.execute(stmt)).scalars().first()
-    if result is None:
+    baseline = (await session.execute(stmt)).scalars().first()
+    if baseline is None:
         raise ConflictError(
             "No approved baseline quotation for this project — accept a quotation first."
         )
-    return list(result.items)
+    lines: list[QuotationItem] = list(baseline.items)
+
+    var_stmt = (
+        select(Quotation)
+        .where(
+            Quotation.project_id == project_id,
+            Quotation.type == QuotationType.VARIATION,
+            Quotation.status == QuotationStatus.ACCEPTED,
+            Quotation.deleted_at.is_(None),
+        )
+        .order_by(Quotation.created_at.asc())
+        .options(selectinload(Quotation.items))
+    )
+    for var_q in (await session.execute(var_stmt)).scalars():
+        lines.extend(var_q.items)
+    return lines
 
 
 async def _prior_progress_billings(session: AsyncSession, billing: Billing) -> list[Billing]:
@@ -245,6 +262,7 @@ async def create_billing(
         period_end=payload.period_end,
         percentage_accomplished=payload.percentage_accomplished or Decimal("0"),
         status=BillingStatus.DRAFT,
+        prepared_by=actor_id,
     )
 
     # --- CONTRACT lines ----------------------------------------------------
@@ -309,6 +327,13 @@ async def create_billing(
         entity_id=billing.id,
         diff={"billing_no": billing.billing_no, "type": billing.billing_type},
     )
+    queue_event(
+        session,
+        entity="billing",
+        action="created",
+        entity_id=billing.id,
+        project_id=billing.project_id,
+    )
     await session.flush()
     # re-fetch so items + payments are eager-loaded (selectinload); returning
     # the flushed object leaves `payments` uninitialized -> MissingGreenlet
@@ -342,6 +367,13 @@ async def update_header(
         entity="billing",
         entity_id=billing.id,
     )
+    queue_event(
+        session,
+        entity="billing",
+        action="header_updated",
+        entity_id=billing.id,
+        project_id=billing.project_id,
+    )
     await session.flush()
     return billing
 
@@ -374,6 +406,13 @@ async def update_items(
         entity="billing",
         entity_id=billing.id,
         diff={"lines": len(items)},
+    )
+    queue_event(
+        session,
+        entity="billing",
+        action="items_updated",
+        entity_id=billing.id,
+        project_id=billing.project_id,
     )
     await session.flush()
     return billing
@@ -435,6 +474,13 @@ async def issue_billing(
             "net_amount": str(net),
         },
     )
+    queue_event(
+        session,
+        entity="billing",
+        action="issued",
+        entity_id=billing.id,
+        project_id=billing.project_id,
+    )
     await session.flush()
     return billing
 
@@ -454,6 +500,13 @@ async def approve_billing(
         entity="billing",
         entity_id=billing.id,
         diff={"billing_no": billing.billing_no},
+    )
+    queue_event(
+        session,
+        entity="billing",
+        action="approved",
+        entity_id=billing.id,
+        project_id=billing.project_id,
     )
     await session.flush()
     return billing
@@ -500,6 +553,13 @@ async def void_billing(
         entity_id=billing.id,
         diff={"billing_no": billing.billing_no, "reason": reason},
     )
+    queue_event(
+        session,
+        entity="billing",
+        action="voided",
+        entity_id=billing.id,
+        project_id=billing.project_id,
+    )
     await session.flush()
     return billing
 
@@ -535,6 +595,13 @@ async def record_payment(
         entity_id=billing.id,
         diff={"amount": str(payload.amount), "reference": payload.reference_no},
     )
+    queue_event(
+        session,
+        entity="payment",
+        action="recorded",
+        entity_id=billing.id,
+        project_id=billing.project_id,
+    )
     await session.flush()
     return payment
 
@@ -558,11 +625,13 @@ async def list_billings(
     billing_type: str | None = None,
     status_filter: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[Billing]:
     stmt = (
         select(Billing)
         .options(selectinload(Billing.items), selectinload(Billing.payments))
         .order_by(Billing.billing_date.desc(), Billing.created_at.desc())
+        .offset(max(offset, 0))
         .limit(min(limit, 100))
     )
     if project_id:
@@ -572,6 +641,23 @@ async def list_billings(
     if status_filter:
         stmt = stmt.where(Billing.status == status_filter)
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_billings(
+    session: AsyncSession,
+    *,
+    project_id: UUID | None = None,
+    billing_type: str | None = None,
+    status_filter: str | None = None,
+) -> int:
+    stmt = select(func.count(Billing.id))
+    if project_id:
+        stmt = stmt.where(Billing.project_id == project_id)
+    if billing_type:
+        stmt = stmt.where(Billing.billing_type == billing_type)
+    if status_filter:
+        stmt = stmt.where(Billing.status == status_filter)
+    return int((await session.execute(stmt)).scalar_one())
 
 
 async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
@@ -685,15 +771,15 @@ async def build_pdf_context(session: AsyncSession, billing_id: UUID) -> dict:
                 "p_qty": fmt_qty(item.period_qty),
                 "p_acc": fmt_qty(item.period_acc_percent),
                 "p_amount": fmt_money(item.period_amount),
-                "p_weight": fmt_qty(item.weight_percent),
+                "p_weight": fmt_qty(item.period_weight_percent),
                 "v_qty": fmt_qty(item.prev_qty),
                 "v_acc": fmt_qty(item.prev_acc_percent),
                 "v_amount": fmt_money(item.prev_amount),
-                "v_weight": fmt_qty(item.weight_percent),
+                "v_weight": fmt_qty(item.prev_weight_percent),
                 "t_qty": fmt_qty(item.todate_qty),
                 "t_acc": fmt_qty(item.todate_acc_percent),
                 "t_amount": fmt_money(item.todate_amount),
-                "t_weight": fmt_qty(item.weight_percent),
+                "t_weight": fmt_qty(item.todate_weight_percent),
             }
         )
 

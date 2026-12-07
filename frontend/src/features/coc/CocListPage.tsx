@@ -8,6 +8,8 @@ import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, inputClass } from '../../shared/ui/form-controls'
+import { useAuth } from '../auth/auth'
+import { can } from '../auth/permissions'
 import type { CocListItem } from './types'
 
 interface ProjectOption {
@@ -35,6 +37,8 @@ const ICON_CERT = (
 export function CocListPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const canWrite = can(user?.role, 'certificate.write')
   const [statusFilter, setStatusFilter] = useState('')
 
   const { data: cocs = [], isLoading } = useQuery({
@@ -56,7 +60,6 @@ export function CocListPage() {
     mutationFn: (projectId: string) =>
       api.post<CocListItem>('/certificates/coc', {
         project_id: projectId,
-        scope_rows: [{ description: 'Scope item to be described' }],
       }),
     onSuccess: (coc) => {
       queryClient.invalidateQueries({ queryKey: ['cocs'] })
@@ -113,7 +116,7 @@ export function CocListPage() {
           { label: 'Signed', value: isLoading ? '—' : (counts.get('signed') ?? 0) },
         ]}
         actions={
-          projects.length === 0 ? (
+          !canWrite ? undefined : projects.length === 0 ? (
             <span className="text-xs font-medium text-white/60">Create a project first</span>
           ) : (
             <NewCocButton

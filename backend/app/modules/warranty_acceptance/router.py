@@ -14,7 +14,7 @@ Thin; the lifecycle lives in service.py. Endpoints under
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.db import SessionDep
 from app.core.rbac import require
@@ -39,14 +39,23 @@ def _actor_id(request: Request) -> uuid.UUID | None:
 
 @router.get("", response_model=list[WacListOut])
 async def list_wacs(
+    response: Response,
     session: SessionDep,
     project_id: uuid.UUID | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     _: object = Depends(require("certificate.read")),
 ):
+    response.headers["X-Total-Count"] = str(
+        await service.count_wacs(session, project_id=project_id, status_filter=status_filter)
+    )
     return await service.list_wacs(
-        session, project_id=project_id, status_filter=status_filter, limit=limit
+        session,
+        project_id=project_id,
+        status_filter=status_filter,
+        limit=limit,
+        offset=offset,
     )
 
 

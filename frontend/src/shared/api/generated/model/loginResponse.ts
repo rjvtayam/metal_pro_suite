@@ -8,6 +8,7 @@ import type { CurrentUser } from './currentUser';
 
 export interface LoginResponse {
   access_token: string;
+  refresh_token?: string | null;
   token_type?: string;
   user: CurrentUser;
 }

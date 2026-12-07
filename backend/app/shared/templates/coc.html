@@ -61,7 +61,7 @@
 {% endmacro %}
 {% macro sigs_block(cls) %}
 <div class="sigs{{ " " + cls if cls }}">
-  <div><div class="lbl">Prepared By:</div><div class="line"><strong>{{ prepared_by_name or "Elmer Donato" }}</strong>{% if prepared_by_position %}<br>{{ prepared_by_position }}{% elif not prepared_by_name %}<br>General Manager, Metal-Pro{% endif %}<small>Signature over printed name</small></div></div>
+  <div><div class="lbl">Prepared By:</div><div class="line"><strong>{{ prepared_by_name or "—" }}</strong>{% if prepared_by_position %}<br>{{ prepared_by_position }}{% endif %}<small>Signature over printed name</small></div></div>
   <div><div class="lbl">Verified By:</div><div class="line">{% if verified_by_name %}{{ verified_by_name }}{% if verified_by_position %}<br>{{ verified_by_position }}{% endif %}{% else %}<span class="ph">&nbsp;</span>{% endif %}<small>Signature over printed name / Date</small></div></div>
 </div>
 {% endmacro %}

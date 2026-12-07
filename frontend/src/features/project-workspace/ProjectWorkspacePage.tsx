@@ -1,23 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom'
-import { api } from '../../shared/lib/api'
+import { useGetProjectApiV1ProjectsProjectIdGet } from '../../shared/api/generated/endpoints'
+import type { ProjectOut } from '../../shared/api/generated/model'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
 import { PageHeader } from '../../shared/ui/form-controls'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 
-export interface Project {
-  id: string
-  project_code: string
-  subject: string
-  location: string | null
-  network_no: string | null
-  po_number: string | null
-  status: string
-  contract_amount: string
-  currency: string
-  started_at: string | null
-  completion_date: string | null
-}
+export type Project = ProjectOut
 
 const TABS = [
   { to: '', label: 'Overview', end: true },
@@ -35,11 +23,13 @@ const TABS = [
 export function ProjectWorkspacePage() {
   const { projectId } = useParams<{ projectId: string }>()
 
-  const { data: project, isLoading, error } = useQuery({
-    queryKey: ['project', projectId],
-    queryFn: () => api.get<Project>(`/projects/${projectId}`),
-    enabled: Boolean(projectId),
+  const { data: res, isLoading, error } = useGetProjectApiV1ProjectsProjectIdGet(projectId ?? '', {
+    query: {
+      queryKey: ['project', projectId],
+      enabled: Boolean(projectId),
+    },
   })
+  const project = res?.status === 200 ? res.data : undefined
 
   if (isLoading) {
     return <div className="text-sm text-steel">Loading project…</div>
@@ -108,15 +98,5 @@ export function ProjectOverview() {
         </div>
       ))}
     </dl>
-  )
-}
-
-/** Placeholder tab panel for modules landing in Phase 2. */
-export function TabPlaceholder({ title, note }: { title: string; note: string }) {
-  return (
-    <div className="rounded border border-dashed border-line bg-white p-8 text-center">
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
-      <p className="mt-1 text-sm text-steel">{note}</p>
-    </div>
   )
 }

@@ -1,17 +1,39 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth'
-import { Logo, LogoMark } from '../shared/ui/Logo'
+import { can } from '../features/auth/permissions'
+import { RealtimeProvider } from '../shared/lib/realtime'
+import { useRealtimeStatus } from '../shared/lib/realtimeContext'
 
-const NAV: { label: string; items: { to: string; label: string; end?: boolean }[] }[] = [
+interface NavItem {
+  to: string
+  label: string
+  end?: boolean
+  permission?: string
+}
+
+const NAV: { label: string; items: NavItem[] }[] = [
   { label: '', items: [{ to: '/dashboard', label: 'Dashboard', end: true }] },
   {
     label: 'Records',
-    items: [{ to: '/clients', label: 'Clients' }, { to: '/projects', label: 'Projects' }],
+    items: [
+      { to: '/clients', label: 'Clients', permission: 'client.read' },
+      { to: '/projects', label: 'Projects', permission: 'project.read' },
+      { to: '/billing/ledger', label: 'AR Ledger', permission: 'billing.read' },
+    ],
   },
   {
     label: 'Certificates',
-    items: [{ to: '/certificates/coc', label: 'Certificate of Completion' }],
+    items: [
+      { to: '/certificates/coc', label: 'Certificate of Completion', permission: 'certificate.read' },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { to: '/users', label: 'Users & Roles', permission: '*' },
+      { to: '/audit', label: 'Audit Trail', permission: '*' },
+    ],
   },
 ]
 
@@ -32,34 +54,96 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm5 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
     </>
   ),
+  'AR Ledger': (
+    <>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18M16.5 14.5h.01" />
+    </>
+  ),
   'Certificate of Completion': (
     <>
       <circle cx="12" cy="9" r="5.5" />
       <path d="M8.5 13.5 7 21l5-2.5L17 21l-1.5-7.5" />
     </>
   ),
+  'Users & Roles': (
+    <>
+      <path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9.5 4.1-1.6 7-5.3 7-9.5V6l-7-3Z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  'Audit Trail': (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <path d="m3.5 6 1.2 1.2L7 4.8M3.5 12l1.2 1.2L7 10.8M3.5 18l1.2 1.2L7 16.8" />
+    </>
+  ),
 }
 
 export function AppShell() {
+  return (
+    <RealtimeProvider>
+      <AppShellLayout />
+    </RealtimeProvider>
+  )
+}
+
+function LiveBadge() {
+  const status = useRealtimeStatus()
+  const config =
+    status === 'live'
+      ? { dot: 'bg-emerald-500', ping: 'bg-emerald-400', label: 'Live sync', tone: 'text-emerald-700' }
+      : status === 'connecting'
+        ? { dot: 'bg-amber-500', ping: 'bg-amber-400', label: 'Reconnecting', tone: 'text-amber-700' }
+        : { dot: 'bg-brand', ping: '', label: 'Offline', tone: 'text-brand' }
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-label/70 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${config.tone}`}
+      title="Real-time Server-Sent Events connection state"
+    >
+      <span className="relative flex h-2 w-2">
+        {config.ping && (
+          <span className={`anim-ping absolute inline-flex h-full w-full rounded-full ${config.ping}`} />
+        )}
+        <span className={`relative inline-flex h-2 w-2 rounded-full ${config.dot}`} />
+      </span>
+      {config.label}
+    </span>
+  )
+}
+
+function AppShellLayout() {
   const { user, logout } = useAuth()
+  const role = user?.role ?? null
+
+  const visibleGroups = NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.permission || can(role, item.permission)),
+  })).filter((group) => group.items.length > 0)
 
   return (
     <div className="flex min-h-svh">
       {/* ------------------------------------------------------- sidebar */}
       <aside className="anim-slide-right sticky top-0 flex h-svh w-56 shrink-0 flex-col overflow-y-auto border-r border-line/70 bg-white">
         <NavLink to="/dashboard" className="group block border-b border-line/70 px-4 py-4">
-          <Logo
-            tone="light"
-            stacked
-            markClass="h-9 w-9"
-            textClass="text-sm"
-            tagline="Industrial Products &amp; Services"
-            taglineClass="text-[10px] leading-tight text-steel"
-          />
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-black text-white shadow-md shadow-brand/25 transition group-hover:rotate-[-6deg] group-hover:shadow-brand/40">
+              MP
+            </span>
+            <span>
+              <span className="block text-sm font-extrabold tracking-tight text-ink">
+                METAL <span className="text-brand">PRO</span>
+              </span>
+              <span className="block text-[10px] leading-tight text-steel">
+                Industrial Products &amp; Services
+              </span>
+            </span>
+          </div>
         </NavLink>
 
         <nav className="flex flex-1 flex-col gap-0.5 p-2">
-          {NAV.map((group, gi) => (
+          {visibleGroups.map((group, gi) => (
             <div key={gi} className="contents">
               {group.label && (
                 <div className="px-3 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-steel/70">
@@ -129,14 +213,12 @@ export function AppShell() {
       {/* --------------------------------------------------------- main */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="anim-fade sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line/70 bg-white/85 px-6 backdrop-blur">
-          <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-steel">
-            <LogoMark className="h-4 w-4 shrink-0" />
-            <span className="relative flex h-2 w-2">
-              <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-steel">
+              METAL PRO SUITE
             </span>
-            METAL PRO SUITE
-          </span>
+            <LiveBadge />
+          </div>
           <div className="flex items-center gap-3">
             <span className="text-right text-xs leading-tight text-steel">
               <span className="block font-semibold text-ink">{user?.full_name}</span>

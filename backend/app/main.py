@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.auth import AuthMiddleware
 from app.core.config import settings
@@ -14,6 +15,7 @@ from app.modules.billing.router import router as billing_router
 from app.modules.bom.router import router as bom_router
 from app.modules.clients.router import router as clients_router
 from app.modules.coc.router import router as coc_router
+from app.modules.dashboard.router import router as dashboard_router
 from app.modules.media.router import (
     attachments_router,
     serve_router,
@@ -23,14 +25,22 @@ from app.modules.media.router import (
 )
 from app.modules.projects.router import router as projects_router
 from app.modules.quotations.router import router as quotations_router
+from app.modules.users.router import auth_router
 from app.modules.users.router import router as users_router
 from app.modules.warranty_acceptance.router import router as wac_router
+from app.shared.audit_router import router as audit_router
+from app.shared.events import event_bus
+from app.shared.events import router as events_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield
-    await dispose_engine()
+    await event_bus.start()
+    try:
+        yield
+    finally:
+        await event_bus.stop()
+        await dispose_engine()
 
 
 def create_app() -> FastAPI:
@@ -47,6 +57,14 @@ def create_app() -> FastAPI:
     app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(AuthMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Total-Count", "X-Request-ID"],
+    )
     register_exception_handlers(app)
 
     prefix = settings.api_prefix
@@ -60,7 +78,11 @@ def create_app() -> FastAPI:
     app.include_router(media_router, prefix=f"{prefix}/media", tags=["media"])
     app.include_router(attachments_router, prefix=f"{prefix}/attachments", tags=["media"])
     app.include_router(serve_router, tags=["media"])  # GET /media/{key} (presigned)
-    app.include_router(users_router, prefix=f"{prefix}", tags=["users"])
+    app.include_router(auth_router, prefix=f"{prefix}", tags=["auth"])
+    app.include_router(users_router, prefix=f"{prefix}/users", tags=["users"])
+    app.include_router(dashboard_router, prefix=f"{prefix}/dashboard", tags=["dashboard"])
+    app.include_router(events_router, prefix=f"{prefix}/events", tags=["events"])
+    app.include_router(audit_router, prefix=f"{prefix}/audit-logs", tags=["audit"])
 
     @app.get("/healthz", tags=["health"])
     async def healthz():

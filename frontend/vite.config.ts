@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       // Same-origin in dev — avoids CORS and keeps cookies first-party
       '/api': { target: 'http://localhost:8000', changeOrigin: true },
+      '/media': { target: 'http://localhost:8000', changeOrigin: true },
       '/healthz': { target: 'http://localhost:8000', changeOrigin: true },
     },
   },

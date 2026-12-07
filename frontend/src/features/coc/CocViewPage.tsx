@@ -7,6 +7,8 @@ import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
+import { useAuth } from '../auth/auth'
+import { can } from '../auth/permissions'
 import { CocDocument } from './CocDocument'
 import type { Coc } from './types'
 
@@ -28,6 +30,10 @@ export function CocViewPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const canWrite = can(user?.role, 'certificate.write')
+  const canIssue = can(user?.role, 'certificate.issue')
+  const [downloading, setDownloading] = useState(false)
 
   const { data: coc, isLoading } = useQuery({
     queryKey: ['coc', id],
@@ -111,27 +117,40 @@ export function CocViewPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={coc.status} />
-            <Button variant="secondary" onClick={() => window.print()}>
-              Print / Save as PDF
+            <Button
+              variant="secondary"
+              disabled={downloading}
+              onClick={async () => {
+                setDownloading(true)
+                try {
+                  await api.download(`/certificates/coc/${coc.id}/pdf`, `${coc.coc_no}.pdf`)
+                } finally {
+                  setDownloading(false)
+                }
+              }}
+            >
+              {downloading ? 'Preparing…' : 'Download PDF'}
             </Button>
-            {isDraft && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => navigate(`/certificates/coc/${coc.id}/edit`)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  onClick={() => issueMutation.mutate()}
-                  disabled={issueMutation.isPending}
-                >
-                  {issueMutation.isPending ? 'Issuing…' : 'Issue'}
-                </Button>
-              </>
+            {isDraft && canWrite && (
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/certificates/coc/${coc.id}/edit`)}
+              >
+                Edit
+              </Button>
             )}
-            {isIssued && !showSign && <Button onClick={() => setShowSign(true)}>Sign</Button>}
-            {(isIssued || coc.status === 'signed') && !showVoid && (
+            {isDraft && canIssue && (
+              <Button
+                onClick={() => issueMutation.mutate()}
+                disabled={issueMutation.isPending}
+              >
+                {issueMutation.isPending ? 'Issuing…' : 'Issue'}
+              </Button>
+            )}
+            {isIssued && canWrite && !showSign && (
+              <Button onClick={() => setShowSign(true)}>Sign</Button>
+            )}
+            {(isDraft || isIssued || coc.status === 'signed') && canWrite && !showVoid && (
               <Button variant="danger" onClick={() => setShowVoid(true)}>
                 Void
               </Button>

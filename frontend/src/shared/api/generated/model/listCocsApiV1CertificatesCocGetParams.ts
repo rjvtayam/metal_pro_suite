@@ -13,4 +13,6 @@ export type ListCocsApiV1CertificatesCocGetParams = {
    * @maximum 100
    */
   limit?: number;
+  /** @minimum 0 */
+  offset?: number;
 };

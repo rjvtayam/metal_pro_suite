@@ -19,7 +19,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -40,6 +40,7 @@ from app.modules.quotations.schemas import (
     QuotationUpdate,
 )
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
 
 VAT_RATE = Decimal("0.12")
@@ -152,6 +153,13 @@ async def create_quotation(
         entity_id=quotation.id,
         diff={"quotation_no": quotation.quotation_no, "type": quotation.type},
     )
+    queue_event(
+        session,
+        entity="quotation",
+        action="created",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
+    )
     await session.flush()
     return quotation
 
@@ -202,6 +210,13 @@ async def revise_quotation(
         entity_id=child.id,
         diff={"from": parent.quotation_no, "to": child.quotation_no},
     )
+    queue_event(
+        session,
+        entity="quotation",
+        action="revised",
+        entity_id=child.id,
+        project_id=child.project_id,
+    )
     await session.flush()
     return child
 
@@ -230,6 +245,13 @@ async def update_quotation(
         entity="quotation",
         entity_id=quotation.id,
         diff={"lines": len(payload.items)},
+    )
+    queue_event(
+        session,
+        entity="quotation",
+        action="updated",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
     )
     await session.flush()
     return quotation
@@ -262,6 +284,13 @@ async def issue_quotation(
         entity="quotation",
         entity_id=quotation.id,
         diff={"quotation_no": quotation.quotation_no, "total": str(quotation.total_amount)},
+    )
+    queue_event(
+        session,
+        entity="quotation",
+        action="issued",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
     )
     await session.flush()
     return quotation
@@ -323,6 +352,13 @@ async def accept_quotation(
             "contract_amount": str(project.contract_amount),
         },
     )
+    queue_event(
+        session,
+        entity="quotation",
+        action="accepted",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
+    )
     await session.flush()
     return AcceptResult(
         quotation_id=quotation.id,
@@ -348,6 +384,40 @@ async def reject_quotation(
         entity_id=quotation.id,
         diff={"quotation_no": quotation.quotation_no},
     )
+    queue_event(
+        session,
+        entity="quotation",
+        action="rejected",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
+    )
+    await session.flush()
+    return quotation
+
+
+async def expire_quotation(
+    session: AsyncSession, quotation_id: UUID, *, actor_id: UUID | None = None
+) -> Quotation:
+    """Transition an issued (sent) quotation to expired with audit trail."""
+    quotation = await get_quotation(session, quotation_id)
+    if quotation.status != QuotationStatus.SENT:
+        raise ConflictError("PATCH only supports expiring an issued (sent) quotation.")
+    quotation.status = QuotationStatus.EXPIRED
+    await audit.record(
+        session,
+        actor_id=actor_id,
+        action="quotation.expired",
+        entity="quotation",
+        entity_id=quotation.id,
+        diff={"quotation_no": quotation.quotation_no},
+    )
+    queue_event(
+        session,
+        entity="quotation",
+        action="expired",
+        entity_id=quotation.id,
+        project_id=quotation.project_id,
+    )
     await session.flush()
     return quotation
 
@@ -371,12 +441,14 @@ async def list_quotations(
     status_filter: str | None = None,
     type_filter: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[Quotation]:
     stmt = (
         select(Quotation)
         .where(Quotation.deleted_at.is_(None))
         .options(selectinload(Quotation.items))
         .order_by(Quotation.created_at.desc())
+        .offset(max(offset, 0))
         .limit(min(limit, 100))
     )
     if project_id:
@@ -386,3 +458,20 @@ async def list_quotations(
     if type_filter:
         stmt = stmt.where(Quotation.type == type_filter)
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_quotations(
+    session: AsyncSession,
+    *,
+    project_id: UUID | None = None,
+    status_filter: str | None = None,
+    type_filter: str | None = None,
+) -> int:
+    stmt = select(func.count(Quotation.id)).where(Quotation.deleted_at.is_(None))
+    if project_id:
+        stmt = stmt.where(Quotation.project_id == project_id)
+    if status_filter:
+        stmt = stmt.where(Quotation.status == status_filter)
+    if type_filter:
+        stmt = stmt.where(Quotation.type == type_filter)
+    return int((await session.execute(stmt)).scalar_one())

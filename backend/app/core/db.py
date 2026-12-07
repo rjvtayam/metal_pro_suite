@@ -40,15 +40,22 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
     Without the explicit commit, flushes are discarded when the session closes
     at request end (documents would silently vanish after responding).
+    Committed domain events are published to the EventBus right after commit.
     """
+    from app.shared.events import event_bus
+
     async with SessionLocal() as session:
         try:
             yield session
         except Exception:
+            session.info.pop("_pending_events", None)
             await session.rollback()
             raise
         else:
+            pending = session.info.pop("_pending_events", [])
             await session.commit()
+            for evt in pending:
+                await event_bus.publish(evt)
 
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]

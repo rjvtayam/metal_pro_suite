@@ -13,7 +13,7 @@ Rules:
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -30,6 +30,7 @@ from app.modules.media.service import ensure_media_ids
 from app.modules.projects.service import get_project
 from app.modules.users.models import User
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
 
 MUTABLE_STATUS = CertificateStatus.DRAFT
@@ -121,10 +122,14 @@ async def create_coc(
         entity_id=coc.id,
         diff={"coc_no": coc.coc_no},
     )
+    queue_event(
+        session,
+        entity="coc",
+        action="created",
+        entity_id=coc.id,
+        project_id=coc.project_id,
+    )
     await session.flush()
-    # re-fetch so scope_rows + annex_photos are eager-loaded (selectinload);
-    # returning the flushed object directly can leave the empty annex_photos
-    # collection uninitialized -> MissingGreenlet during response serialization
     return await get_coc(session, coc.id)
 
 
@@ -161,6 +166,13 @@ async def update_coc(
         entity="coc",
         entity_id=coc.id,
         diff={"coc_no": coc.coc_no, "scope_rows": len(payload.scope_rows)},
+    )
+    queue_event(
+        session,
+        entity="coc",
+        action="updated",
+        entity_id=coc.id,
+        project_id=coc.project_id,
     )
     await session.flush()
     return await get_coc(session, coc.id)
@@ -204,6 +216,13 @@ async def issue_coc(
         entity_id=coc.id,
         diff={"coc_no": coc.coc_no, "client": coc.client_name_snapshot},
     )
+    queue_event(
+        session,
+        entity="coc",
+        action="issued",
+        entity_id=coc.id,
+        project_id=coc.project_id,
+    )
     await session.flush()
     return await get_coc(session, coc.id)
 
@@ -233,6 +252,13 @@ async def sign_coc(
         entity_id=coc.id,
         diff={"coc_no": coc.coc_no, "verified_by": payload.verified_by_name},
     )
+    queue_event(
+        session,
+        entity="coc",
+        action="signed",
+        entity_id=coc.id,
+        project_id=coc.project_id,
+    )
     await session.flush()
     return await get_coc(session, coc.id)
 
@@ -259,6 +285,13 @@ async def void_coc(
         entity_id=coc.id,
         diff={"coc_no": coc.coc_no, "reason": reason},
     )
+    queue_event(
+        session,
+        entity="coc",
+        action="voided",
+        entity_id=coc.id,
+        project_id=coc.project_id,
+    )
     await session.flush()
     return await get_coc(session, coc.id)
 
@@ -272,6 +305,26 @@ async def get_coc(session: AsyncSession, coc_id: uuid.UUID) -> CocCertificate:
     coc = (await session.execute(stmt)).scalar_one_or_none()
     if coc is None:
         raise NotFoundError(f"COC {coc_id} not found")
+
+    prepared_position: str | None = None
+    if coc.prepared_by:
+        from app.shared.pdf import role_title
+
+        role = (
+            await session.execute(select(User.role).where(User.id == coc.prepared_by))
+        ).scalar_one_or_none()
+        prepared_position = role_title(role)
+    coc.prepared_by_position = prepared_position  # type: ignore[attr-defined]
+
+    if coc.client_name_snapshot:
+        coc.client_name = coc.client_name_snapshot  # type: ignore[attr-defined]
+        coc.client_address = coc.client_address_snapshot  # type: ignore[attr-defined]
+    else:
+        project = await get_project(session, coc.project_id)
+        client = await get_client(session, project.client_id)
+        coc.client_name = client.name  # type: ignore[attr-defined]
+        coc.client_address = _client_address(client)  # type: ignore[attr-defined]
+
     return coc
 
 
@@ -281,10 +334,12 @@ async def list_cocs(
     project_id: uuid.UUID | None = None,
     status_filter: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[CocCertificate]:
     stmt = (
         select(CocCertificate)
         .order_by(CocCertificate.created_at.desc())
+        .offset(max(offset, 0))
         .limit(min(limit, 100))
     )
     if project_id:
@@ -292,6 +347,20 @@ async def list_cocs(
     if status_filter:
         stmt = stmt.where(CocCertificate.status == status_filter)
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_cocs(
+    session: AsyncSession,
+    *,
+    project_id: uuid.UUID | None = None,
+    status_filter: str | None = None,
+) -> int:
+    stmt = select(func.count(CocCertificate.id))
+    if project_id:
+        stmt = stmt.where(CocCertificate.project_id == project_id)
+    if status_filter:
+        stmt = stmt.where(CocCertificate.status == status_filter)
+    return int((await session.execute(stmt)).scalar_one())
 
 
 def _require_draft(coc: CocCertificate) -> None:

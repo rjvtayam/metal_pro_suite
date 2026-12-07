@@ -14,4 +14,6 @@ export type ListBillingsApiV1BillingsGetParams = {
    * @maximum 100
    */
   limit?: number;
+  /** @minimum 0 */
+  offset?: number;
 };

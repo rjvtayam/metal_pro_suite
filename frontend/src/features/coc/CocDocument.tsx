@@ -134,13 +134,11 @@ function ScopeTable({ rows }: { rows: NonNullable<Coc['scope_rows']> }) {
   )
 }
 
-const PREPARED_BY_NAME = 'Elmer Donato'
-const PREPARED_BY_POSITION = 'General Manager, Metal-Pro'
-
 export function CocDocument({ coc }: { coc: Coc }) {
-  const clientName = coc.client_name_snapshot ?? '[Customer Name]'
-  const clientAddress = coc.client_address_snapshot ?? '[Customer Address]'
-  const preparedName = coc.prepared_by_name || PREPARED_BY_NAME
+  const clientName = coc.client_name_snapshot ?? coc.client_name ?? '—'
+  const clientAddress = coc.client_address_snapshot ?? coc.client_address ?? ''
+  const preparedName = coc.prepared_by_name || '—'
+  const preparedPosition = coc.prepared_by_position || ''
   const annex = coc.annex_photos ?? []
   const facilityPhotos = annex.filter((p) => p.section === 'facility')
   const installationPhotos = annex.filter((p) => p.section !== 'facility')
@@ -225,15 +223,19 @@ export function CocDocument({ coc }: { coc: Coc }) {
             <div className="lbl">Prepared By:</div>
             <div className="line">
               <strong>{preparedName}</strong>
-              <br />
-              <span>{PREPARED_BY_POSITION}</span>
+              {preparedPosition && (
+                <>
+                  <br />
+                  <span>{preparedPosition}</span>
+                </>
+              )}
               <small>Signature over printed name</small>
             </div>
           </div>
           <div>
             <div className="lbl">Verified By:</div>
             <div className="line">
-              <strong>{coc.verified_by_name || '[Client Representative]'}</strong>
+              <strong>{coc.verified_by_name || 'Pending verification'}</strong>
               <br />
               <span>{coc.verified_by_position || ''}</span>
               <small>Signature over printed name / Date</small>
@@ -308,15 +310,19 @@ export function CocDocument({ coc }: { coc: Coc }) {
             <div className="lbl">Prepared By:</div>
             <div className="line">
               <strong>{preparedName}</strong>
-              <br />
-              <span>{PREPARED_BY_POSITION}</span>
+              {preparedPosition && (
+                <>
+                  <br />
+                  <span>{preparedPosition}</span>
+                </>
+              )}
               <small>Signature over printed name</small>
             </div>
           </div>
           <div>
             <div className="lbl">Verified By:</div>
             <div className="line">
-              <strong>{coc.verified_by_name || '[Client Representative]'}</strong>
+              <strong>{coc.verified_by_name || 'Pending verification'}</strong>
               <br />
               <span>{coc.verified_by_position || ''}</span>
               <small>Signature over printed name / Date</small>

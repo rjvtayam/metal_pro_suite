@@ -15,7 +15,7 @@ Rules:
 import uuid
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, ImmutableDocumentError, NotFoundError
@@ -30,6 +30,7 @@ from app.modules.warranty_acceptance.schemas import (
     WacUpdate,
 )
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
 
 WARRANTY_YEARS = 1
@@ -90,6 +91,13 @@ async def create_wac(
         entity_id=wac.id,
         diff={"wac_no": wac.wac_no},
     )
+    queue_event(
+        session,
+        entity="wac",
+        action="created",
+        entity_id=wac.id,
+        project_id=wac.project_id,
+    )
     await session.flush()
     return wac
 
@@ -120,6 +128,13 @@ async def update_wac(
         entity="wac",
         entity_id=wac.id,
         diff={"wac_no": wac.wac_no},
+    )
+    queue_event(
+        session,
+        entity="wac",
+        action="updated",
+        entity_id=wac.id,
+        project_id=wac.project_id,
     )
     await session.flush()
     return wac
@@ -176,6 +191,13 @@ async def issue_wac(
             "warranty_end": str(wac.warranty_end_date),
         },
     )
+    queue_event(
+        session,
+        entity="wac",
+        action="issued",
+        entity_id=wac.id,
+        project_id=wac.project_id,
+    )
     await session.flush()
     return wac
 
@@ -206,6 +228,13 @@ async def sign_wac(
         entity_id=wac.id,
         diff={"wac_no": wac.wac_no, "accepted_by": payload.accepted_by_name},
     )
+    queue_event(
+        session,
+        entity="wac",
+        action="signed",
+        entity_id=wac.id,
+        project_id=wac.project_id,
+    )
     await session.flush()
     return wac
 
@@ -232,6 +261,13 @@ async def void_wac(
         entity_id=wac.id,
         diff={"wac_no": wac.wac_no, "reason": reason},
     )
+    queue_event(
+        session,
+        entity="wac",
+        action="voided",
+        entity_id=wac.id,
+        project_id=wac.project_id,
+    )
     await session.flush()
     return wac
 
@@ -249,13 +285,33 @@ async def list_wacs(
     project_id: uuid.UUID | None = None,
     status_filter: str | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> list[WacCertificate]:
-    stmt = select(WacCertificate).order_by(WacCertificate.created_at.desc()).limit(min(limit, 100))
+    stmt = (
+        select(WacCertificate)
+        .order_by(WacCertificate.created_at.desc())
+        .offset(max(offset, 0))
+        .limit(min(limit, 100))
+    )
     if project_id:
         stmt = stmt.where(WacCertificate.project_id == project_id)
     if status_filter:
         stmt = stmt.where(WacCertificate.status == status_filter)
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_wacs(
+    session: AsyncSession,
+    *,
+    project_id: uuid.UUID | None = None,
+    status_filter: str | None = None,
+) -> int:
+    stmt = select(func.count(WacCertificate.id))
+    if project_id:
+        stmt = stmt.where(WacCertificate.project_id == project_id)
+    if status_filter:
+        stmt = stmt.where(WacCertificate.status == status_filter)
+    return int((await session.execute(stmt)).scalar_one())
 
 
 def _require_draft(wac: WacCertificate) -> None:

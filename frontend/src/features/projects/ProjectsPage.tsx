@@ -1,32 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, ApiError } from '../../shared/lib/api'
+import {
+  useCreateProjectApiV1ProjectsPost,
+  useListClientsApiV1ClientsGet,
+  useListProjectsApiV1ProjectsGet,
+} from '../../shared/api/generated/endpoints'
+import type { ClientOut, ProjectOut } from '../../shared/api/generated/model'
+import { ApiError } from '../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
+import { useAuth } from '../auth/auth'
+import { can } from '../auth/permissions'
 
-interface Project {
-  id: string
-  project_code: string
-  client_id: string
-  subject: string
-  location: string | null
-  status: string
-  contract_amount: string
-  currency: string
-  completion_date: string | null
-  created_at: string
-}
-
-interface ClientOption {
-  id: string
-  client_code: string
-  name: string
-}
+const PAGE_SIZE = 50
 
 /** Lifecycle order for the filter strip — '' means "all". */
 const STATUSES = ['', 'inquiry', 'quoting', 'awarded', 'in_progress', 'completed', 'cancelled']
@@ -47,37 +38,44 @@ const ICON_PLUS = (
 
 export function ProjectsPage() {
   const [statusFilter, setStatusFilter] = useState('')
+  const [page, setPage] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const canWrite = can(user?.role, 'project.write')
 
-  const { data: projects = [], isLoading } = useQuery({
-    queryKey: ['projects', 'list'],
-    queryFn: () => api.get<Project[]>('/projects?limit=100'),
-  })
+  const { data: projRes, isLoading } = useListProjectsApiV1ProjectsGet(
+    { status: statusFilter || undefined, limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+    { query: { queryKey: ['projects', 'list', statusFilter, page] } },
+  )
+  const rows: ProjectOut[] = projRes?.status === 200 ? projRes.data : []
+  const totalHeader = projRes?.status === 200 ? projRes.headers.get('X-Total-Count') : null
+  const total = totalHeader ? Number(totalHeader) : rows.length
 
-  const { data: clients = [] } = useQuery({
-    queryKey: ['clients', 'options'],
-    queryFn: () => api.get<ClientOption[]>('/clients?limit=100'),
-  })
+  const { data: clientsRes } = useListClientsApiV1ClientsGet(
+    { limit: 100 },
+    { query: { queryKey: ['clients', 'options'] } },
+  )
+  const clients: ClientOut[] = clientsRes?.status === 200 ? clientsRes.data : []
 
-  const createMutation = useMutation({
-    mutationFn: (payload: { client_id: string; subject: string; location?: string; po_number?: string }) =>
-      api.post<Project>('/projects', payload),
-    onSuccess: (project) => {
-      queryClient.invalidateQueries({ queryKey: ['projects'] })
-      navigate(`/projects/${project.id}`)
+  const createMutation = useCreateProjectApiV1ProjectsPost({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 201) return
+        void queryClient.invalidateQueries({ queryKey: ['projects'] })
+        navigate(`/projects/${r.data.id}`)
+      },
     },
   })
 
-  /* counts from the full list — filter chips stay accurate while filtering */
+  /* counts for current page */
   const counts = new Map<string, number>()
-  for (const p of projects) counts.set(p.status, (counts.get(p.status) ?? 0) + 1)
-  const activeCount = projects.filter((p) => ACTIVE_STATUSES.has(p.status)).length
+  for (const p of rows) counts.set(p.status, (counts.get(p.status) ?? 0) + 1)
+  const activeCount = rows.filter((p) => ACTIVE_STATUSES.has(p.status)).length
   const completedCount = counts.get('completed') ?? 0
-  const rows = statusFilter ? projects.filter((p) => p.status === statusFilter) : projects
 
-  const columns: Column<Project>[] = [
+  const columns: Column<ProjectOut>[] = [
     {
       key: 'code',
       header: 'Project code',
@@ -114,18 +112,20 @@ export function ProjectsPage() {
         title="Projects"
         subtitle="Full-lifecycle jobs — inquiry → quoting → awarded → in progress → completed. Issued documents snapshot the client and freeze contract totals."
         stats={[
-          { label: 'Total', value: isLoading ? '—' : projects.length },
-          { label: 'Active', value: isLoading ? '—' : activeCount },
-          { label: 'Completed', value: isLoading ? '—' : completedCount },
+          { label: 'Total', value: isLoading ? '—' : total },
+          { label: 'Active (page)', value: isLoading ? '—' : activeCount },
+          { label: 'Completed (page)', value: isLoading ? '—' : completedCount },
         ]}
         actions={
-          <Button onClick={() => setShowForm((s) => !s)}>
-            {showForm ? 'Cancel' : '+ New project'}
-          </Button>
+          canWrite ? (
+            <Button onClick={() => setShowForm((s) => !s)}>
+              {showForm ? 'Cancel' : '+ New project'}
+            </Button>
+          ) : undefined
         }
       />
 
-      {showForm && (
+      {showForm && canWrite && (
         <div className="tech-card anim-rise mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
           <PanelHead
             icon={ICON_PLUS}
@@ -136,7 +136,7 @@ export function ProjectsPage() {
             clients={clients}
             submitting={createMutation.isPending}
             error={createMutation.error instanceof ApiError ? createMutation.error.message : null}
-            onSubmit={(values) => createMutation.mutate(values)}
+            onSubmit={(values) => createMutation.mutate({ data: values })}
             onCancel={() => setShowForm(false)}
           />
         </div>
@@ -148,35 +148,28 @@ export function ProjectsPage() {
           title="Project portfolio"
           right={
             <Chip>
-              {rows.length} of {projects.length} shown
+              {rows.length} of {total} shown
             </Chip>
           }
         />
 
         <div className="mt-3.5 flex flex-wrap gap-1.5">
           {STATUSES.map((s) => {
-            const count = s ? (counts.get(s) ?? 0) : projects.length
             const on = statusFilter === s
             return (
               <button
                 key={s || 'all'}
-                onClick={() => setStatusFilter(s)}
+                onClick={() => {
+                  setStatusFilter(s)
+                  setPage(0)
+                }}
                 className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
                   on
                     ? 'border-brand bg-brand text-white shadow-sm'
-                    : count === 0
-                      ? 'border-line bg-white text-steel/50 hover:border-brand/40 hover:text-brand'
-                      : 'border-line bg-white text-steel hover:border-brand hover:text-brand'
+                    : 'border-line bg-white text-steel hover:border-brand hover:text-brand'
                 }`}
               >
                 {s ? s.replace('_', ' ') : 'all'}
-                <span
-                  className={`rounded-full px-1.5 py-px text-[9px] tabular-nums ${
-                    on ? 'bg-white/20 text-white' : 'bg-label text-steel/80'
-                  }`}
-                >
-                  {count}
-                </span>
               </button>
             )
           })}
@@ -196,6 +189,26 @@ export function ProjectsPage() {
             }
           />
         </div>
+
+        {total > PAGE_SIZE && (
+          <div className="mt-3 flex items-center justify-between text-xs text-steel">
+            <span>
+              Page {page + 1} of {Math.ceil(total / PAGE_SIZE)}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={(page + 1) * PAGE_SIZE >= total}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -208,7 +221,7 @@ function ProjectForm({
   submitting,
   error,
 }: {
-  clients: ClientOption[]
+  clients: ClientOut[]
   onSubmit: (values: { client_id: string; subject: string; location?: string; po_number?: string }) => void
   onCancel: () => void
   submitting: boolean

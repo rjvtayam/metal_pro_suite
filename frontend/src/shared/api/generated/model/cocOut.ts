@@ -22,6 +22,9 @@ export interface CocOut {
   voided_at?: string | null;
   void_reason?: string | null;
   prepared_by_name?: string | null;
+  prepared_by_position?: string | null;
+  client_name?: string | null;
+  client_address?: string | null;
   verified_by_name?: string | null;
   verified_by_position?: string | null;
   verified_at?: string | null;

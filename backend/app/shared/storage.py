@@ -43,11 +43,66 @@ def sha256_file(data: bytes) -> str:
 
 
 def presign_put(storage_key: str, *, content_type: str, expires_s: int = 600) -> str:
-    """Phase 2: real presigned PUT/POST policy against R2.
+    """Generate an AWS SigV4 presigned PUT URL for S3/R2-compatible buckets.
 
-    TTL <= 10 min, single use, content-length-range enforced server-side.
+    Requires `storage_endpoint`, `storage_bucket`, `storage_access_key`, and
+    `storage_secret_key`. Raises ConflictError when object storage is not
+    configured (local-disk mode uploads through POST /api/v1/media).
     """
-    raise NotImplementedError("Storage provider wiring lands with the upload module (Phase 2).")
+    import datetime
+    from urllib.parse import quote, urlparse
+
+    from app.core.exceptions import ConflictError
+
+    if not (
+        settings.storage_endpoint
+        and settings.storage_bucket
+        and settings.storage_access_key
+        and settings.storage_secret_key
+    ):
+        raise ConflictError(
+            "External S3/R2 storage is not configured; upload via POST /api/v1/media."
+        )
+
+    parsed = urlparse(settings.storage_endpoint.rstrip("/"))
+    host = parsed.netloc
+    scheme = parsed.scheme or "https"
+    now = datetime.datetime.now(tz=datetime.UTC)
+    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+    date_stamp = now.strftime("%Y%m%d")
+    region = "auto"
+    service = "s3"
+    credential_scope = f"{date_stamp}/{region}/{service}/aws4_request"
+    canonical_uri = f"/{quote(settings.storage_bucket)}/{quote(storage_key)}"
+    query_params = [
+        ("X-Amz-Algorithm", "AWS4-HMAC-SHA256"),
+        ("X-Amz-Credential", f"{settings.storage_access_key}/{credential_scope}"),
+        ("X-Amz-Date", amz_date),
+        ("X-Amz-Expires", str(expires_s)),
+        ("X-Amz-SignedHeaders", "content-type;host"),
+    ]
+    canonical_qs = "&".join(
+        f"{quote(k, safe='')}={quote(v, safe='')}" for k, v in sorted(query_params)
+    )
+    canonical_headers = f"content-type:{content_type}\nhost:{host}\n"
+    canonical_request = (
+        f"PUT\n{canonical_uri}\n{canonical_qs}\n"
+        f"{canonical_headers}\ncontent-type;host\nUNSIGNED-PAYLOAD"
+    )
+    string_to_sign = (
+        f"AWS4-HMAC-SHA256\n{amz_date}\n{credential_scope}\n"
+        f"{hashlib.sha256(canonical_request.encode()).hexdigest()}"
+    )
+
+    def _sign(key: bytes, msg: str) -> bytes:
+        return hmac.new(key, msg.encode(), hashlib.sha256).digest()
+
+    k_date = _sign(f"AWS4{settings.storage_secret_key}".encode(), date_stamp)
+    k_region = _sign(k_date, region)
+    k_service = _sign(k_region, service)
+    k_signing = _sign(k_service, "aws4_request")
+    signature = hmac.new(k_signing, string_to_sign.encode(), hashlib.sha256).hexdigest()
+    return f"{scheme}://{host}{canonical_uri}?{canonical_qs}&X-Amz-Signature={signature}"
 
 
 def public_url(storage_key: str) -> str:

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../shared/lib/api'
 import { PageBanner } from '../../shared/ui/PageBanner'
@@ -45,65 +45,95 @@ const ICON_CAMERA = (
   </>
 )
 
+function toInitialValues(existing: Coc | undefined): CocFormValues {
+  if (!existing) return emptyCocForm()
+  return {
+    project_id: existing.project_id,
+    subject: existing.subject,
+    po_number: existing.po_number ?? '',
+    issue_date: existing.issue_date ?? '',
+    completion_date: existing.completion_date ?? '',
+    certification_text: existing.certification_text ?? '',
+    scope_rows: (existing.scope_rows ?? []).map((r) => ({
+      line_no: r.line_no,
+      description: r.description,
+      remarks: r.remarks ?? '',
+      before_photo_id: r.before_photo_id ?? null,
+      after_photo_id: r.after_photo_id ?? null,
+    })),
+    annex_photos: (existing.annex_photos ?? []).map((p) => ({
+      key: nextKey(),
+      section: p.section === 'facility' ? 'facility' : 'installation',
+      media_id: p.media_id,
+    })),
+  }
+}
+
 export function CocFormPage({ mode }: CocFormPageProps) {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [values, setValues] = useState<CocFormValues>(emptyCocForm())
-  const [initialized, setInitialized] = useState(mode === 'create')
-  const { doUpload, uploadedUrls, pendingCell, error: uploadError } = usePhotoUpload()
-
   const { data: projects = [] } = useQuery({
     queryKey: ['projects', 'options'],
     queryFn: () => api.get<ProjectOption[]>('/projects?limit=100'),
   })
 
-  const { data: existing } = useQuery({
+  const { data: existing, isLoading } = useQuery({
     queryKey: ['coc', id],
     queryFn: () => api.get<Coc>(`/certificates/coc/${id}`),
     enabled: mode === 'edit' && Boolean(id),
   })
 
-  useEffect(() => {
-    if (mode === 'edit' && existing) {
-      setValues({
-        project_id: existing.project_id,
-        subject: existing.subject,
-        po_number: existing.po_number ?? '',
-        issue_date: existing.issue_date ?? '',
-        completion_date: existing.completion_date ?? '',
-        certification_text: existing.certification_text ?? '',
-        scope_rows: (existing.scope_rows ?? []).map((r) => ({
-          line_no: r.line_no,
-          description: r.description,
-          remarks: r.remarks ?? '',
-          before_photo_id: r.before_photo_id ?? null,
-          after_photo_id: r.after_photo_id ?? null,
-        })),
-        annex_photos: (existing.annex_photos ?? []).map((p) => ({
-          key: nextKey(),
-          section: p.section === 'facility' ? 'facility' : 'installation',
-          media_id: p.media_id,
-        })),
-      })
-      setInitialized(true)
-    }
-  }, [mode, existing])
+  if (mode === 'edit' && (isLoading || !existing)) {
+    return (
+      <div className="tech-card anim-fade-up rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="skeleton h-8 w-64 rounded-lg" />
+        <div className="mt-5 space-y-3">
+          <div className="skeleton h-10 w-full rounded" />
+          <div className="skeleton h-10 w-full rounded" />
+          <div className="skeleton h-28 w-full rounded" />
+        </div>
+      </div>
+    )
+  }
 
-  // When a project is selected (create mode), auto-fill subject + PO defaults.
-  useEffect(() => {
-    if (mode !== 'create' || !values.project_id) return
-    const p = projects.find((x) => x.id === values.project_id)
-    if (!p) return
-    setValues((v) => ({
-      ...v,
-      subject: v.subject || p.subject,
-      po_number: v.po_number || p.po_number || '',
-    }))
-  }, [values.project_id, mode, projects])
+  return (
+    <CocFormInner
+      key={mode === 'edit' ? (existing?.id ?? id) : 'create'}
+      mode={mode}
+      id={id}
+      projects={projects}
+      existing={existing}
+    />
+  )
+}
+
+function CocFormInner({
+  mode,
+  id,
+  projects,
+  existing,
+}: {
+  mode: 'create' | 'edit'
+  id?: string
+  projects: ProjectOption[]
+  existing?: Coc
+}) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [values, setValues] = useState<CocFormValues>(() => toInitialValues(existing))
+  const { doUpload, uploadedUrls, pendingCell, error: uploadError } = usePhotoUpload()
 
   const set = <K extends keyof CocFormValues>(key: K, val: CocFormValues[K]) =>
     setValues((v) => ({ ...v, [key]: val }))
+
+  const handleProjectChange = (projectId: string) => {
+    const p = mode === 'create' ? projects.find((x) => x.id === projectId) : undefined
+    setValues((v) => ({
+      ...v,
+      project_id: projectId,
+      subject: p && !v.subject ? p.subject : v.subject,
+      po_number: p && !v.po_number ? (p.po_number ?? '') : v.po_number,
+    }))
+  }
 
   const updateRow = (idx: number, patch: Partial<CocFormValues['scope_rows'][number]>) =>
     setValues((v) => ({
@@ -192,19 +222,6 @@ export function CocFormPage({ mode }: CocFormPageProps) {
       0,
     )
 
-  if (!initialized) {
-    return (
-      <div className="tech-card anim-fade-up rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
-        <div className="skeleton h-8 w-64 rounded-lg" />
-        <div className="mt-5 space-y-3">
-          <div className="skeleton h-10 w-full rounded" />
-          <div className="skeleton h-10 w-full rounded" />
-          <div className="skeleton h-28 w-full rounded" />
-        </div>
-      </div>
-    )
-  }
-
   const error =
     (mutation.error instanceof ApiError ? mutation.error.message : null) ?? uploadError
 
@@ -268,7 +285,7 @@ export function CocFormPage({ mode }: CocFormPageProps) {
             <select
               className={inputClass}
               value={values.project_id}
-              onChange={(e) => set('project_id', e.target.value)}
+              onChange={(e) => handleProjectChange(e.target.value)}
               disabled={mode === 'edit'}
               required
             >

@@ -4,13 +4,14 @@ numbering service (never MAX(id)+1)."""
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError
 from app.modules.clients.models import Client, ClientContact
 from app.modules.clients.schemas import ClientCreate
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
 
 
@@ -52,18 +53,26 @@ async def create_client(session: AsyncSession, payload: ClientCreate, *, actor_i
         entity_id=client.id,
         diff={"client_code": code, "name": payload.name},
     )
+    queue_event(session, entity="client", action="created", entity_id=client.id)
     await session.flush()
     return client
 
 
 async def list_clients(
-    session: AsyncSession, *, limit: int = 50, search: str | None = None
+    session: AsyncSession, *, limit: int = 50, offset: int = 0, search: str | None = None
 ) -> list[Client]:
     stmt = select(Client).where(Client.deleted_at.is_(None)).order_by(Client.created_at.desc())
     if search:
         stmt = stmt.where(Client.name.ilike(f"%{search}%"))
-    stmt = stmt.limit(min(limit, 100))
+    stmt = stmt.offset(max(offset, 0)).limit(min(limit, 100))
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_clients(session: AsyncSession, *, search: str | None = None) -> int:
+    stmt = select(func.count(Client.id)).where(Client.deleted_at.is_(None))
+    if search:
+        stmt = stmt.where(Client.name.ilike(f"%{search}%"))
+    return int((await session.execute(stmt)).scalar_one())
 
 
 async def get_client(session: AsyncSession, client_id: uuid.UUID) -> Client:
@@ -83,4 +92,5 @@ async def soft_delete_client(session: AsyncSession, client_id: uuid.UUID, *, act
         entity="client",
         entity_id=client.id,
     )
+    queue_event(session, entity="client", action="deleted", entity_id=client.id)
     await session.flush()

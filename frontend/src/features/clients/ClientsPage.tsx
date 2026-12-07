@@ -1,31 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, ApiError } from '../../shared/lib/api'
+import {
+  useCreateClientApiV1ClientsPost,
+  useListClientsApiV1ClientsGet,
+} from '../../shared/api/generated/endpoints'
+import type { ClientCreate, ClientOut } from '../../shared/api/generated/model'
+import { ApiError } from '../../shared/lib/api'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, Icon, PanelHead } from '../../shared/ui/Panel'
 import { Badge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
+import { useAuth } from '../auth/auth'
+import { can } from '../auth/permissions'
 
-interface Client {
-  id: string
-  client_code: string
-  name: string
-  city: string | null
-  tin: string | null
-  phone: string | null
-  email: string | null
-  is_active: boolean
-}
-
-interface ClientCreate {
-  name: string
-  address_line1?: string
-  city?: string
-  tin?: string
-  phone?: string
-  email?: string
-}
+const PAGE_SIZE = 50
 
 const ICON_USERS = (
   <>
@@ -46,7 +35,7 @@ const ICON_USER_PLUS = (
   </>
 )
 
-const columns: Column<Client>[] = [
+const columns: Column<ClientOut>[] = [
   {
     key: 'client',
     header: 'Client',
@@ -100,32 +89,31 @@ const columns: Column<Client>[] = [
 
 export function ClientsPage() {
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const queryClient = useQueryClient()
-
-  /* master list powers the banner stats + the unfiltered table */
-  const { data: all = [], isLoading: loadingAll } = useQuery({
-    queryKey: ['clients', 'list'],
-    queryFn: () => api.get<Client[]>('/clients?limit=100'),
-  })
+  const { user } = useAuth()
+  const canWrite = can(user?.role, 'client.write')
 
   const term = search.trim()
-  const { data: matched, isLoading: loadingSearch } = useQuery({
-    queryKey: ['clients', 'search', term],
-    queryFn: () => api.get<Client[]>(`/clients?search=${encodeURIComponent(term)}`),
-    enabled: term.length > 0,
-  })
+  const { data: listRes, isLoading } = useListClientsApiV1ClientsGet(
+    { limit: PAGE_SIZE, offset: page * PAGE_SIZE, search: term || undefined },
+    { query: { queryKey: ['clients', 'list', page, term] } },
+  )
 
-  const rows = term ? (matched ?? []) : all
-  const isLoading = term ? loadingSearch : loadingAll
-  const activeCount = all.filter((c) => c.is_active).length
-  const archivedCount = all.length - activeCount
+  const rows: ClientOut[] = listRes?.status === 200 ? listRes.data : []
+  const totalHeader = listRes?.status === 200 ? listRes.headers.get('X-Total-Count') : null
+  const total = totalHeader ? Number(totalHeader) : rows.length
+  const activeCount = rows.filter((c) => c.is_active).length
+  const archivedCount = rows.length - activeCount
 
-  const createMutation = useMutation({
-    mutationFn: (payload: ClientCreate) => api.post<Client>('/clients', payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['clients'] })
-      setShowForm(false)
+  const createMutation = useCreateClientApiV1ClientsPost({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 201) return
+        void queryClient.invalidateQueries({ queryKey: ['clients'] })
+        setShowForm(false)
+      },
     },
   })
 
@@ -136,18 +124,20 @@ export function ClientsPage() {
         title="Clients"
         subtitle="Master records — every quotation, certificate and billing snapshots the client's name and address at issue."
         stats={[
-          { label: 'Total', value: loadingAll ? '—' : all.length },
-          { label: 'Active', value: loadingAll ? '—' : activeCount },
-          { label: 'Archived', value: loadingAll ? '—' : archivedCount },
+          { label: 'Total', value: isLoading ? '—' : total },
+          { label: 'Active (page)', value: isLoading ? '—' : activeCount },
+          { label: 'Archived (page)', value: isLoading ? '—' : archivedCount },
         ]}
         actions={
-          <Button onClick={() => setShowForm((s) => !s)}>
-            {showForm ? 'Cancel' : '+ New client'}
-          </Button>
+          canWrite ? (
+            <Button onClick={() => setShowForm((s) => !s)}>
+              {showForm ? 'Cancel' : '+ New client'}
+            </Button>
+          ) : undefined
         }
       />
 
-      {showForm && (
+      {showForm && canWrite && (
         <div className="tech-card anim-rise mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
           <PanelHead
             icon={ICON_USER_PLUS}
@@ -157,7 +147,7 @@ export function ClientsPage() {
           <ClientForm
             submitting={createMutation.isPending}
             error={createMutation.error instanceof ApiError ? createMutation.error.message : null}
-            onSubmit={(values) => createMutation.mutate(values)}
+            onSubmit={(values) => createMutation.mutate({ data: values })}
             onCancel={() => setShowForm(false)}
           />
         </div>
@@ -169,7 +159,7 @@ export function ClientsPage() {
           title="Client directory"
           right={
             <Chip>
-              {rows.length} of {all.length} shown
+              {rows.length} of {total} shown
             </Chip>
           }
         />
@@ -185,11 +175,17 @@ export function ClientsPage() {
             className={`${inputClass} pl-9`}
             placeholder="Search clients by name…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(0)
+            }}
           />
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => {
+                setSearch('')
+                setPage(0)
+              }}
               aria-label="Clear search"
               className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-steel transition-colors hover:bg-label hover:text-ink"
             >
@@ -221,6 +217,26 @@ export function ClientsPage() {
             }
           />
         </div>
+
+        {total > PAGE_SIZE && (
+          <div className="mt-3 flex items-center justify-between text-xs text-steel">
+            <span>
+              Page {page + 1} of {Math.ceil(total / PAGE_SIZE)}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={(page + 1) * PAGE_SIZE >= total}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

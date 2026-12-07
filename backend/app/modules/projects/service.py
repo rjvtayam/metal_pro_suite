@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
@@ -16,6 +16,7 @@ from app.modules.clients.service import get_client
 from app.modules.projects.models import Project, ProjectStatus
 from app.modules.projects.schemas import ProjectCreate
 from app.shared import audit
+from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
 
 # Allowed lifecycle transitions (Option 1)
@@ -54,18 +55,36 @@ async def create_project(
         entity_id=project.id,
         diff={"project_code": code, "subject": payload.subject},
     )
+    queue_event(
+        session,
+        entity="project",
+        action="created",
+        entity_id=project.id,
+        project_id=project.id,
+    )
     await session.flush()
     return project
 
 
 async def list_projects(
-    session: AsyncSession, *, status_filter: str | None = None, limit: int = 50
+    session: AsyncSession,
+    *,
+    status_filter: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> list[Project]:
     stmt = select(Project).where(Project.deleted_at.is_(None))
     if status_filter:
         stmt = stmt.where(Project.status == status_filter)
-    stmt = stmt.order_by(Project.created_at.desc()).limit(min(limit, 100))
+    stmt = stmt.order_by(Project.created_at.desc()).offset(max(offset, 0)).limit(min(limit, 100))
     return list((await session.execute(stmt)).scalars())
+
+
+async def count_projects(session: AsyncSession, *, status_filter: str | None = None) -> int:
+    stmt = select(func.count(Project.id)).where(Project.deleted_at.is_(None))
+    if status_filter:
+        stmt = stmt.where(Project.status == status_filter)
+    return int((await session.execute(stmt)).scalar_one())
 
 
 async def get_project(session: AsyncSession, project_id: uuid.UUID) -> Project:
@@ -99,6 +118,13 @@ async def transition_status(
         entity_id=project.id,
         diff={"from": old, "to": new_status},
     )
+    queue_event(
+        session,
+        entity="project",
+        action="status_changed",
+        entity_id=project.id,
+        project_id=project.id,
+    )
     await session.flush()
     return project
 
@@ -117,6 +143,13 @@ async def set_contract_amount(
         entity="project",
         entity_id=project.id,
         diff={"from": old, "to": str(amount)},
+    )
+    queue_event(
+        session,
+        entity="project",
+        action="contract_amount_changed",
+        entity_id=project.id,
+        project_id=project.id,
     )
     await session.flush()
     return project

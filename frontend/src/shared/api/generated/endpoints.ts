@@ -27,6 +27,7 @@ import type {
   AcceptResult,
   AttachmentCreate,
   AttachmentOut,
+  AuditLogOut,
   BillingCreate,
   BillingHeaderUpdate,
   BillingItemsUpdate,
@@ -45,9 +46,12 @@ import type {
   CocSign,
   CocUpdate,
   CurrentUser,
+  DashboardSummaryApiV1DashboardSummaryGetParams,
+  DashboardSummaryOut,
   HTTPValidationError,
   LedgerRow,
   ListAttachmentsApiV1AttachmentsGetParams,
+  ListAuditLogsApiV1AuditLogsGetParams,
   ListBillingsApiV1BillingsGetParams,
   ListBomsApiV1BomsGetParams,
   ListClientsApiV1ClientsGetParams,
@@ -55,6 +59,7 @@ import type {
   ListMediaApiV1MediaGetParams,
   ListProjectsApiV1ProjectsGetParams,
   ListQuotationsApiV1QuotationsGetParams,
+  ListUsersApiV1UsersGetParams,
   ListWacsApiV1CertificatesWacGetParams,
   LoginRequest,
   LoginResponse,
@@ -69,9 +74,11 @@ import type {
   QuotationOut,
   QuotationStatusUpdate,
   QuotationUpdate,
+  RefreshRequest,
   ServeMediaMediaStorageKeyGetParams,
   UserCreate,
   UserOut,
+  UserUpdate,
   VoidRequest,
   WacCreate,
   WacIssue,
@@ -6118,6 +6125,97 @@ export const useLoginApiV1AuthLoginPost = <TError = ErrorType<HTTPValidationErro
       return useMutation(getLoginApiV1AuthLoginPostMutationOptions(options), queryClient);
     }
 
+export type refreshApiV1AuthRefreshPostResponse200 = {
+  data: LoginResponse
+  status: 200
+}
+
+export type refreshApiV1AuthRefreshPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type refreshApiV1AuthRefreshPostResponseSuccess = (refreshApiV1AuthRefreshPostResponse200) & {
+  headers: Headers;
+};
+export type refreshApiV1AuthRefreshPostResponseError = (refreshApiV1AuthRefreshPostResponse422) & {
+  headers: Headers;
+};
+
+export type refreshApiV1AuthRefreshPostResponse = (refreshApiV1AuthRefreshPostResponseSuccess | refreshApiV1AuthRefreshPostResponseError)
+
+export const getRefreshApiV1AuthRefreshPostUrl = () => {
+
+
+
+
+  return `/api/v1/auth/refresh`
+}
+
+/**
+ * @summary Refresh
+ */
+export const refreshApiV1AuthRefreshPost = async (refreshRequest: RefreshRequest, options?: Parameters<typeof request>[1]): Promise<refreshApiV1AuthRefreshPostResponse> => {
+
+  return request<refreshApiV1AuthRefreshPostResponse>(getRefreshApiV1AuthRefreshPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(refreshRequest)
+  }
+);}
+
+
+
+
+
+export const getRefreshApiV1AuthRefreshPostMutationKey = () => ['refreshApiV1AuthRefreshPost'] as const;
+
+export const getRefreshApiV1AuthRefreshPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>, TError,RefreshApiV1AuthRefreshPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>, TError,RefreshApiV1AuthRefreshPostMutationVariables, TContext> => {
+
+const mutationKey = getRefreshApiV1AuthRefreshPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>, RefreshApiV1AuthRefreshPostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  refreshApiV1AuthRefreshPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshApiV1AuthRefreshPostMutationResult = NonNullable<Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>>
+    export type RefreshApiV1AuthRefreshPostMutationBody = BodyType<RefreshRequest>
+    export type RefreshApiV1AuthRefreshPostMutationError = ErrorType<HTTPValidationError>
+    export type RefreshApiV1AuthRefreshPostMutationVariables = {data: BodyType<RefreshRequest>}
+
+    /** @summary Refresh */
+export const useRefreshApiV1AuthRefreshPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>, TError,RefreshApiV1AuthRefreshPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshApiV1AuthRefreshPost>>,
+        TError,
+        RefreshApiV1AuthRefreshPostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshApiV1AuthRefreshPostMutationOptions(options), queryClient);
+    }
+
 export type meApiV1AuthMeGetResponse200 = {
   data: CurrentUser
   status: 200
@@ -6231,32 +6329,46 @@ export function useMeApiV1AuthMeGet<TData = Awaited<ReturnType<typeof meApiV1Aut
 
 
 
-export type listUsersApiV1GetResponse200 = {
+export type listUsersApiV1UsersGetResponse200 = {
   data: UserOut[]
   status: 200
 }
 
-export type listUsersApiV1GetResponseSuccess = (listUsersApiV1GetResponse200) & {
+export type listUsersApiV1UsersGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listUsersApiV1UsersGetResponseSuccess = (listUsersApiV1UsersGetResponse200) & {
   headers: Headers;
 };
-;
+export type listUsersApiV1UsersGetResponseError = (listUsersApiV1UsersGetResponse422) & {
+  headers: Headers;
+};
 
-export type listUsersApiV1GetResponse = (listUsersApiV1GetResponseSuccess)
+export type listUsersApiV1UsersGetResponse = (listUsersApiV1UsersGetResponseSuccess | listUsersApiV1UsersGetResponseError)
 
-export const getListUsersApiV1GetUrl = () => {
+export const getListUsersApiV1UsersGetUrl = (params?: ListUsersApiV1UsersGetParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1`
+  return stringifiedParams.length > 0 ? `/api/v1/users?${stringifiedParams}` : `/api/v1/users`
 }
 
 /**
  * @summary List Users
  */
-export const listUsersApiV1Get = async ( options?: Parameters<typeof request>[1]): Promise<listUsersApiV1GetResponse> => {
+export const listUsersApiV1UsersGet = async (params?: ListUsersApiV1UsersGetParams, options?: Parameters<typeof request>[1]): Promise<listUsersApiV1UsersGetResponse> => {
 
-  return request<listUsersApiV1GetResponse>(getListUsersApiV1GetUrl(),
+  return request<listUsersApiV1UsersGetResponse>(getListUsersApiV1UsersGetUrl(params),
   {
     ...options,
     method: 'GET'
@@ -6269,69 +6381,69 @@ export const listUsersApiV1Get = async ( options?: Parameters<typeof request>[1]
 
 
 
-export const getListUsersApiV1GetQueryKey = () => {
+export const getListUsersApiV1UsersGetQueryKey = (params?: ListUsersApiV1UsersGetParams,) => {
     return [
-    `/api/v1`
+    `/api/v1/users`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListUsersApiV1GetQueryOptions = <TData = Awaited<ReturnType<typeof listUsersApiV1Get>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData>>, request?: SecondParameter<typeof request>}
+export const getListUsersApiV1UsersGetQueryOptions = <TData = Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError = ErrorType<HTTPValidationError>>(params?: ListUsersApiV1UsersGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListUsersApiV1GetQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListUsersApiV1UsersGetQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsersApiV1Get>>> = ({ signal }) => listUsersApiV1Get({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>> = ({ signal }) => listUsersApiV1UsersGet(params, { signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type ListUsersApiV1GetQueryResult = NonNullable<Awaited<ReturnType<typeof listUsersApiV1Get>>>
-export type ListUsersApiV1GetQueryError = ErrorType<unknown>
+export type ListUsersApiV1UsersGetQueryResult = NonNullable<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>>
+export type ListUsersApiV1UsersGetQueryError = ErrorType<HTTPValidationError>
 
 
 /** @summary List Users */
-export function useListUsersApiV1Get<TData = Awaited<ReturnType<typeof listUsersApiV1Get>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData>> & Pick<
+export function useListUsersApiV1UsersGet<TData = Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ListUsersApiV1UsersGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listUsersApiV1Get>>,
+          Awaited<ReturnType<typeof listUsersApiV1UsersGet>>,
           TError,
-          Awaited<ReturnType<typeof listUsersApiV1Get>>
+          Awaited<ReturnType<typeof listUsersApiV1UsersGet>>
         > , 'initialData'
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Users */
-export function useListUsersApiV1Get<TData = Awaited<ReturnType<typeof listUsersApiV1Get>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData>> & Pick<
+export function useListUsersApiV1UsersGet<TData = Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListUsersApiV1UsersGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listUsersApiV1Get>>,
+          Awaited<ReturnType<typeof listUsersApiV1UsersGet>>,
           TError,
-          Awaited<ReturnType<typeof listUsersApiV1Get>>
+          Awaited<ReturnType<typeof listUsersApiV1UsersGet>>
         > , 'initialData'
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Users */
-export function useListUsersApiV1Get<TData = Awaited<ReturnType<typeof listUsersApiV1Get>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData>>, request?: SecondParameter<typeof request>}
+export function useListUsersApiV1UsersGet<TData = Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListUsersApiV1UsersGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Users */
-export function useListUsersApiV1Get<TData = Awaited<ReturnType<typeof listUsersApiV1Get>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1Get>>, TError, TData>>, request?: SecondParameter<typeof request>}
+export function useListUsersApiV1UsersGet<TData = Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListUsersApiV1UsersGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsersApiV1UsersGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListUsersApiV1GetQueryOptions(options)
+  const queryOptions = getListUsersApiV1UsersGetQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -6344,39 +6456,39 @@ export function useListUsersApiV1Get<TData = Awaited<ReturnType<typeof listUsers
 
 
 
-export type createUserApiV1PostResponse201 = {
+export type createUserApiV1UsersPostResponse201 = {
   data: UserOut
   status: 201
 }
 
-export type createUserApiV1PostResponse422 = {
+export type createUserApiV1UsersPostResponse422 = {
   data: HTTPValidationError
   status: 422
 }
 
-export type createUserApiV1PostResponseSuccess = (createUserApiV1PostResponse201) & {
+export type createUserApiV1UsersPostResponseSuccess = (createUserApiV1UsersPostResponse201) & {
   headers: Headers;
 };
-export type createUserApiV1PostResponseError = (createUserApiV1PostResponse422) & {
+export type createUserApiV1UsersPostResponseError = (createUserApiV1UsersPostResponse422) & {
   headers: Headers;
 };
 
-export type createUserApiV1PostResponse = (createUserApiV1PostResponseSuccess | createUserApiV1PostResponseError)
+export type createUserApiV1UsersPostResponse = (createUserApiV1UsersPostResponseSuccess | createUserApiV1UsersPostResponseError)
 
-export const getCreateUserApiV1PostUrl = () => {
-
-
+export const getCreateUserApiV1UsersPostUrl = () => {
 
 
-  return `/api/v1`
+
+
+  return `/api/v1/users`
 }
 
 /**
  * @summary Create User
  */
-export const createUserApiV1Post = async (userCreate: UserCreate, options?: Parameters<typeof request>[1]): Promise<createUserApiV1PostResponse> => {
+export const createUserApiV1UsersPost = async (userCreate: UserCreate, options?: Parameters<typeof request>[1]): Promise<createUserApiV1UsersPostResponse> => {
 
-  return request<createUserApiV1PostResponse>(getCreateUserApiV1PostUrl(),
+  return request<createUserApiV1UsersPostResponse>(getCreateUserApiV1UsersPostUrl(),
   {
     ...options,
     method: 'POST',
@@ -6389,13 +6501,13 @@ export const createUserApiV1Post = async (userCreate: UserCreate, options?: Para
 
 
 
-export const getCreateUserApiV1PostMutationKey = () => ['createUserApiV1Post'] as const;
+export const getCreateUserApiV1UsersPostMutationKey = () => ['createUserApiV1UsersPost'] as const;
 
-export const getCreateUserApiV1PostMutationOptions = <TError = ErrorType<HTTPValidationError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1Post>>, TError,CreateUserApiV1PostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
-): UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1Post>>, TError,CreateUserApiV1PostMutationVariables, TContext> => {
+export const getCreateUserApiV1UsersPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1UsersPost>>, TError,CreateUserApiV1UsersPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1UsersPost>>, TError,CreateUserApiV1UsersPostMutationVariables, TContext> => {
 
-const mutationKey = getCreateUserApiV1PostMutationKey();
+const mutationKey = getCreateUserApiV1UsersPostMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -6405,10 +6517,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUserApiV1Post>>, CreateUserApiV1PostMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createUserApiV1UsersPost>>, CreateUserApiV1UsersPostMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  createUserApiV1Post(data,requestOptions)
+          return  createUserApiV1UsersPost(data,requestOptions)
         }
 
 
@@ -6418,22 +6530,494 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type CreateUserApiV1PostMutationResult = NonNullable<Awaited<ReturnType<typeof createUserApiV1Post>>>
-    export type CreateUserApiV1PostMutationBody = BodyType<UserCreate>
-    export type CreateUserApiV1PostMutationError = ErrorType<HTTPValidationError>
-    export type CreateUserApiV1PostMutationVariables = {data: BodyType<UserCreate>}
+    export type CreateUserApiV1UsersPostMutationResult = NonNullable<Awaited<ReturnType<typeof createUserApiV1UsersPost>>>
+    export type CreateUserApiV1UsersPostMutationBody = BodyType<UserCreate>
+    export type CreateUserApiV1UsersPostMutationError = ErrorType<HTTPValidationError>
+    export type CreateUserApiV1UsersPostMutationVariables = {data: BodyType<UserCreate>}
 
     /** @summary Create User */
-export const useCreateUserApiV1Post = <TError = ErrorType<HTTPValidationError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1Post>>, TError,CreateUserApiV1PostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+export const useCreateUserApiV1UsersPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createUserApiV1UsersPost>>, TError,CreateUserApiV1UsersPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof createUserApiV1Post>>,
+        Awaited<ReturnType<typeof createUserApiV1UsersPost>>,
         TError,
-        CreateUserApiV1PostMutationVariables,
+        CreateUserApiV1UsersPostMutationVariables,
         TContext
       > => {
-      return useMutation(getCreateUserApiV1PostMutationOptions(options), queryClient);
+      return useMutation(getCreateUserApiV1UsersPostMutationOptions(options), queryClient);
     }
+
+export type updateUserApiV1UsersUserIdPatchResponse200 = {
+  data: UserOut
+  status: 200
+}
+
+export type updateUserApiV1UsersUserIdPatchResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type updateUserApiV1UsersUserIdPatchResponseSuccess = (updateUserApiV1UsersUserIdPatchResponse200) & {
+  headers: Headers;
+};
+export type updateUserApiV1UsersUserIdPatchResponseError = (updateUserApiV1UsersUserIdPatchResponse422) & {
+  headers: Headers;
+};
+
+export type updateUserApiV1UsersUserIdPatchResponse = (updateUserApiV1UsersUserIdPatchResponseSuccess | updateUserApiV1UsersUserIdPatchResponseError)
+
+export const getUpdateUserApiV1UsersUserIdPatchUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/users/${userId}`
+}
+
+/**
+ * @summary Update User
+ */
+export const updateUserApiV1UsersUserIdPatch = async (userId: string,
+    userUpdate: UserUpdate, options?: Parameters<typeof request>[1]): Promise<updateUserApiV1UsersUserIdPatchResponse> => {
+
+  return request<updateUserApiV1UsersUserIdPatchResponse>(getUpdateUserApiV1UsersUserIdPatchUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(userUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateUserApiV1UsersUserIdPatchMutationKey = () => ['updateUserApiV1UsersUserIdPatch'] as const;
+
+export const getUpdateUserApiV1UsersUserIdPatchMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>, TError,UpdateUserApiV1UsersUserIdPatchMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>, TError,UpdateUserApiV1UsersUserIdPatchMutationVariables, TContext> => {
+
+const mutationKey = getUpdateUserApiV1UsersUserIdPatchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>, UpdateUserApiV1UsersUserIdPatchMutationVariables> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateUserApiV1UsersUserIdPatch(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateUserApiV1UsersUserIdPatchMutationResult = NonNullable<Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>>
+    export type UpdateUserApiV1UsersUserIdPatchMutationBody = BodyType<UserUpdate>
+    export type UpdateUserApiV1UsersUserIdPatchMutationError = ErrorType<HTTPValidationError>
+    export type UpdateUserApiV1UsersUserIdPatchMutationVariables = {userId: string;data: BodyType<UserUpdate>}
+
+    /** @summary Update User */
+export const useUpdateUserApiV1UsersUserIdPatch = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>, TError,UpdateUserApiV1UsersUserIdPatchMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateUserApiV1UsersUserIdPatch>>,
+        TError,
+        UpdateUserApiV1UsersUserIdPatchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateUserApiV1UsersUserIdPatchMutationOptions(options), queryClient);
+    }
+
+export type dashboardSummaryApiV1DashboardSummaryGetResponse200 = {
+  data: DashboardSummaryOut
+  status: 200
+}
+
+export type dashboardSummaryApiV1DashboardSummaryGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type dashboardSummaryApiV1DashboardSummaryGetResponseSuccess = (dashboardSummaryApiV1DashboardSummaryGetResponse200) & {
+  headers: Headers;
+};
+export type dashboardSummaryApiV1DashboardSummaryGetResponseError = (dashboardSummaryApiV1DashboardSummaryGetResponse422) & {
+  headers: Headers;
+};
+
+export type dashboardSummaryApiV1DashboardSummaryGetResponse = (dashboardSummaryApiV1DashboardSummaryGetResponseSuccess | dashboardSummaryApiV1DashboardSummaryGetResponseError)
+
+export const getDashboardSummaryApiV1DashboardSummaryGetUrl = (params?: DashboardSummaryApiV1DashboardSummaryGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/dashboard/summary?${stringifiedParams}` : `/api/v1/dashboard/summary`
+}
+
+/**
+ * @summary Dashboard Summary
+ */
+export const dashboardSummaryApiV1DashboardSummaryGet = async (params?: DashboardSummaryApiV1DashboardSummaryGetParams, options?: Parameters<typeof request>[1]): Promise<dashboardSummaryApiV1DashboardSummaryGetResponse> => {
+
+  return request<dashboardSummaryApiV1DashboardSummaryGetResponse>(getDashboardSummaryApiV1DashboardSummaryGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDashboardSummaryApiV1DashboardSummaryGetQueryKey = (params?: DashboardSummaryApiV1DashboardSummaryGetParams,) => {
+    return [
+    `/api/v1/dashboard/summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDashboardSummaryApiV1DashboardSummaryGetQueryOptions = <TData = Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError = ErrorType<HTTPValidationError>>(params?: DashboardSummaryApiV1DashboardSummaryGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDashboardSummaryApiV1DashboardSummaryGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>> = ({ signal }) => dashboardSummaryApiV1DashboardSummaryGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DashboardSummaryApiV1DashboardSummaryGetQueryResult = NonNullable<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>>
+export type DashboardSummaryApiV1DashboardSummaryGetQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Dashboard Summary */
+export function useDashboardSummaryApiV1DashboardSummaryGet<TData = Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  DashboardSummaryApiV1DashboardSummaryGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>,
+          TError,
+          Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Dashboard Summary */
+export function useDashboardSummaryApiV1DashboardSummaryGet<TData = Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: DashboardSummaryApiV1DashboardSummaryGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>,
+          TError,
+          Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Dashboard Summary */
+export function useDashboardSummaryApiV1DashboardSummaryGet<TData = Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: DashboardSummaryApiV1DashboardSummaryGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Dashboard Summary */
+export function useDashboardSummaryApiV1DashboardSummaryGet<TData = Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: DashboardSummaryApiV1DashboardSummaryGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof dashboardSummaryApiV1DashboardSummaryGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDashboardSummaryApiV1DashboardSummaryGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type streamEventsApiV1EventsStreamGetResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type streamEventsApiV1EventsStreamGetResponseSuccess = (streamEventsApiV1EventsStreamGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type streamEventsApiV1EventsStreamGetResponse = (streamEventsApiV1EventsStreamGetResponseSuccess)
+
+export const getStreamEventsApiV1EventsStreamGetUrl = () => {
+
+
+
+
+  return `/api/v1/events/stream`
+}
+
+/**
+ * Authenticated Server-Sent Events stream of committed domain changes.
+ * @summary Stream Events
+ */
+export const streamEventsApiV1EventsStreamGet = async ( options?: Parameters<typeof request>[1]): Promise<streamEventsApiV1EventsStreamGetResponse> => {
+
+  return request<streamEventsApiV1EventsStreamGetResponse>(getStreamEventsApiV1EventsStreamGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStreamEventsApiV1EventsStreamGetQueryKey = () => {
+    return [
+    `/api/v1/events/stream`
+    ] as const;
+    }
+
+
+export const getStreamEventsApiV1EventsStreamGetQueryOptions = <TData = Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStreamEventsApiV1EventsStreamGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>> = ({ signal }) => streamEventsApiV1EventsStreamGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StreamEventsApiV1EventsStreamGetQueryResult = NonNullable<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>>
+export type StreamEventsApiV1EventsStreamGetQueryError = ErrorType<unknown>
+
+
+/**
+ * Authenticated Server-Sent Events stream of committed domain changes.
+ * @summary Stream Events
+ */
+export function useStreamEventsApiV1EventsStreamGet<TData = Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>,
+          TError,
+          Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Authenticated Server-Sent Events stream of committed domain changes.
+ * @summary Stream Events
+ */
+export function useStreamEventsApiV1EventsStreamGet<TData = Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>,
+          TError,
+          Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Authenticated Server-Sent Events stream of committed domain changes.
+ * @summary Stream Events
+ */
+export function useStreamEventsApiV1EventsStreamGet<TData = Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Authenticated Server-Sent Events stream of committed domain changes.
+ * @summary Stream Events
+ */
+export function useStreamEventsApiV1EventsStreamGet<TData = Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof streamEventsApiV1EventsStreamGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStreamEventsApiV1EventsStreamGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listAuditLogsApiV1AuditLogsGetResponse200 = {
+  data: AuditLogOut[]
+  status: 200
+}
+
+export type listAuditLogsApiV1AuditLogsGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listAuditLogsApiV1AuditLogsGetResponseSuccess = (listAuditLogsApiV1AuditLogsGetResponse200) & {
+  headers: Headers;
+};
+export type listAuditLogsApiV1AuditLogsGetResponseError = (listAuditLogsApiV1AuditLogsGetResponse422) & {
+  headers: Headers;
+};
+
+export type listAuditLogsApiV1AuditLogsGetResponse = (listAuditLogsApiV1AuditLogsGetResponseSuccess | listAuditLogsApiV1AuditLogsGetResponseError)
+
+export const getListAuditLogsApiV1AuditLogsGetUrl = (params?: ListAuditLogsApiV1AuditLogsGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit-logs?${stringifiedParams}` : `/api/v1/audit-logs`
+}
+
+/**
+ * @summary List Audit Logs
+ */
+export const listAuditLogsApiV1AuditLogsGet = async (params?: ListAuditLogsApiV1AuditLogsGetParams, options?: Parameters<typeof request>[1]): Promise<listAuditLogsApiV1AuditLogsGetResponse> => {
+
+  return request<listAuditLogsApiV1AuditLogsGetResponse>(getListAuditLogsApiV1AuditLogsGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditLogsApiV1AuditLogsGetQueryKey = (params?: ListAuditLogsApiV1AuditLogsGetParams,) => {
+    return [
+    `/api/v1/audit-logs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAuditLogsApiV1AuditLogsGetQueryOptions = <TData = Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError = ErrorType<HTTPValidationError>>(params?: ListAuditLogsApiV1AuditLogsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditLogsApiV1AuditLogsGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>> = ({ signal }) => listAuditLogsApiV1AuditLogsGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAuditLogsApiV1AuditLogsGetQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>>
+export type ListAuditLogsApiV1AuditLogsGetQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary List Audit Logs */
+export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ListAuditLogsApiV1AuditLogsGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Logs */
+export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListAuditLogsApiV1AuditLogsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Logs */
+export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListAuditLogsApiV1AuditLogsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Logs */
+export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListAuditLogsApiV1AuditLogsGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditLogsApiV1AuditLogsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAuditLogsApiV1AuditLogsGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type healthzHealthzGetResponse200 = {
   data: unknown

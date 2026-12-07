@@ -6,7 +6,7 @@ POST /accept (baseline + contract) or /reject. POST /revisions spawns R2, R3 …
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.db import SessionDep
 from app.core.rbac import require
@@ -30,19 +30,30 @@ def _actor_id(request: Request) -> uuid.UUID | None:
 
 @router.get("", response_model=list[QuotationListOut])
 async def list_quotations(
+    response: Response,
     session: SessionDep,
     project_id: uuid.UUID | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     type_filter: str | None = Query(default=None, alias="type"),
     limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     _: object = Depends(require("quotation.read")),
 ):
+    response.headers["X-Total-Count"] = str(
+        await service.count_quotations(
+            session,
+            project_id=project_id,
+            status_filter=status_filter,
+            type_filter=type_filter,
+        )
+    )
     return await service.list_quotations(
         session,
         project_id=project_id,
         status_filter=status_filter,
         type_filter=type_filter,
         limit=limit,
+        offset=offset,
     )
 
 
@@ -122,16 +133,14 @@ async def reject_quotation(
 async def expire_quotation(
     quotation_id: uuid.UUID,
     payload: QuotationStatusUpdate,
+    request: Request,
     session: SessionDep,
     _: object = Depends(require("quotation.write")),
 ):
     """Only the expiry transition uses PATCH (sent -> expired)."""
-    quotation = await service.get_quotation(session, quotation_id)
     from app.core.exceptions import ConflictError
     from app.modules.quotations.models import QuotationStatus
 
-    if payload.status != QuotationStatus.EXPIRED or quotation.status != QuotationStatus.SENT:
+    if payload.status != QuotationStatus.EXPIRED:
         raise ConflictError("PATCH only supports expiring an issued (sent) quotation.")
-    quotation.status = QuotationStatus.EXPIRED
-    await session.flush()
-    return quotation
+    return await service.expire_quotation(session, quotation_id, actor_id=_actor_id(request))
