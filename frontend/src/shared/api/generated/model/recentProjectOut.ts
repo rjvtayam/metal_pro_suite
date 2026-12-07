@@ -8,6 +8,7 @@
 export interface RecentProjectOut {
   id: string;
   project_code: string;
+  client_name: string;
   subject: string;
   status: string;
   contract_amount: string;

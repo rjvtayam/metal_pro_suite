@@ -210,12 +210,47 @@ async def test_billing_pdf_weights_and_variation_lines_and_prepared_by(db_sessio
 
 
 async def test_dashboard_summary_service(db_session: AsyncSession):
+    from datetime import timedelta
+
+    from app.modules.warranty_acceptance import service as wac_service
+    from app.modules.warranty_acceptance.schemas import WacCreate, WacIssue, WacSign
+
+    client = await clients_service.create_client(db_session, ClientCreate(name="Dash Corp"))
+    project = await projects_service.create_project(
+        db_session, ProjectCreate(client_id=client.id, subject="Dash Job")
+    )
+    wac = await wac_service.create_wac(db_session, WacCreate(project_id=project.id))
+    soon = date.today() + timedelta(days=10)
+    await wac_service.issue_wac(
+        db_session,
+        wac.id,
+        WacIssue(warranty_start_date=date.today(), warranty_end_date=soon),
+    )
+    await wac_service.sign_wac(
+        db_session,
+        wac.id,
+        WacSign(accepted_by_name="Client QA"),
+    )
+
     summary = await dashboard_service.get_summary(db_session, days=14, tz_offset_min=480)
     assert summary.days == 14
     assert len(summary.date_keys) == 14
     assert len(summary.flow_current) == 14
     assert len(summary.flow_previous) == 14
     assert len(summary.module_coverage) == 6
+    assert set(summary.pipeline_counts) == {
+        "inquiry",
+        "quoting",
+        "awarded",
+        "in_progress",
+        "completed",
+        "cancelled",
+    }
+    assert summary.pipeline_counts["inquiry"] >= 1
+    assert summary.certificate_breakdown.wac_signed >= 1
+    assert any(w.id == wac.id for w in summary.certificate_breakdown.expiring_warranties)
+    assert all(a.action != "user.login" for a in summary.recent_activity)
+    assert any(p.id == project.id and p.client_name == "Dash Corp" for p in summary.recent_projects)
 
 
 def test_admin_audit_logs_and_dashboard_routes_rbac():

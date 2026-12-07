@@ -4,8 +4,13 @@
  * metal-pro-suite
  * OpenAPI spec version: 0.1.0
  */
+import type { ActionQueueItem } from './actionQueueItem';
+import type { ActivityFeedItem } from './activityFeedItem';
+import type { CertificateBreakdownOut } from './certificateBreakdownOut';
 import type { DailyModuleCounts } from './dailyModuleCounts';
+import type { DashboardSummaryOutPipelineCounts } from './dashboardSummaryOutPipelineCounts';
 import type { ModuleCoverageItem } from './moduleCoverageItem';
+import type { ReceivableItem } from './receivableItem';
 import type { RecentProjectOut } from './recentProjectOut';
 
 export interface DashboardSummaryOut {
@@ -28,5 +33,10 @@ export interface DashboardSummaryOut {
   flow_previous: number[];
   daily_total: number[];
   daily_by_module: DailyModuleCounts;
+  pipeline_counts: DashboardSummaryOutPipelineCounts;
+  action_queue: ActionQueueItem[];
+  top_receivables: ReceivableItem[];
+  certificate_breakdown: CertificateBreakdownOut;
+  recent_activity: ActivityFeedItem[];
   recent_projects: RecentProjectOut[];
 }

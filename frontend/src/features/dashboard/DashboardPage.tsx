@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useDashboardSummaryApiV1DashboardSummaryGet } from '../../shared/api/generated/endpoints'
 import type { DashboardSummaryOut } from '../../shared/api/generated/model'
 import { formatCurrency } from '../../shared/lib/formatters'
@@ -9,6 +9,13 @@ import { useRealtimeStatus } from '../../shared/lib/realtimeContext'
 import { Chip, Icon, PanelHead, StatTile } from '../../shared/ui/Panel'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
+import {
+  ActionQueueCard,
+  CertificatesWatchCard,
+  CollectionHealthCard,
+  LiveActivityCard,
+  ProjectPipelineCard,
+} from './DashboardCards'
 import {
   FlowChart,
   ModuleRadar,
@@ -83,13 +90,6 @@ const COLOR_BY_MODULE: Record<string, string> = {
   Billing: '#f59e0b',
 }
 
-const QUICK_LINKS = [
-  { label: 'Projects', to: '/projects' },
-  { label: 'Clients', to: '/clients' },
-  { label: 'Certificates', to: '/certificates/coc' },
-  { label: 'AR Ledger', to: '/billing/ledger' },
-]
-
 function DarkCard({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
@@ -162,7 +162,6 @@ export function DashboardPage() {
   }))
 
   const pending = summary?.pending_actions_count ?? 0
-  const recentProjects = summary?.recent_projects ?? []
 
   return (
     <div className="space-y-4">
@@ -289,74 +288,55 @@ export function DashboardPage() {
         </Reveal>
       </section>
 
-      {/* -------------------------------------- row 3 — recent projects + quick nav */}
-      <section className="grid grid-cols-1 gap-4">
-        <Reveal>
-          <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[13.5px] font-semibold text-ink">
-                Recent projects{' '}
-                <span className="ml-1 font-mono text-xs text-steel">
-                  ({summary?.total_projects_count ?? 0} total)
-                </span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => navigate('/projects')}
-                className="text-xs font-semibold text-brand transition hover:underline"
-              >
-                View all projects →
-              </button>
-            </div>
+      {/* ------------------------- row 3 — needs action + project pipeline */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <Reveal className="lg:col-span-5">
+          <ActionQueueCard
+            items={summary?.action_queue ?? []}
+            role={role}
+            loading={isLoading}
+          />
+        </Reveal>
 
-            {isLoading ? (
-              <div className="mt-3 space-y-3">
-                <div className="skeleton h-12 rounded-lg" />
-                <div className="skeleton h-12 rounded-lg" />
-                <div className="skeleton h-12 rounded-lg" />
-              </div>
-            ) : recentProjects.length === 0 ? (
-              <p className="mt-4 text-sm text-steel">
-                No projects yet — create one from the button above.
-              </p>
-            ) : (
-              <ul className="mt-2 divide-y divide-line/60">
-                {recentProjects.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/projects/${p.id}`)}
-                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition hover:bg-label/70"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-ink">
-                          {p.subject}
-                        </span>
-                        <span className="block font-mono text-[11px] font-semibold text-brand">
-                          {p.project_code} · {p.status.replace('_', ' ')}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums text-ink">
-                        {formatCurrency(p.contract_amount)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <Reveal delay={70} className="lg:col-span-7">
+          <ProjectPipelineCard
+            pipelineCounts={summary?.pipeline_counts ?? {}}
+            recentProjects={summary?.recent_projects ?? []}
+            totalProjects={summary?.total_projects_count ?? 0}
+            loading={isLoading}
+          />
+        </Reveal>
+      </section>
 
-            <div className="mt-4 flex flex-wrap justify-between gap-2 rounded-lg bg-[#141519] px-4 py-2.5">
-              {QUICK_LINKS.map((l) => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  className="text-[11px] font-semibold text-white/65 transition hover:text-white"
-                >
-                  {l.label}
-                </Link>
-              ))}
-            </div>
-          </div>
+      {/* ------------------ row 4 — collection health + closeout + live feed */}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+        <Reveal className="xl:col-span-4">
+          <CollectionHealthCard
+            contractTotal={summary?.contract_total ?? '0.00'}
+            billedTotal={summary?.billed_total ?? '0.00'}
+            collectedTotal={summary?.collected_total ?? '0.00'}
+            outstandingTotal={summary?.outstanding_total ?? '0.00'}
+            unbilledTotal={summary?.unbilled_total ?? '0.00'}
+            topReceivables={summary?.top_receivables ?? []}
+            canReadBilling={can(role, 'billing.read')}
+            loading={isLoading}
+          />
+        </Reveal>
+
+        <Reveal delay={70} className="xl:col-span-4">
+          <CertificatesWatchCard
+            breakdown={summary?.certificate_breakdown}
+            loading={isLoading}
+          />
+        </Reveal>
+
+        <Reveal delay={140} className="md:col-span-2 xl:col-span-4">
+          <LiveActivityCard
+            items={summary?.recent_activity ?? []}
+            realtimeStatus={realtimeStatus}
+            role={role}
+            loading={isLoading}
+          />
         </Reveal>
       </section>
     </div>

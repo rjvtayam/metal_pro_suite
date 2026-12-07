@@ -1,10 +1,10 @@
 """dashboard schemas — server-side summary without list truncation."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from app.schemas.base import BaseSchema, BaseSchemaORM
+from app.schemas.base import BaseSchema
 
 
 class ModuleCoverageItem(BaseSchema):
@@ -13,9 +13,10 @@ class ModuleCoverageItem(BaseSchema):
     done: int
 
 
-class RecentProjectOut(BaseSchemaORM):
+class RecentProjectOut(BaseSchema):
     id: UUID
     project_code: str
+    client_name: str
     subject: str
     status: str
     contract_amount: Decimal
@@ -27,6 +28,57 @@ class DailyModuleCounts(BaseSchema):
     quotations: list[int]
     boms: list[int]
     cocs: list[int]
+
+
+class ActionQueueItem(BaseSchema):
+    kind: str  # quotation | billing | coc | wac
+    doc_no: str
+    project_id: UUID
+    project_code: str
+    subject: str
+    status: str
+    amount: Decimal | None = None
+    created_at: datetime
+
+
+class ReceivableItem(BaseSchema):
+    project_id: UUID
+    project_code: str
+    subject: str
+    contract_amount: Decimal
+    billed_amount: Decimal
+    collected_amount: Decimal
+    outstanding_amount: Decimal
+
+
+class ExpiringWarrantyItem(BaseSchema):
+    id: UUID
+    wac_no: str
+    project_id: UUID
+    project_code: str
+    subject: str
+    warranty_end_date: date
+
+
+class CertificateBreakdownOut(BaseSchema):
+    coc_draft: int
+    coc_issued: int
+    coc_signed: int
+    wac_draft: int
+    wac_issued: int
+    wac_signed: int
+    active_warranties: int
+    expiring_warranties: list[ExpiringWarrantyItem]
+
+
+class ActivityFeedItem(BaseSchema):
+    id: UUID
+    actor_name: str | None = None
+    action: str
+    entity: str
+    entity_id: str | None = None
+    label: str
+    created_at: datetime
 
 
 class DashboardSummaryOut(BaseSchema):
@@ -49,4 +101,9 @@ class DashboardSummaryOut(BaseSchema):
     flow_previous: list[int]
     daily_total: list[int]
     daily_by_module: DailyModuleCounts
+    pipeline_counts: dict[str, int]
+    action_queue: list[ActionQueueItem]
+    top_receivables: list[ReceivableItem]
+    certificate_breakdown: CertificateBreakdownOut
+    recent_activity: list[ActivityFeedItem]
     recent_projects: list[RecentProjectOut]

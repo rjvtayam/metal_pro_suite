@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   useCreateProjectApiV1ProjectsPost,
   useListClientsApiV1ClientsGet,
@@ -37,7 +37,9 @@ const ICON_PLUS = (
 )
 
 export function ProjectsPage() {
-  const [statusFilter, setStatusFilter] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rawStatus = searchParams.get('status') ?? ''
+  const statusFilter = STATUSES.includes(rawStatus) ? rawStatus : ''
   const [page, setPage] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const navigate = useNavigate()
@@ -160,7 +162,7 @@ export function ProjectsPage() {
               <button
                 key={s || 'all'}
                 onClick={() => {
-                  setStatusFilter(s)
+                  setSearchParams(s ? { status: s } : {})
                   setPage(0)
                 }}
                 className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
