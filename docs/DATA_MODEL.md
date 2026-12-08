@@ -91,12 +91,21 @@ modules' internals — cross-module reads go through a read-only summary service
 
 | Table | Key columns |
 |-------|-------------|
-| `quotations` | id, **quotation_no** `QT-…` (uniq), project_id FK **NOT NULL**, **revision_number** (default 1), **parent_quotation_id** (self FK), **is_approved_baseline** bool, **type** enum(`original`,`variation`), status enum(`draft`,`sent`,`accepted`,`rejected`,`expired`,`superseded`), issue_date, valid_until, client snapshot fields, **subtotal / vat_amount / total_amount** NUMERIC(14,2) snapshots, prepared_by, notes, timestamps |
+| `quotations` | id, **quotation_no** `QT-…` (uniq), project_id FK **NOT NULL**, **revision_number** (default 1), **parent_quotation_id** (self FK), **is_approved_baseline** bool, **type** enum(`original`,`variation`), status enum(`draft`,`sent`,`accepted`,`rejected`,`expired`,`superseded`), issue_date, valid_until, client snapshot fields, **subtotal / vat_amount / total_amount** NUMERIC(14,2) snapshots, **document-header snapshot** (`client_ref_no` VARCHAR(60), `client_attention` VARCHAR(120), `client_cc` VARCHAR(120), `lead_time_text` VARCHAR(200), `payment_terms` VARCHAR(200), `validity_terms` VARCHAR(300), `figure_caption` VARCHAR(500)), prepared_by, notes, timestamps |
 | `quotation_items` | id, quotation_id FK, line_no, description, qty NUMERIC(14,3), unit, unit_price NUMERIC(14,2), amount NUMERIC(14,2), weight_percent NUMERIC(6,2), category, timestamps |
 
 Revisions: creating R2 copies items into a new row with `parent_quotation_id` set;
 accepting a revision flips `is_approved_baseline` on exactly one row per original line
 (enforced in service) and bumps `projects.contract_amount` for variations.
+
+**Excel import/export** (`excel_import.py` / `excel_export.py`, plan:
+`docs/QUOTATION_EXCEL_PLAN.md`):
+
+| Endpoint | RBAC | Behaviour |
+|---|---|---|
+| `POST /api/v1/quotations/import?project_id={uuid}` | `quotation.write` | multipart `.xlsx` ≤ 20 MB (`~$` locks and non-zip rejected). Parses the house-format customer block → creates the quotation (422 with cell refs on any problem) → stores the original bytes as attachment `kind=supporting` and the figure image as `kind=annex_photo`. |
+| `GET /api/v1/quotations/{id}/export?variant=general` | `quotation.read` | Generated customer sheet in the house layout (values only, never formulas), print area `A1:F{last}`, filename `{client_ref_no\|quotation_no}_{slug(subject)}.xlsx`. The internal pricing region is never read. |
+| `GET /api/v1/quotations/{id}/export?variant=detailed` | `quotation.read` | The stored original workbook, byte-identical (no re-save). `409` when no file is stored — `has_source_file` on `QuotationOut` drives the UI hint. |
 
 ### 3.5 boms (`modules/bom`)
 

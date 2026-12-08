@@ -19,6 +19,7 @@ dependencies = [
     "argon2-cffi==23.*",
     "python-jose[cryptography]==3.4.*",
     "pillow==13.*",
+    "openpyxl==3.1.*",
 ]
 
 [project.optional-dependencies]

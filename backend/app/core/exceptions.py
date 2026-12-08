@@ -68,6 +68,14 @@ class UnsupportedMediaError(DomainError):
     status = 415
 
 
+class UnprocessableError(DomainError):
+    """Well-formed request whose contents fail a domain integrity check
+    (e.g. an uploaded workbook whose cached totals disagree with its lines)."""
+
+    code = "unprocessable"
+    status = 422
+
+
 def error_payload(code: str, message: str, details=None, request_id: str | None = None) -> dict:
     body = {"code": code, "message": message}
     if details is not None:

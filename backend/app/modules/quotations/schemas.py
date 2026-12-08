@@ -27,9 +27,18 @@ class QuotationItemIn(BaseSchema):
 class QuotationCreate(BaseSchema):
     project_id: UUID
     type: QuotationType = QuotationType.ORIGINAL
+    issue_date: date | None = None  # document date carried in by an Excel import
     valid_until: date | None = None
     po_number: str | None = Field(default=None, max_length=100)
     notes: str | None = None
+    # document header snapshot (Excel import passes these; manual create may omit)
+    client_ref_no: str | None = Field(default=None, max_length=60)
+    client_attention: str | None = Field(default=None, max_length=120)
+    client_cc: str | None = Field(default=None, max_length=120)
+    lead_time_text: str | None = Field(default=None, max_length=200)
+    payment_terms: str | None = Field(default=None, max_length=200)
+    validity_terms: str | None = Field(default=None, max_length=300)
+    figure_caption: str | None = None
     items: list[QuotationItemIn] = Field(min_length=1, max_length=500)
 
 
@@ -71,6 +80,16 @@ class QuotationOut(BaseSchemaORM):
     vat_amount: Decimal
     total_amount: Decimal
     notes: str | None = None
+    # document header snapshot (Excel export renders these)
+    client_ref_no: str | None = None
+    client_attention: str | None = None
+    client_cc: str | None = None
+    lead_time_text: str | None = None
+    payment_terms: str | None = None
+    validity_terms: str | None = None
+    figure_caption: str | None = None
+    # True when the original working .xlsx is stored (Detailed export available)
+    has_source_file: bool = False
     created_at: datetime
     items: list[QuotationItemOut] = Field(default_factory=list)
 

@@ -2,13 +2,19 @@
 
 Flow: POST (draft R1) → PUT items (draft edits) → POST /issue (snapshot) →
 POST /accept (baseline + contract) or /reject. POST /revisions spawns R2, R3 …
+
+Excel: POST /import ingests a working .xlsx (parse + store original);
+GET /{id}/export?variant=general|detailed streams the customer sheet or the
+stored original file.
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 
+from app.core.config import settings
 from app.core.db import SessionDep
+from app.core.exceptions import PayloadTooLargeError
 from app.core.rbac import require
 from app.modules.quotations import service
 from app.modules.quotations.schemas import (
@@ -65,6 +71,63 @@ async def create_quotation(
     _: object = Depends(require("quotation.write")),
 ):
     return await service.create_quotation(session, payload, actor_id=_actor_id(request))
+
+
+XLSX_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.post("/import", response_model=QuotationOut, status_code=status.HTTP_201_CREATED)
+async def import_quotation_excel(
+    request: Request,
+    session: SessionDep,
+    file: UploadFile = File(...),
+    project_id: uuid.UUID = Query(...),
+    _: object = Depends(require("quotation.write")),
+):
+    """Upload a working .xlsx → parse into a quotation + store the original."""
+    from app.modules.quotations.excel_import import import_quotation
+
+    if file.size is not None and file.size > settings.upload_max_bytes:
+        raise PayloadTooLargeError(
+            f"File is {file.size} bytes; the limit is {settings.upload_max_bytes}."
+        )
+    data = await file.read()
+    if len(data) > settings.upload_max_bytes:
+        raise PayloadTooLargeError(
+            f"File exceeds the {settings.upload_max_bytes}-byte limit."
+        )
+    return await import_quotation(
+        session,
+        project_id=project_id,
+        filename=file.filename,
+        data=data,
+        actor_id=_actor_id(request),
+    )
+
+
+@router.get("/{quotation_id}/export")
+async def export_quotation(
+    quotation_id: uuid.UUID,
+    session: SessionDep,
+    variant: str = Query("general", pattern="^(general|detailed)$"),
+    _: object = Depends(require("quotation.read")),
+):
+    """General = generated customer sheet; Detailed = stored original file."""
+    from app.modules.quotations import excel_export
+
+    if variant == "general":
+        payload, filename = await excel_export.export_general(session, quotation_id)
+    else:
+        payload, filename = await excel_export.export_detailed(session, quotation_id)
+    return Response(
+        content=payload,
+        media_type=XLSX_MEDIA,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=0",
+        },
+    )
 
 
 @router.get("/{quotation_id}", response_model=QuotationOut)

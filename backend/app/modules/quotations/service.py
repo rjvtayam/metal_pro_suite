@@ -42,6 +42,7 @@ from app.modules.quotations.schemas import (
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.storage_models import Attachment, AttachmentEntity, AttachmentKind
 
 VAT_RATE = Decimal("0.12")
 MONEY = Decimal("0.01")
@@ -132,10 +133,18 @@ async def create_quotation(
         revision_number=1,
         type=payload.type,
         status=QuotationStatus.DRAFT,
+        issue_date=payload.issue_date,
         valid_until=payload.valid_until,
         po_number=payload.po_number,
         notes=payload.notes,
         prepared_by=actor_id,
+        client_ref_no=payload.client_ref_no,
+        client_attention=payload.client_attention,
+        client_cc=payload.client_cc,
+        lead_time_text=payload.lead_time_text,
+        payment_terms=payload.payment_terms,
+        validity_terms=payload.validity_terms,
+        figure_caption=payload.figure_caption,
     )
     # Append items while the quotation is still TRANSIENT: on a persistent
     # object the first append would trigger a sync lazy-load (MissingGreenlet
@@ -182,6 +191,14 @@ async def revise_quotation(
         po_number=parent.po_number,
         notes=parent.notes,
         prepared_by=actor_id,
+        # the printed header travels with the revision (same document, new Rn)
+        client_ref_no=parent.client_ref_no,
+        client_attention=parent.client_attention,
+        client_cc=parent.client_cc,
+        lead_time_text=parent.lead_time_text,
+        payment_terms=parent.payment_terms,
+        validity_terms=parent.validity_terms,
+        figure_caption=parent.figure_caption,
     )
 
     specs = [
@@ -431,6 +448,18 @@ async def get_quotation(session: AsyncSession, quotation_id: UUID) -> Quotation:
     quotation = (await session.execute(stmt)).scalar_one_or_none()
     if quotation is None:
         raise NotFoundError(f"Quotation {quotation_id} not found")
+    # Detail payload advertises whether the original working .xlsx is stored
+    # (drives the Detailed-export button in the UI). One extra indexed query.
+    source = await session.scalar(
+        select(Attachment.id)
+        .where(
+            Attachment.entity_type == str(AttachmentEntity.QUOTATION),
+            Attachment.entity_id == quotation.id,
+            Attachment.kind == str(AttachmentKind.SUPPORTING),
+        )
+        .limit(1)
+    )
+    quotation.has_source_file = source is not None
     return quotation
 
 

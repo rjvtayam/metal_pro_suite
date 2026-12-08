@@ -90,6 +90,17 @@ class Quotation(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
         UUID(as_uuid=True), ForeignKey("users.id")
     )
     notes: Mapped[str | None] = mapped_column(Text)
+    # --- document header snapshot (Excel import; rendered by the export) ---
+    # These mirror the printed header block of the house quotation workbook
+    # (Ref No / Attention / CC / lead time / payment / validity / figure
+    # caption) and are never re-derived from editable client rows.
+    client_ref_no: Mapped[str | None] = mapped_column(String(60))
+    client_attention: Mapped[str | None] = mapped_column(String(120))
+    client_cc: Mapped[str | None] = mapped_column(String(120))
+    lead_time_text: Mapped[str | None] = mapped_column(String(200))
+    payment_terms: Mapped[str | None] = mapped_column(String(200))
+    validity_terms: Mapped[str | None] = mapped_column(String(300))
+    figure_caption: Mapped[str | None] = mapped_column(Text)
 
     items: Mapped[list["QuotationItem"]] = relationship(
         back_populates="quotation", cascade="all, delete-orphan", order_by="QuotationItem.line_no"
