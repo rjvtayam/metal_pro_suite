@@ -28,6 +28,56 @@ class DailyModuleCounts(BaseSchema):
     quotations: list[int]
     boms: list[int]
     cocs: list[int]
+    wacs: list[int]
+    billings: list[int]
+    payments: list[int]
+
+
+class CashflowBreakdownOut(BaseSchema):
+    daily_billed: list[Decimal]
+    daily_collected: list[Decimal]
+    billing_by_type: dict[str, Decimal]
+    payment_by_method: dict[str, Decimal]
+
+
+class CommercialBreakdownOut(BaseSchema):
+    quotation_by_status: dict[str, int]
+    quotation_original_count: int
+    quotation_variation_count: int
+    quotation_original_total: Decimal
+    quotation_variation_total: Decimal
+    bom_by_status: dict[str, int]
+    bom_estimating_count: int
+    bom_fabrication_count: int
+
+
+class RoleUserCountOut(BaseSchema):
+    role: str
+    total: int
+    active: int
+    actions_in_window: int
+
+
+class ActorActivityItemOut(BaseSchema):
+    actor_name: str
+    role: str
+    actions: int
+
+
+class TeamAnalyticsOut(BaseSchema):
+    total_users: int
+    active_users: int
+    active_in_window: int
+    role_counts: list[RoleUserCountOut]
+    top_actors: list[ActorActivityItemOut]
+
+
+class TopClientItemOut(BaseSchema):
+    client_id: UUID
+    client_name: str
+    projects_count: int
+    contract_amount: Decimal
+    collected_amount: Decimal
 
 
 class ActionQueueItem(BaseSchema):
@@ -87,6 +137,9 @@ class DashboardSummaryOut(BaseSchema):
     active_projects_count: int
     total_projects_count: int
     pending_actions_count: int
+    open_ar_accounts_count: int
+    issued_billings_count: int
+    live_billings_count: int
     contract_total: Decimal
     billed_total: Decimal
     collected_total: Decimal
@@ -107,3 +160,7 @@ class DashboardSummaryOut(BaseSchema):
     certificate_breakdown: CertificateBreakdownOut
     recent_activity: list[ActivityFeedItem]
     recent_projects: list[RecentProjectOut]
+    cashflow: CashflowBreakdownOut
+    commercial_breakdown: CommercialBreakdownOut
+    team_analytics: TeamAnalyticsOut
+    top_clients: list[TopClientItemOut]

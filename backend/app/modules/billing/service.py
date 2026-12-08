@@ -42,6 +42,7 @@ from app.modules.billing.schemas import (
     LedgerRow,
     PaymentCreate,
 )
+from app.modules.clients.models import Client
 from app.modules.projects.models import Project
 from app.modules.projects.service import get_project
 from app.modules.quotations.models import Quotation, QuotationItem, QuotationStatus, QuotationType
@@ -662,23 +663,24 @@ async def count_billings(
 
 async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
     """Billed vs collected across all live projects (finance view)."""
-    projects = list(
-        (
-            await session.execute(
-                select(Project).where(Project.deleted_at.is_(None)).order_by(Project.project_code)
-            )
+    project_rows = (
+        await session.execute(
+            select(Project, Client.name)
+            .join(Client, Client.id == Project.client_id)
+            .where(Project.deleted_at.is_(None))
+            .order_by(Project.project_code)
         )
-        .scalars()
-    )
-    if not projects:
+    ).all()
+    if not project_rows:
         return []
 
+    project_ids = [p.id for p, _ in project_rows]
     billed_rows = (
         await session.execute(
             select(Billing.project_id, func.coalesce(func.sum(Billing.net_amount), 0))
             .where(
                 Billing.status.in_(LIVE_STATUSES),
-                Billing.project_id.in_([p.id for p in projects]),
+                Billing.project_id.in_(project_ids),
             )
             .group_by(Billing.project_id)
         )
@@ -691,7 +693,7 @@ async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
             .join(Payment, Payment.billing_id == Billing.id)
             .where(
                 Billing.status != BillingStatus.VOID,
-                Billing.project_id.in_([p.id for p in projects]),
+                Billing.project_id.in_(project_ids),
             )
             .group_by(Billing.project_id)
         )
@@ -702,6 +704,8 @@ async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
         LedgerRow(
             project_id=p.id,
             project_code=p.project_code,
+            client_name=cname,
+            project_status=p.status,
             subject=p.subject,
             contract_amount=p.contract_amount,
             billed_amount=billed.get(p.id, Decimal("0.00")),
@@ -710,7 +714,7 @@ async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
                 billed.get(p.id, Decimal("0.00")) - collected.get(p.id, Decimal("0.00"))
             ),
         )
-        for p in projects
+        for p, cname in project_rows
     ]
 
 

@@ -1,6 +1,7 @@
 """clients schemas — BaseSchema forbids unknown fields everywhere."""
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import EmailStr, Field
@@ -38,6 +39,19 @@ class ClientCreate(BaseSchema):
     contacts: list[ClientContactCreate] = Field(default_factory=list)
 
 
+class ClientUpdate(BaseSchema):
+    name: str | None = Field(default=None, min_length=2, max_length=300)
+    address_line1: str | None = Field(default=None, max_length=300)
+    address_line2: str | None = Field(default=None, max_length=300)
+    city: str | None = Field(default=None, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=20)
+    tin: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, max_length=50)
+    email: EmailStr | None = None
+    is_active: bool | None = None
+
+
 class ClientOut(BaseSchemaORM):
     id: UUID
     client_code: str
@@ -51,4 +65,19 @@ class ClientOut(BaseSchemaORM):
     phone: str | None = None
     email: str | None = None
     is_active: bool
+    projects_count: int = 0
+    contract_total: Decimal = Decimal("0.00")
     created_at: datetime
+
+
+class ClientDetailOut(ClientOut):
+    contacts: list[ClientContactOut] = Field(default_factory=list)
+
+
+class ClientStatsOut(BaseSchema):
+    total: int
+    active: int
+    archived: int
+    with_projects: int
+    portfolio_total: Decimal = Decimal("0.00")
+    contacts_total: int = 0

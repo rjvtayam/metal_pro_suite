@@ -132,6 +132,8 @@ class VoidRequest(BaseSchema):
 class LedgerRow(BaseSchema):
     project_id: UUID
     project_code: str
+    client_name: str = ""
+    project_status: str = ""
     subject: str
     contract_amount: Decimal
     billed_amount: Decimal

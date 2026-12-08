@@ -7,7 +7,14 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from app.core.db import SessionDep
 from app.core.rbac import require
 from app.modules.projects import service
-from app.modules.projects.schemas import ProjectCreate, ProjectOut, ProjectStatusUpdate
+from app.modules.projects.schemas import (
+    ProjectCreate,
+    ProjectOut,
+    ProjectOverviewOut,
+    ProjectStatsOut,
+    ProjectStatusUpdate,
+    ProjectUpdate,
+)
 
 router = APIRouter()
 
@@ -17,20 +24,37 @@ def _actor_id(request: Request) -> uuid.UUID | None:
     return user["id"] if user else None
 
 
+@router.get("/stats", response_model=ProjectStatsOut)
+async def get_project_stats(
+    session: SessionDep,
+    _: object = Depends(require("project.read")),
+):
+    return await service.get_project_stats(session)
+
+
 @router.get("", response_model=list[ProjectOut])
 async def list_projects(
     response: Response,
     session: SessionDep,
     status_filter: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None, max_length=120),
+    client_id: uuid.UUID | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _: object = Depends(require("project.read")),
 ):
     response.headers["X-Total-Count"] = str(
-        await service.count_projects(session, status_filter=status_filter)
+        await service.count_projects(
+            session, status_filter=status_filter, search=search, client_id=client_id
+        )
     )
-    return await service.list_projects(
-        session, status_filter=status_filter, limit=limit, offset=offset
+    return await service.list_project_outs(
+        session,
+        status_filter=status_filter,
+        search=search,
+        client_id=client_id,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -41,7 +65,8 @@ async def create_project(
     session: SessionDep,
     _: object = Depends(require("project.write")),
 ):
-    return await service.create_project(session, payload, actor_id=_actor_id(request))
+    project = await service.create_project(session, payload, actor_id=_actor_id(request))
+    return await service.to_project_out(session, project)
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
@@ -50,7 +75,31 @@ async def get_project(
     session: SessionDep,
     _: object = Depends(require("project.read")),
 ):
-    return await service.get_project(session, project_id)
+    project = await service.get_project(session, project_id)
+    return await service.to_project_out(session, project)
+
+
+@router.get("/{project_id}/overview", response_model=ProjectOverviewOut)
+async def get_project_overview(
+    project_id: uuid.UUID,
+    session: SessionDep,
+    _: object = Depends(require("project.read")),
+):
+    return await service.get_project_overview(session, project_id)
+
+
+@router.patch("/{project_id}", response_model=ProjectOut)
+async def update_project(
+    project_id: uuid.UUID,
+    payload: ProjectUpdate,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("project.write")),
+):
+    project = await service.update_project(
+        session, project_id, payload, actor_id=_actor_id(request)
+    )
+    return await service.to_project_out(session, project)
 
 
 @router.patch("/{project_id}/status", response_model=ProjectOut)
@@ -61,6 +110,7 @@ async def transition_project(
     session: SessionDep,
     _: object = Depends(require("project.write")),
 ):
-    return await service.transition_status(
+    project = await service.transition_status(
         session, project_id, payload.status, actor_id=_actor_id(request)
     )
+    return await service.to_project_out(session, project)
