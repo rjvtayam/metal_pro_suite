@@ -10,9 +10,17 @@ import type { QuotationType } from './quotationType';
 export interface QuotationCreate {
   project_id: string;
   type?: QuotationType;
+  issue_date?: string | null;
   valid_until?: string | null;
   po_number?: string | null;
   notes?: string | null;
+  client_ref_no?: string | null;
+  client_attention?: string | null;
+  client_cc?: string | null;
+  lead_time_text?: string | null;
+  payment_terms?: string | null;
+  validity_terms?: string | null;
+  figure_caption?: string | null;
   /**
      * @minItems 1
      * @maxItems 500

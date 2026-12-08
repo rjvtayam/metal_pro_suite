@@ -50,14 +50,17 @@ function invalidateForEvent(queryClient: QueryClient, evt: DomainEvent): void {
     case 'bom':
       void queryClient.invalidateQueries({ queryKey: ['boms'] })
       if (entityId) void queryClient.invalidateQueries({ queryKey: ['bom', entityId] })
+      if (projectId) void queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       break
     case 'coc':
       void queryClient.invalidateQueries({ queryKey: ['cocs'] })
       if (entityId) void queryClient.invalidateQueries({ queryKey: ['coc', entityId] })
+      if (projectId) void queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       break
     case 'wac':
       void queryClient.invalidateQueries({ queryKey: ['wacs'] })
       if (entityId) void queryClient.invalidateQueries({ queryKey: ['wac', entityId] })
+      if (projectId) void queryClient.invalidateQueries({ queryKey: ['project', projectId] })
       break
     case 'billing':
     case 'payment':

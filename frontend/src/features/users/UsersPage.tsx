@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import {
   useCreateUserApiV1UsersPost,
+  useIssueResetLinkApiV1UsersUserIdResetLinkPost,
   useListUsersApiV1UsersGet,
   useUpdateUserApiV1UsersUserIdPatch,
 } from '../../shared/api/generated/endpoints'
@@ -42,6 +43,12 @@ export function UsersPage() {
   const queryClient = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [issuedLink, setIssuedLink] = useState<{
+    email: string
+    url: string
+    expiresInMin: number
+    copied: boolean
+  } | null>(null)
 
   const { data: res, isLoading } = useListUsersApiV1UsersGet(
     { include_inactive: true },
@@ -73,6 +80,12 @@ export function UsersPage() {
           refresh()
         }
       },
+      onError: (e) => setActionError(msg(e)),
+    },
+  })
+
+  const issueReset = useIssueResetLinkApiV1UsersUserIdResetLinkPost({
+    mutation: {
       onError: (e) => setActionError(msg(e)),
     },
   })
@@ -147,18 +160,41 @@ export function UsersPage() {
         u.id === currentUser.id ? (
           <span className="text-xs text-steel">Current session</span>
         ) : (
-          <Button
-            variant={u.is_active ? 'danger' : 'secondary'}
-            disabled={update.isPending}
-            onClick={() =>
-              update.mutate({
-                userId: u.id,
-                data: { is_active: !u.is_active },
-              })
-            }
-          >
-            {u.is_active ? 'Deactivate' : 'Reactivate'}
-          </Button>
+          <div className="flex justify-end gap-2">
+            {u.is_active && (
+              <Button
+                variant="secondary"
+                disabled={issueReset.isPending}
+                onClick={async () => {
+                  const resLink = await issueReset.mutateAsync({ userId: u.id })
+                  if (resLink.status === 200) {
+                    const url = `${window.location.origin}/login?reset_token=${resLink.data.reset_token}`
+                    setActionError(null)
+                    setIssuedLink({
+                      email: u.email,
+                      url,
+                      expiresInMin: resLink.data.expires_in_min,
+                      copied: false,
+                    })
+                  }
+                }}
+              >
+                Reset link
+              </Button>
+            )}
+            <Button
+              variant={u.is_active ? 'danger' : 'secondary'}
+              disabled={update.isPending}
+              onClick={() =>
+                update.mutate({
+                  userId: u.id,
+                  data: { is_active: !u.is_active },
+                })
+              }
+            >
+              {u.is_active ? 'Deactivate' : 'Reactivate'}
+            </Button>
+          </div>
         ),
     },
   ]
@@ -196,6 +232,37 @@ export function UsersPage() {
           title="Staff directory"
           right={<Chip>{users.length} accounts</Chip>}
         />
+        {issuedLink && (
+          <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                Single-use reset link for {issuedLink.email} (expires in{' '}
+                {issuedLink.expiresInMin} min):
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(issuedLink.url)
+                    setIssuedLink((prev) => (prev ? { ...prev, copied: true } : prev))
+                  }}
+                >
+                  {issuedLink.copied ? 'Copied' : 'Copy link'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setIssuedLink(null)}
+                  className="text-xs font-semibold text-steel hover:text-ink"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+            <div className="mt-1.5 break-all rounded border border-emerald-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-ink">
+              {issuedLink.url}
+            </div>
+          </div>
+        )}
         {actionError && <p className="mt-3 text-sm text-brand">{actionError}</p>}
         <div className="mt-3.5">
           <DataTable

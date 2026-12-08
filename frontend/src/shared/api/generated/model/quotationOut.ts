@@ -23,6 +23,14 @@ export interface QuotationOut {
   vat_amount: string;
   total_amount: string;
   notes?: string | null;
+  client_ref_no?: string | null;
+  client_attention?: string | null;
+  client_cc?: string | null;
+  lead_time_text?: string | null;
+  payment_terms?: string | null;
+  validity_terms?: string | null;
+  figure_caption?: string | null;
+  has_source_file?: boolean;
   created_at: string;
   items?: QuotationItemOut[];
 }

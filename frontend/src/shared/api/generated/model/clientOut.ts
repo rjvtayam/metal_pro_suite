@@ -18,5 +18,7 @@ export interface ClientOut {
   phone?: string | null;
   email?: string | null;
   is_active: boolean;
+  projects_count?: number;
+  contract_total?: string;
   created_at: string;
 }

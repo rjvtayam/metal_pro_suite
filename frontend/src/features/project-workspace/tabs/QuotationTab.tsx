@@ -6,25 +6,29 @@
  * Money previews use exact bigint decimal math (shared/lib/money.ts) so what
  * you see matches what the server freezes at issue.
  */
-import { useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
-import { ApiError } from '../../../shared/lib/api'
+import { ApiError, api } from '../../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../../shared/lib/formatters'
 import { centsToString, lineCents, sumCents, vatOnTopCents } from '../../../shared/lib/money'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
+import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
   useAcceptQuotationApiV1QuotationsQuotationIdAcceptPost,
+  useAttachApiV1AttachmentsPost,
   useCreateQuotationApiV1QuotationsPost,
   useExpireQuotationApiV1QuotationsQuotationIdStatusPatch,
   useGetQuotationApiV1QuotationsQuotationIdGet,
+  useImportQuotationExcelApiV1QuotationsImportPost,
   useIssueQuotationApiV1QuotationsQuotationIdIssuePost,
   useListQuotationsApiV1QuotationsGet,
   useRejectQuotationApiV1QuotationsQuotationIdRejectPost,
   useReviseQuotationApiV1QuotationsQuotationIdRevisionsPost,
   useUpdateQuotationApiV1QuotationsQuotationIdPut,
+  useUploadMediaApiV1MediaPost,
 } from '../../../shared/api/generated/endpoints'
 import type {
   QuotationCreate,
@@ -38,6 +42,13 @@ import type { Project } from '../ProjectWorkspacePage'
 
 const TYPES = ['', 'original', 'variation'] as const
 const STATUSES = ['', 'draft', 'sent', 'accepted', 'rejected', 'expired', 'superseded'] as const
+
+const ICON_QUOTATION = (
+  <>
+    <path d="M7 3h8l4 4v14H7V3Z" />
+    <path d="M15 3v4h4M10 12h6M10 16h4" />
+  </>
+)
 
 function msg(err: unknown): string | null {
   if (err instanceof ApiError) return err.message
@@ -58,15 +69,47 @@ export function QuotationTab() {
 
   const canWrite = can(user?.role, 'quotation.write')
 
+  // Excel import: upload the working .xlsx → parses into a new quotation.
+  const queryClient = useQueryClient()
+  const importFileRef = useRef<HTMLInputElement>(null)
+  const importExcel = useImportQuotationExcelApiV1QuotationsImportPost({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 201) return
+        void queryClient.invalidateQueries({ queryKey: ['quotations'] })
+        void queryClient.invalidateQueries({ queryKey: ['project', project.id] })
+        setSelectedId(r.data.id) // show the imported quotation right away
+        setEditor(null)
+      },
+    },
+  })
+
   const {
     data: listRes,
     isLoading,
     error: listError,
   } = useListQuotationsApiV1QuotationsGet(
-    { project_id: project.id, type: typeFilter || undefined, status: statusFilter || undefined },
-    { query: { queryKey: ['quotations', 'list', project.id, typeFilter, statusFilter] } },
+    { project_id: project.id, limit: 100 },
+    { query: { queryKey: ['quotations', 'list', project.id] } },
   )
-  const rows: QuotationListOut[] = listRes?.status === 200 ? listRes.data : []
+  const allRows: QuotationListOut[] = listRes?.status === 200 ? listRes.data : []
+
+  const rows = allRows.filter(
+    (q) =>
+      (!typeFilter || q.type === typeFilter) &&
+      (!statusFilter || q.status === statusFilter),
+  )
+  const typeCounts = new Map<string, number>()
+  const statusCounts = new Map<string, number>()
+  for (const q of allRows) {
+    if (!statusFilter || q.status === statusFilter) {
+      typeCounts.set(q.type, (typeCounts.get(q.type) ?? 0) + 1)
+    }
+    if (!typeFilter || q.type === typeFilter) {
+      statusCounts.set(q.status, (statusCounts.get(q.status) ?? 0) + 1)
+    }
+  }
+  const count = (m: Map<string, number>, k: string) => m.get(k) ?? 0
 
   const { data: detailRes } = useGetQuotationApiV1QuotationsQuotationIdGet(selectedId ?? '', {
     query: {
@@ -78,100 +121,184 @@ export function QuotationTab() {
   const detail = detailRes?.status === 200 ? detailRes.data : undefined
 
   const editing = editor?.mode === 'edit' ? detail : null
-  const baseline = rows.find((q) => q.is_approved_baseline)
+  const baseline = allRows.find((q) => q.is_approved_baseline)
+  const openCount = allRows.filter((q) => q.status === 'draft' || q.status === 'sent').length
+  const variationCount = allRows.filter((q) => q.type === 'variation').length
 
   const columns: Column<QuotationListOut>[] = [
     {
       key: 'no',
       header: 'Quotation No.',
+      sortValue: (q) => q.quotation_no,
       render: (q) => (
-        <span className="flex items-center gap-1.5 font-mono text-xs font-semibold">
+        <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-brand">
           {q.quotation_no}
-          {q.is_approved_baseline && (
-            <Badge tone="green">baseline</Badge>
-          )}
+          {q.is_approved_baseline && <Badge tone="green">baseline</Badge>}
         </span>
       ),
     },
     {
       key: 'type',
       header: 'Type',
+      sortValue: (q) => q.type,
       render: (q) => (
         <Badge tone={q.type === 'variation' ? 'purple' : 'blue'}>{q.type}</Badge>
       ),
     },
-    { key: 'status', header: 'Status', render: (q) => <StatusBadge status={q.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      sortValue: (q) => q.status,
+      render: (q) => <StatusBadge status={q.status} />,
+    },
     {
       key: 'total',
       header: 'Total (incl. VAT)',
       className: 'text-right',
-      render: (q) => <span className="font-medium">{formatCurrency(q.total_amount)}</span>,
+      sortValue: (q) => Number(q.total_amount),
+      render: (q) => (
+        <span className="font-mono text-xs font-bold tabular-nums">
+          {formatCurrency(q.total_amount)}
+        </span>
+      ),
     },
-    { key: 'issued', header: 'Issued', render: (q) => formatDate(q.issue_date) },
-    { key: 'valid', header: 'Valid until', render: (q) => formatDate(q.valid_until) },
+    {
+      key: 'issued',
+      header: 'Issued',
+      sortValue: (q) => q.issue_date ?? null,
+      render: (q) => <span className="text-steel">{formatDate(q.issue_date)}</span>,
+    },
+    {
+      key: 'valid',
+      header: 'Valid until',
+      sortValue: (q) => q.valid_until ?? null,
+      render: (q) => <span className="text-steel">{formatDate(q.valid_until)}</span>,
+    },
   ]
 
   return (
     <div className="space-y-4">
-      {/* Summary strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded border border-line bg-white p-3">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-steel">
-            Contract amount
-          </dt>
-          <dd className="mt-1 text-sm font-medium text-ink">
-            {formatCurrency(project.contract_amount)}
-          </dd>
-        </div>
-        <div className="rounded border border-line bg-white p-3">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-steel">
-            Approved baseline
-          </dt>
-          <dd className="mt-1 font-mono text-sm font-medium text-ink">
-            {baseline ? baseline.quotation_no : '— none yet'}
-          </dd>
-        </div>
-        <div className="rounded border border-line bg-white p-3">
-          <dt className="text-xs font-semibold uppercase tracking-wide text-steel">
-            Quotations
-          </dt>
-          <dd className="mt-1 text-sm font-medium text-ink">{rows.length}</dd>
-        </div>
+      {/* Summary tiles */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          label="Contract amount"
+          value={formatCurrency(project.contract_amount)}
+          tone="red"
+          delay={1}
+          loading={isLoading}
+          badge={baseline ? baseline.quotation_no : 'No baseline'}
+        />
+        <StatTile
+          label="Quotations"
+          value={allRows.length}
+          tone="blue"
+          delay={2}
+          loading={isLoading}
+        />
+        <StatTile
+          label="Draft / Sent"
+          value={openCount}
+          tone="amber"
+          delay={3}
+          loading={isLoading}
+        />
+        <StatTile
+          label="Variations"
+          value={variationCount}
+          tone="steel"
+          delay={4}
+          loading={isLoading}
+        />
       </div>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Register */}
+      <div className="tech-card anim-fade-up delay-3 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <PanelHead
+          icon={ICON_QUOTATION}
+          title="Quotation register"
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+              {canWrite && !editor && (
+                <Button onClick={() => setEditor({ mode: 'create' })}>+ New quotation</Button>
+              )}
+              {canWrite && !editor && (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => importFileRef.current?.click()}
+                    disabled={importExcel.isPending}
+                    title="Upload the working .xlsx — parsed into a new quotation"
+                  >
+                    {importExcel.isPending ? 'Importing…' : '+ Import Excel (.xlsx)'}
+                  </Button>
+                  <input
+                    ref={importFileRef}
+                    type="file"
+                    accept=".xlsx"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (file) {
+                        importExcel.mutate({
+                          data: { file },
+                          params: { project_id: project.id },
+                        })
+                      }
+                    }}
+                  />
+                </>
+              )}
+              <Chip>
+                {rows.length} of {allRows.length}
+              </Chip>
+            </div>
+          }
+        />
+
+        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
           {TYPES.map((t) => (
-            <Chip key={t || 'all'} active={typeFilter === t} onClick={() => setTypeFilter(t)}>
+            <FilterChip
+              key={t || 'all-type'}
+              active={typeFilter === t}
+              count={t ? count(typeCounts, t) : allRows.length}
+              onClick={() => setTypeFilter(t)}
+            >
               {t || 'all types'}
-            </Chip>
+            </FilterChip>
           ))}
-          <span className="mx-1 w-px bg-line" />
+          <span className="mx-1 h-4 w-px bg-line/70" aria-hidden />
           {STATUSES.map((s) => (
-            <Chip key={s || 'all'} active={statusFilter === s} onClick={() => setStatusFilter(s)}>
+            <FilterChip
+              key={s || 'all-status'}
+              active={statusFilter === s}
+              count={s ? count(statusCounts, s) : allRows.length}
+              onClick={() => setStatusFilter(s)}
+            >
               {s || 'all statuses'}
-            </Chip>
+            </FilterChip>
           ))}
         </div>
-        {canWrite && !editor && (
-          <Button onClick={() => setEditor({ mode: 'create' })}>+ New quotation</Button>
+
+        {listError && <p className="mt-3 text-sm text-brand">{msg(listError)}</p>}
+        {importExcel.error && (
+          <p className="mt-3 text-sm text-brand">{msg(importExcel.error)}</p>
         )}
+
+        <div className="mt-3.5">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(q) => q.id}
+            loading={isLoading}
+            onRowClick={(q) => {
+              setSelectedId(q.id)
+              setEditor(null)
+            }}
+            emptyMessage="No quotations match the current filter."
+          />
+        </div>
       </div>
-
-      {listError && <p className="text-sm text-brand">{msg(listError)}</p>}
-
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(q) => q.id}
-        loading={isLoading}
-        onRowClick={(q) => {
-          setSelectedId(q.id)
-          setEditor(null)
-        }}
-        emptyMessage="No quotations yet — create the first one."
-      />
 
       {/* Editor (create/edit draft) */}
       {editor?.mode === 'create' && (
@@ -207,29 +334,6 @@ export function QuotationTab() {
         />
       )}
     </div>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition ${
-        active
-          ? 'border-brand bg-brand text-white'
-          : 'border-line bg-white text-steel hover:border-brand hover:text-brand'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 
@@ -281,6 +385,49 @@ function QuotationDetail({
   const actions = [issue, accept, reject, expire, revise]
   const pending = actions.some((a) => a.isPending)
   const failure = actions.map((a) => msg(a.error)).find((m) => m) ?? null
+
+  // Excel exports: General = generated house sheet, Detailed = stored original.
+  const [excelError, setExcelError] = useState<string | null>(null)
+  const sourceFileRef = useRef<HTMLInputElement>(null)
+  const uploadSource = useUploadMediaApiV1MediaPost({})
+  const attachSource = useAttachApiV1AttachmentsPost({ mutation: { onSuccess: idInvalidate } })
+  const exportBusy = uploadSource.isPending || attachSource.isPending
+  const excelFailure = excelError ?? msg(uploadSource.error) ?? msg(attachSource.error)
+
+  const exportFile = async (variant: 'general' | 'detailed') => {
+    setExcelError(null)
+    try {
+      // Server's Content-Disposition carries the canonical filename.
+      await api.download(
+        `/quotations/${id}/export?variant=${variant}`,
+        `${quotation.quotation_no}.xlsx`,
+      )
+    } catch (err) {
+      setExcelError(msg(err))
+    }
+  }
+
+  // Attach a working .xlsx to an existing (manual) quotation → has_source_file.
+  const attachWorkingFile = (file: File) => {
+    setExcelError(null)
+    uploadSource.mutate(
+      { data: { file } },
+      {
+        onSuccess: (r) => {
+          if (r.status !== 201) return
+          attachSource.mutate({
+            data: {
+              entity_type: 'quotation',
+              entity_id: id,
+              kind: 'supporting',
+              media_id: r.data.id,
+            },
+          })
+        },
+        onError: (err) => setExcelError(msg(err)),
+      },
+    )
+  }
 
   const rows = items.map((i) => ({
     id: i.id,
@@ -357,6 +504,55 @@ function QuotationDetail({
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Excel quotation exports (quotation.read) + source-file fallback */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          onClick={() => void exportFile('general')}
+          disabled={pending || exportBusy}
+          title="Generated customer sheet in the house format"
+        >
+          General Quotation
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => void exportFile('detailed')}
+          disabled={pending || exportBusy || !quotation.has_source_file}
+          title={
+            quotation.has_source_file
+              ? 'The original working file, byte-identical'
+              : 'Upload the working Excel first'
+          }
+        >
+          Detailed Quotation
+        </Button>
+        {!quotation.has_source_file && canWrite && (
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => sourceFileRef.current?.click()}
+              disabled={pending || exportBusy}
+              title="Upload the working Excel first"
+            >
+              Upload working file (.xlsx)
+            </Button>
+            <input
+              ref={sourceFileRef}
+              type="file"
+              accept=".xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) attachWorkingFile(file)
+              }}
+            />
+          </>
+        )}
+        {exportBusy && <span className="text-xs text-steel">Uploading…</span>}
+        {excelFailure && <span className="text-xs text-brand">{excelFailure}</span>}
       </div>
 
       {/* Actions gated by status (backend state machine) + RBAC */}

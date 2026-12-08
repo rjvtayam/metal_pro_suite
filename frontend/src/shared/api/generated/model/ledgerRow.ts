@@ -8,6 +8,8 @@
 export interface LedgerRow {
   project_id: string;
   project_code: string;
+  client_name?: string;
+  project_status?: string;
   subject: string;
   contract_amount: string;
   billed_amount: string;

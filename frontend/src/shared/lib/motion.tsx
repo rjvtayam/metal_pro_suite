@@ -54,7 +54,7 @@ export function Reveal({
   )
 }
 
-/** Animates `value` up from 0 on mount (or after `delay`), easing out. */
+/** Animates `value` up from 0 once scrolled into view (or after `delay`), easing out. */
 export function CountUp({
   value,
   format,
@@ -67,11 +67,30 @@ export function CountUp({
   duration?: number
   delay?: number
 }) {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const [inView, setInView] = useState(() => prefersReducedMotion())
   const [n, setN] = useState(() => (prefersReducedMotion() ? value : 0))
 
   useEffect(() => {
+    if (inView) return
+    const el = ref.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true)
+          io.disconnect()
+        }
+      },
+      { threshold: 0.15 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [inView])
+
+  useEffect(() => {
+    if (!inView) return
     if (prefersReducedMotion()) {
-      // Deferred so the effect doesn't setState synchronously (oxlint).
       const id = requestAnimationFrame(() => setN(value))
       return () => cancelAnimationFrame(id)
     }
@@ -92,7 +111,11 @@ export function CountUp({
       window.clearTimeout(timer)
       cancelAnimationFrame(raf)
     }
-  }, [value, duration, delay])
+  }, [inView, value, duration, delay])
 
-  return <span className="tabular-nums">{format(n)}</span>
+  return (
+    <span ref={ref} className="tabular-nums">
+      {format(n)}
+    </span>
+  )
 }

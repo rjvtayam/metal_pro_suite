@@ -10,4 +10,7 @@ export interface DailyModuleCounts {
   quotations: number[];
   boms: number[];
   cocs: number[];
+  wacs: number[];
+  billings: number[];
+  payments: number[];
 }

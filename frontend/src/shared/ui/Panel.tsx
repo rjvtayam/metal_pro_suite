@@ -40,36 +40,49 @@ export function Chip({
   )
 }
 
-/** Icon-tile + title (+ optional right slot) heading shared by all cards. */
+/** Icon-tile + title (+ optional subtitle and right slot) heading shared by all cards. */
 export function PanelHead({
   icon,
   title,
+  subtitle,
   right,
   dark = false,
 }: {
   icon: ReactNode
   title: string
+  subtitle?: string
   right?: ReactNode
   /** heading on a dark surface (HUD chart panels) */
   dark?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-2.5">
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition group-hover:bg-brand-light group-hover:text-brand ${
-            dark ? 'bg-white/10 text-white/70' : 'bg-label text-steel'
+            dark ? 'bg-white/10 text-white/75' : 'bg-label text-steel'
           }`}
         >
           <Icon d={icon} />
         </span>
-        <h2
-          className={`truncate text-[13px] font-bold uppercase tracking-wider ${
-            dark ? 'text-white' : 'text-ink'
-          }`}
-        >
-          {title}
-        </h2>
+        <span className="min-w-0">
+          <h2
+            className={`truncate text-[13px] font-bold uppercase tracking-wider ${
+              dark ? 'text-white' : 'text-ink'
+            }`}
+          >
+            {title}
+          </h2>
+          {subtitle && (
+            <p
+              className={`truncate text-[11px] leading-tight ${
+                dark ? 'text-white/45' : 'text-steel'
+              }`}
+            >
+              {subtitle}
+            </p>
+          )}
+        </span>
       </span>
       {right}
     </div>
@@ -118,18 +131,44 @@ export function FilterChip({
 }
 
 const STAT_TONES = {
-  red: { accent: 'from-[#b3141b] to-[#ef3b3f]', dot: 'bg-[#ef3b3f]' },
-  amber: { accent: 'from-amber-500 to-orange-400', dot: 'bg-amber-500' },
-  green: { accent: 'from-emerald-600 to-teal-400', dot: 'bg-emerald-500' },
-  blue: { accent: 'from-blue-600 to-sky-400', dot: 'bg-blue-500' },
-  steel: { accent: 'from-slate-500 to-slate-300', dot: 'bg-slate-400' },
+  red: {
+    accent: 'from-[#b3141b] to-[#ef3b3f]',
+    dot: 'bg-[#ef3b3f]',
+    iconBg: 'border-[#b3141b]/15 bg-[#f8e9ea]/70 text-[#b3141b]',
+    pill: 'border-[#b3141b]/15 bg-[#f8e9ea]/80 text-[#b3141b]',
+  },
+  amber: {
+    accent: 'from-amber-500 to-orange-400',
+    dot: 'bg-amber-500',
+    iconBg: 'border-amber-500/20 bg-amber-50/80 text-amber-700',
+    pill: 'border-amber-500/20 bg-amber-50 text-amber-700',
+  },
+  green: {
+    accent: 'from-emerald-600 to-teal-400',
+    dot: 'bg-emerald-500',
+    iconBg: 'border-emerald-500/20 bg-emerald-50/80 text-emerald-700',
+    pill: 'border-emerald-500/20 bg-emerald-50 text-emerald-700',
+  },
+  blue: {
+    accent: 'from-blue-600 to-sky-400',
+    dot: 'bg-blue-500',
+    iconBg: 'border-blue-500/20 bg-blue-50/80 text-blue-700',
+    pill: 'border-blue-500/20 bg-blue-50 text-blue-700',
+  },
+  steel: {
+    accent: 'from-slate-500 to-slate-400',
+    dot: 'bg-slate-400',
+    iconBg: 'border-line/70 bg-[#f4f4f6] text-steel',
+    pill: 'border-line/70 bg-[#f4f4f6] text-steel',
+  },
 } as const
 
 export type StatTone = keyof typeof STAT_TONES
 
 /**
- * Compact dashboard-style stat tile: gradient hairline, big tabular value,
- * tone dot. Hover feedback is light/colour only — the tile never moves.
+ * Executive KPI stat card: textured tech-card surface without a top stripe,
+ * tabular numeral + badge, bordered icon chip, divider line, and continuous
+ * gradient tube gauge with a subtle light sweep.
  */
 export function StatTile({
   label,
@@ -137,6 +176,10 @@ export function StatTile({
   tone = 'red',
   delay,
   loading = false,
+  icon,
+  badge,
+  sublabel,
+  progressPct,
   className = '',
 }: {
   label: string
@@ -145,27 +188,77 @@ export function StatTile({
   /** 1–8 → staggered entrance (70 ms steps, .delay-1 … .delay-8). */
   delay?: number
   loading?: boolean
+  icon?: ReactNode
+  badge?: ReactNode
+  sublabel?: ReactNode
+  progressPct?: number
   className?: string
 }) {
   const t = STAT_TONES[tone]
+  const clampedPct =
+    progressPct !== undefined ? Math.max(0, Math.min(100, Math.round(progressPct))) : undefined
+  const hasFooter = sublabel !== undefined || clampedPct !== undefined
+
   return (
     <div
-      className={`tech-card anim-fade-up relative overflow-hidden rounded-2xl border border-line/60 bg-white p-4 shadow-[0_1px_3px_rgba(15,15,20,0.06)] ${
+      className={`tech-card anim-fade-up flex flex-col justify-between overflow-hidden rounded-2xl border border-line/70 bg-white p-5 shadow-[0_2px_6px_rgba(15,15,20,0.05)] ${
         delay ? `delay-${delay}` : ''
       } ${className}`}
     >
-      <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${t.accent}`} aria-hidden />
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-steel">
-            {label}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${t.dot}`} aria-hidden />
+            <span className="truncate text-[11px] font-bold uppercase tracking-[0.12em] text-steel">
+              {label}
+            </span>
           </div>
-          <div className="mt-2 text-2xl font-extrabold leading-none tracking-tight text-ink tabular-nums">
-            {loading ? <span className="skeleton inline-block h-7 w-14 rounded" /> : value}
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
+            <div className="text-[26px] font-extrabold leading-none tracking-tight text-ink tabular-nums">
+              {loading ? <span className="skeleton inline-block h-7 w-28 rounded" /> : value}
+            </div>
+            {!loading && badge && (
+              <span
+                className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wide ${t.pill}`}
+              >
+                {badge}
+              </span>
+            )}
           </div>
         </div>
-        <span className={`h-2 w-2 shrink-0 rounded-full ${t.dot}`} aria-hidden />
+        {icon && (
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${t.iconBg}`}
+          >
+            <Icon d={icon} className="h-4 w-4" />
+          </span>
+        )}
       </div>
+
+      {hasFooter && (
+        <div className="mt-4 border-t border-line/50 pt-3">
+          {clampedPct !== undefined && (
+            <div
+              className="mb-2 h-2 w-full overflow-hidden rounded-full bg-[#eceef2] p-[2px] ring-1 ring-inset ring-black/[0.06]"
+              aria-hidden
+            >
+              {loading ? (
+                <div className="skeleton h-full w-1/2 rounded-full" />
+              ) : (
+                <div
+                  className={`sweep-thin relative h-full overflow-hidden rounded-full bg-gradient-to-r transition-[width] duration-500 ${t.accent}`}
+                  style={{ width: `${clampedPct}%` }}
+                />
+              )}
+            </div>
+          )}
+          {sublabel && (
+            <div className="truncate text-[11px] font-medium text-steel">
+              {loading ? <span className="skeleton inline-block h-3 w-32 rounded" /> : sublabel}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

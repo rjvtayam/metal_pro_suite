@@ -6,12 +6,16 @@
  */
 import type { ActionQueueItem } from './actionQueueItem';
 import type { ActivityFeedItem } from './activityFeedItem';
+import type { CashflowBreakdownOut } from './cashflowBreakdownOut';
 import type { CertificateBreakdownOut } from './certificateBreakdownOut';
+import type { CommercialBreakdownOut } from './commercialBreakdownOut';
 import type { DailyModuleCounts } from './dailyModuleCounts';
 import type { DashboardSummaryOutPipelineCounts } from './dashboardSummaryOutPipelineCounts';
 import type { ModuleCoverageItem } from './moduleCoverageItem';
 import type { ReceivableItem } from './receivableItem';
 import type { RecentProjectOut } from './recentProjectOut';
+import type { TeamAnalyticsOut } from './teamAnalyticsOut';
+import type { TopClientItemOut } from './topClientItemOut';
 
 export interface DashboardSummaryOut {
   days: number;
@@ -19,6 +23,9 @@ export interface DashboardSummaryOut {
   active_projects_count: number;
   total_projects_count: number;
   pending_actions_count: number;
+  open_ar_accounts_count: number;
+  issued_billings_count: number;
+  live_billings_count: number;
   contract_total: string;
   billed_total: string;
   collected_total: string;
@@ -39,4 +46,8 @@ export interface DashboardSummaryOut {
   certificate_breakdown: CertificateBreakdownOut;
   recent_activity: ActivityFeedItem[];
   recent_projects: RecentProjectOut[];
+  cashflow: CashflowBreakdownOut;
+  commercial_breakdown: CommercialBreakdownOut;
+  team_analytics: TeamAnalyticsOut;
+  top_clients: TopClientItemOut[];
 }

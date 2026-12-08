@@ -9,10 +9,12 @@ export interface ProjectOut {
   id: string;
   project_code: string;
   client_id: string;
+  client_name?: string;
   subject: string;
   location?: string | null;
   network_no?: string | null;
   po_number?: string | null;
+  notes?: string | null;
   status: string;
   contract_amount: string;
   currency: string;

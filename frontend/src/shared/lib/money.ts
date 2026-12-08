@@ -62,3 +62,21 @@ export function centsToString(cents: bigint): string {
   const s = abs.toString().padStart(3, '0')
   return `${neg ? '-' : ''}${s.slice(0, -2)}.${s.slice(-2)}`
 }
+
+/** NUMERIC(14,2) string -> exact integer cents (no floats touch money). */
+export function toCents(v: string | undefined): bigint {
+  const t = (v ?? '').trim()
+  if (!t) return 0n
+  const neg = t.startsWith('-')
+  const [i, f = ''] = (neg ? t.slice(1) : t).split('.')
+  const frac = (f + '00').slice(0, 2)
+  const cents = BigInt((i || '0') + frac)
+  return neg ? -cents : cents
+}
+
+/** Exact integer percentage (0..100) from BigInt cent amounts. */
+export function pctOfCents(part: bigint, whole: bigint): number {
+  if (whole <= 0n || part <= 0n) return 0
+  if (part >= whole) return 100
+  return Number((part * 100n) / whole)
+}

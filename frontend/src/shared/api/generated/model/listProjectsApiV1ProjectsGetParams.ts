@@ -7,6 +7,8 @@
 
 export type ListProjectsApiV1ProjectsGetParams = {
   status?: string | null;
+  search?: string | null;
+  client_id?: string | null;
   /**
    * @minimum 1
    * @maximum 100

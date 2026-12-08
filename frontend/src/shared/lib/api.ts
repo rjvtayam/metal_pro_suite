@@ -159,10 +159,13 @@ export const api = {
       )
     }
     const blob = await res.blob()
+    // Prefer the server's canonical name (Content-Disposition) when it sends one.
+    const disposition = res.headers.get('Content-Disposition') ?? ''
+    const serverName = /filename="?([^";]+)"?/i.exec(disposition)?.[1]
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = filename
+    a.download = serverName ?? filename
     document.body.appendChild(a)
     a.click()
     a.remove()

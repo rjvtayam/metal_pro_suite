@@ -11,12 +11,13 @@
  * PUT), issue freezes the client + dates, sign records the verifier block,
  * void (with reason) is the only post-issue mutation. Nothing is ever deleted.
  */
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatDate } from '../../../shared/lib/formatters'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
+import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
@@ -38,6 +39,13 @@ import type { Project } from '../ProjectWorkspacePage'
 
 const STATUSES = ['', 'draft', 'issued', 'signed', 'void'] as const
 const TODAY = () => new Date().toISOString().slice(0, 10)
+
+const ICON_COC = (
+  <>
+    <circle cx="12" cy="9" r="5.5" />
+    <path d="m8.5 13.5-1.5 7.5 5-2.5 5 2.5-1.5-7.5" />
+  </>
+)
 
 function msg(err: unknown): string | null {
   if (err instanceof ApiError) return err.message
@@ -65,10 +73,13 @@ export function CocTab() {
   const canIssue = can(user?.role, 'certificate.issue')
 
   const { data: listRes, isLoading } = useListCocsApiV1CertificatesCocGet(
-    { project_id: project.id, status: statusFilter || undefined },
-    { query: { queryKey: ['cocs', 'tab', project.id, statusFilter] } },
+    { project_id: project.id, limit: 100 },
+    { query: { queryKey: ['cocs', 'tab', project.id] } },
   )
-  const rows: CocListOut[] = listRes?.status === 200 ? listRes.data : []
+  const allRows: CocListOut[] = listRes?.status === 200 ? listRes.data : []
+  const rows = statusFilter ? allRows.filter((c) => c.status === statusFilter) : allRows
+  const counts = new Map<string, number>()
+  for (const c of allRows) counts.set(c.status, (counts.get(c.status) ?? 0) + 1)
 
   const { data: detailRes } = useGetCocApiV1CertificatesCocCocIdGet(selectedId ?? '', {
     query: {
@@ -90,80 +101,119 @@ export function CocTab() {
   })
   const createError = msg(create.error)
 
-  const counts = {
-    total: rows.length,
-    draft: rows.filter((r) => r.status === 'draft').length,
-    issued: rows.filter((r) => r.status === 'issued').length,
-    signed: rows.filter((r) => r.status === 'signed').length,
-  }
-
   const columns: Column<CocListOut>[] = [
     {
       key: 'coc_no',
       header: 'COC No.',
-      render: (c) => <span className="font-mono text-xs font-semibold">{c.coc_no}</span>,
+      sortValue: (c) => c.coc_no,
+      render: (c) => <span className="font-mono text-xs font-semibold text-brand">{c.coc_no}</span>,
     },
     {
       key: 'subject',
       header: 'Subject',
-      render: (c) => <span className="font-medium">{c.subject}</span>,
+      sortValue: (c) => c.subject,
+      render: (c) => <span className="font-medium text-ink">{c.subject}</span>,
     },
-    { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      sortValue: (c) => c.status,
+      render: (c) => <StatusBadge status={c.status} />,
+    },
     {
       key: 'issue',
       header: 'Issued',
+      sortValue: (c) => c.issue_date ?? null,
       render: (c) => <span className="text-steel">{formatDate(c.issue_date)}</span>,
     },
     {
       key: 'created',
       header: 'Created',
+      sortValue: (c) => c.created_at,
       render: (c) => <span className="text-steel">{formatDate(c.created_at)}</span>,
     },
   ]
 
   return (
     <div className="space-y-4">
-      {/* Summary strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <Stat label="Certificates" value={String(counts.total)} />
-        <Stat label="Drafts" value={String(counts.draft)} />
-        <Stat label="Issued" value={String(counts.issued)} />
-        <Stat label="Signed" value={String(counts.signed)} />
+      {/* Summary tiles */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Certificates" value={allRows.length} tone="red" delay={1} loading={isLoading} />
+        <StatTile
+          label="Drafts"
+          value={counts.get('draft') ?? 0}
+          tone="amber"
+          delay={2}
+          loading={isLoading}
+        />
+        <StatTile
+          label="Issued"
+          value={counts.get('issued') ?? 0}
+          tone="blue"
+          delay={3}
+          loading={isLoading}
+        />
+        <StatTile
+          label="Signed"
+          value={counts.get('signed') ?? 0}
+          tone="green"
+          delay={4}
+          loading={isLoading}
+        />
       </div>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Register */}
+      <div className="tech-card anim-fade-up delay-3 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <PanelHead
+          icon={ICON_COC}
+          title="COC register"
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+              {canWrite && (
+                <span className="flex items-center gap-2">
+                  {createError && <span className="text-xs text-brand">{createError}</span>}
+                  <Button
+                    onClick={() => create.mutate({ data: { project_id: project.id } })}
+                    disabled={create.isPending}
+                  >
+                    {create.isPending ? 'Creating…' : '+ New COC'}
+                  </Button>
+                </span>
+              )}
+              <Chip>
+                {rows.length} of {allRows.length}
+              </Chip>
+            </div>
+          }
+        />
+
+        <div className="mt-3.5 flex flex-wrap gap-1.5">
           {STATUSES.map((s) => (
-            <Chip key={s || 'all'} active={statusFilter === s} onClick={() => setStatusFilter(s)}>
+            <FilterChip
+              key={s || 'all'}
+              active={statusFilter === s}
+              count={s ? counts.get(s) ?? 0 : allRows.length}
+              onClick={() => setStatusFilter(s)}
+            >
               {s || 'all'}
-            </Chip>
+            </FilterChip>
           ))}
         </div>
-        {canWrite && (
-          <div className="flex items-center gap-2">
-            {createError && <span className="text-xs text-brand">{createError}</span>}
-            <Button
-              onClick={() => create.mutate({ data: { project_id: project.id } })}
-              disabled={create.isPending}
-            >
-              {create.isPending ? 'Creating…' : '+ New COC'}
-            </Button>
-          </div>
-        )}
-      </div>
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(c) => c.id}
-        loading={isLoading}
-        onRowClick={(c) => {
-          setSelectedId(c.id)
-          setEditing(false)
-        }}
-        emptyMessage="No certificates for this project yet."
-      />
+        <div className="mt-3.5">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(c) => c.id}
+            loading={isLoading}
+            onRowClick={(c) => {
+              setSelectedId(c.id)
+              setEditing(false)
+            }}
+            emptyMessage="No certificates match the current filter."
+          />
+        </div>
+      </div>
 
       {detail && (
         <CocDetail
@@ -176,38 +226,6 @@ export function CocTab() {
         />
       )}
     </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded border border-line bg-white p-3">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-steel">{label}</dt>
-      <dd className="mt-1 text-sm font-medium text-ink">{value}</dd>
-    </div>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition ${
-        active
-          ? 'border-brand bg-brand text-white'
-          : 'border-line bg-white text-steel hover:border-brand hover:text-brand'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 

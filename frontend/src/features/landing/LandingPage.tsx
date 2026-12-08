@@ -11,12 +11,15 @@
  * Auth-aware: signed-out visitors get "Sign in"; signed-in users get
  * "Open dashboard".
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/auth'
 import { CountUp, Reveal } from '../../shared/lib/motion'
 import { Logo } from '../../shared/ui/Logo'
 import letterhead from '../../assets/letterhead.jpg'
+import mechanicRobotGif from '../../assets/Robot Mechanic Impact Sequence.gif'
+import pickaxeRobotGif from '../../assets/Robot Pickaxe Impact Sequence.gif'
+import { LocationMapSection } from './LocationMapSection'
 
 /* ------------------------------------------------------------------ icons */
 
@@ -113,30 +116,45 @@ const STEPS = [
     n: '01',
     title: 'Inquiry',
     copy: 'Capture the client, site and job details — the anchor for everything that follows.',
+    prefix: 'PRJ-YYYY-NNNN',
+    owner: 'Sales Estimator / PM',
+    safeguard: 'Links master client TIN & site coordinates cleanly from day one.',
     icon: IconDoc,
   },
   {
     n: '02',
     title: 'Quotation',
     copy: 'Versioned revisions with exact peso math, VAT and an approve-or-reject paper trail.',
+    prefix: 'QT-YYYY-NNNN-R1',
+    owner: 'Sales Estimator',
+    safeguard: 'Totals freeze on issue; client acceptance sets the baseline contract amount.',
     icon: IconDoc,
   },
   {
     n: '03',
     title: 'BOM',
     copy: 'Estimating and fabrication bills of materials — release one, supersede the rest.',
+    prefix: 'BOM v1 · v2 · v3',
+    owner: 'Engineer',
+    safeguard: 'Only one active released BOM exists per type — stale sheets auto-supersede.',
     icon: IconLayers,
   },
   {
     n: '04',
     title: 'Certificates',
     copy: 'COC and WAC with photo annexes, customer snapshots and print-ready PDFs.',
+    prefix: 'COC / WAC',
+    owner: 'Project Manager / QA',
+    safeguard: 'Before/after photos, warranties and client sign-off lock permanently on sign.',
     icon: IconAward,
   },
   {
     n: '05',
     title: 'Billing',
     copy: 'Progress billing, retention and payments against the frozen contract line-by-line.',
+    prefix: 'PB / DP / FB / RR',
+    owner: 'Finance / PM',
+    safeguard: 'Line-by-line previous/to-date snapshots prevent overbilling above contract.',
     icon: IconWallet,
   },
 ]
@@ -174,11 +192,41 @@ const FEATURES = [
   },
 ]
 
-const FACTS: { value: number; suffix: string; label: string; format: (n: number) => string }[] = [
-  { value: 6, suffix: '', label: 'Roles with enforced permissions', format: (n) => String(Math.round(n)) },
-  { value: 3, suffix: '', label: 'Print-ready PDF formats', format: (n) => String(Math.round(n)) },
-  { value: 19, suffix: '', label: 'Relational tables, fully traced', format: (n) => String(Math.round(n)) },
-  { value: 100, suffix: '%', label: 'Exact-decimal money handling', format: (n) => `${Math.round(n)}` },
+const FACTS: {
+  tag: string
+  value: number
+  suffix: string
+  label: string
+  format: (n: number) => string
+}[] = [
+  {
+    tag: '01 · ACCESS',
+    value: 6,
+    suffix: '',
+    label: 'Roles with enforced permissions',
+    format: (n) => String(Math.round(n)),
+  },
+  {
+    tag: '02 · EXPORTS',
+    value: 3,
+    suffix: '',
+    label: 'Print-ready PDF formats',
+    format: (n) => String(Math.round(n)),
+  },
+  {
+    tag: '03 · SCHEMA',
+    value: 19,
+    suffix: '',
+    label: 'Relational tables, fully traced',
+    format: (n) => String(Math.round(n)),
+  },
+  {
+    tag: '04 · LEDGER',
+    value: 100,
+    suffix: '%',
+    label: 'Exact-decimal money handling',
+    format: (n) => `${Math.round(n)}`,
+  },
 ]
 
 const PAINS = [
@@ -196,14 +244,54 @@ const ANSWERS = [
 ]
 
 const ISSUED_DOCS = [
-  { no: 'COC-2026-0001', status: 'Signed', tone: 'bg-emerald-50 text-emerald-700' },
-  { no: 'WAC-2026-0001', status: 'Signed', tone: 'bg-emerald-50 text-emerald-700' },
-  { no: 'PB-2026-0001-01', status: 'Approved', tone: 'bg-brand-light text-brand' },
+  {
+    no: 'COC-2026-0001',
+    status: 'Signed',
+    tone: 'bg-emerald-50 text-emerald-700',
+    detail: '3-page Certificate of Completion with before & after site photos.',
+  },
+  {
+    no: 'WAC-2026-0001',
+    status: 'Signed',
+    tone: 'bg-emerald-50 text-emerald-700',
+    detail: 'Work Acceptance & Warranty certificate signed by owner QA.',
+  },
+  {
+    no: 'PB-2026-0001-01',
+    status: 'Approved',
+    tone: 'bg-brand-light text-brand',
+    detail: '19-column Progress Billing frozen with line-matched previous/to-date totals.',
+  },
 ]
+
+const NAV_ITEMS = [
+  { id: 'purpose', label: 'Purpose' },
+  { id: 'workflow', label: 'Workflow' },
+  { id: 'features', label: 'Features' },
+  { id: 'about', label: 'Company' },
+  { id: 'location', label: 'Location' },
+  { id: 'insights', label: 'Insights' },
+] as const
+
+type SectionId = (typeof NAV_ITEMS)[number]['id'] | ''
 
 /* ------------------------------------------------------ insights charts */
 
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
 
 /** Illustrative 12-month series shown on the landing page (2026 vs 2025). */
 const AWARDS_SERIES = [2, 3, 2, 4, 5, 4, 6, 5, 7, 6, 8, 9]
@@ -251,9 +339,16 @@ function smoothPath(pts: [number, number][]): string {
 
 /* -------------------------------------------------------------- nav bar */
 
-function Nav() {
+function Nav({
+  activeSection,
+  onSelectSection,
+}: {
+  activeSection: SectionId
+  onSelectSection: (id: SectionId) => void
+}) {
   const { user } = useAuth()
   const [scrolled, setScrolled] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
@@ -262,16 +357,31 @@ function Nav() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  function jumpTo(id: SectionId) {
+    onSelectSection(id)
+    setMobileOpen(false)
+    if (!id) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    const el = document.getElementById(id)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <nav
       className={`anim-fade fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? 'border-b border-white/10 bg-[#0e0f12]/85 shadow-lg shadow-black/20 backdrop-blur-md'
+        scrolled || mobileOpen
+          ? 'border-b border-white/10 bg-[#0e0f12]/90 shadow-lg shadow-black/20 backdrop-blur-md'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-        <Link to="/" className="group flex items-center">
+        <button
+          type="button"
+          onClick={() => jumpTo('')}
+          className="group flex items-center text-left focus:outline-none"
+        >
           <Logo
             tone="dark"
             markClass="h-8 w-8"
@@ -279,33 +389,33 @@ function Nav() {
             tagline="Industrial Products &amp; Services"
             taglineClass="hidden text-[11px] text-white/45 transition group-hover:text-white/70 sm:block"
           />
-        </Link>
+        </button>
 
-        <div className="flex items-center gap-6">
-          <a
-            href="#purpose"
-            className="hidden text-sm text-white/60 transition hover:text-white md:block"
-          >
-            Purpose
-          </a>
-          <a
-            href="#workflow"
-            className="hidden text-sm text-white/60 transition hover:text-white md:block"
-          >
-            Workflow
-          </a>
-          <a
-            href="#features"
-            className="hidden text-sm text-white/60 transition hover:text-white md:block"
-          >
-            Features
-          </a>
-          <a
-            href="#about"
-            className="hidden text-sm text-white/60 transition hover:text-white md:block"
-          >
-            Company
-          </a>
+        <div className="flex items-center gap-2 lg:gap-3">
+          <div className="hidden items-center gap-1 md:flex">
+            {NAV_ITEMS.map((item) => {
+              const active = activeSection === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpTo(item.id)}
+                  aria-current={active ? 'location' : undefined}
+                  className={`relative rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-white/12 font-semibold text-white ring-1 ring-white/20'
+                      : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />}
+                    {item.label}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
           {user ? (
             <Link
               to="/dashboard"
@@ -321,8 +431,48 @@ function Nav() {
               Sign in
             </Link>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label="Toggle navigation sections"
+            aria-expanded={mobileOpen}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/80 transition hover:bg-white/15 md:hidden"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
+              {mobileOpen ? (
+                <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+              ) : (
+                <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+              )}
+            </svg>
+          </button>
         </div>
       </div>
+
+      {mobileOpen && (
+        <div className="border-t border-white/10 bg-[#0e0f12]/95 px-5 py-3 md:hidden">
+          <div className="flex flex-wrap gap-2">
+            {NAV_ITEMS.map((item) => {
+              const active = activeSection === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpTo(item.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#b3141b] text-white'
+                      : 'border border-white/10 bg-white/[0.04] text-white/75'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </nav>
   )
 }
@@ -455,6 +605,11 @@ function InsightChart({
   endLabel,
   gradId,
   ariaLabel,
+  activeIdx,
+  unitSuffix = '',
+  kpiLabel,
+  kpiValue,
+  kpiSuffix = '',
 }: {
   title: string
   badge: string
@@ -467,32 +622,75 @@ function InsightChart({
   /** unique gradient id — two charts share one document */
   gradId: string
   ariaLabel: string
+  activeIdx: number
+  unitSuffix?: string
+  kpiLabel: string
+  kpiValue: number
+  kpiSuffix?: string
 }) {
   const pts = plotPoints(current, min, max)
   const priorPts = plotPoints(prior, min, max)
   const last = pts[pts.length - 1]
+  const scanPt = pts[activeIdx] ?? last
   const lineD = smoothPath(pts)
   const areaD = `${lineD} L${last[0]},${PLOT.bottom} L${pts[0][0]},${PLOT.bottom} Z`
+  const curVal = current[activeIdx] ?? current[current.length - 1]
+  const prevVal = prior[activeIdx] ?? prior[prior.length - 1]
 
   return (
-    <div className="lift h-full rounded-2xl border border-line/70 bg-[#fafafb] p-6">
+    <div className="lift h-full rounded-2xl border border-line/70 bg-white p-6 shadow-sm">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-bold tracking-tight text-ink">{title}</h3>
+        <div>
+          <h3 className="text-sm font-bold tracking-tight text-ink">{title}</h3>
+          <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-steel">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4 rounded-full bg-[#b3141b]" />
+              2026
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#9ca3af]" />
+              2025
+            </span>
+          </div>
+        </div>
         <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
           {badge}
         </span>
       </div>
 
-      {/* series legend */}
-      <div className="mt-2.5 flex items-center gap-4 text-[11px] font-semibold text-steel">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded-full bg-[#b3141b]" />
-          2026
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#9ca3af]" />
-          2025
-        </span>
+      {/* Live telemetry counters */}
+      <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5">
+        <div>
+          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-steel">
+            {kpiLabel}
+          </div>
+          <div className="mt-0.5 font-mono text-xl font-extrabold tracking-tight text-ink">
+            <CountUp
+              value={kpiValue}
+              duration={1100}
+              format={(n) => `${Math.round(n)}${kpiSuffix}`}
+            />
+          </div>
+        </div>
+        <div className="border-l border-line/60 pl-3">
+          <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-steel">
+            <span>{MONTH_NAMES[activeIdx]} 2026</span>
+            <span className="inline-flex items-center gap-1 text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live
+            </span>
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2 font-mono">
+            <span className="text-xl font-extrabold tracking-tight text-brand transition-all duration-300 tabular-nums">
+              {curVal}
+              {unitSuffix}
+            </span>
+            <span className="text-[11px] font-semibold text-steel tabular-nums">
+              vs {prevVal}
+              {unitSuffix} (2025)
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="mt-3">
@@ -528,9 +726,30 @@ function InsightChart({
             </g>
           ))}
 
+          {/* live sweeping vertical guide */}
+          <line
+            x1={scanPt[0]}
+            x2={scanPt[0]}
+            y1={PLOT.top}
+            y2={PLOT.bottom}
+            stroke="#b3141b"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            opacity="0.35"
+            className="transition-all duration-500"
+          />
+
           {/* month labels */}
           {pts.map(([x], i) => (
-            <text key={i} x={x} y={192} textAnchor="middle" fontSize={9.5} fill="#6d6e71">
+            <text
+              key={i}
+              x={x}
+              y={192}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={i === activeIdx ? 700 : 400}
+              fill={i === activeIdx ? '#b3141b' : '#6d6e71'}
+            >
               {MONTHS[i]}
             </text>
           ))}
@@ -565,14 +784,26 @@ function InsightChart({
               key={i}
               cx={x}
               cy={y}
-              r="3.5"
+              r={i === activeIdx ? '5' : '3.5'}
               fill="#b3141b"
               stroke="#ffffff"
-              strokeWidth="1.5"
-              className="chart-dot"
+              strokeWidth={i === activeIdx ? '2' : '1.5'}
+              className="chart-dot transition-all duration-300"
               style={{ animationDelay: `${0.25 + i * 0.115}s` }}
             />
           ))}
+
+          {/* active telemetry halo */}
+          <circle
+            cx={scanPt[0]}
+            cy={scanPt[1]}
+            r="9"
+            fill="none"
+            stroke="#b3141b"
+            strokeWidth="1.5"
+            opacity="0.45"
+            className="transition-all duration-500"
+          />
 
           {/* end value */}
           <text
@@ -596,10 +827,83 @@ function InsightChart({
 
 export function LandingPage() {
   const { user } = useAuth()
+  const [activeSection, setActiveSection] = useState<SectionId>('')
+  const [purposeFocus, setPurposeFocus] = useState<'legacy' | 'suite'>('suite')
+  const [activeStepIdx, setActiveStepIdx] = useState(0)
+  const [activeFeatureIdx, setActiveFeatureIdx] = useState(0)
+  const [activeDocNo, setActiveDocNo] = useState(ISSUED_DOCS[0].no)
+  const [liveMonthIdx, setLiveMonthIdx] = useState(MONTHS.length - 1)
+  const [manilaClock, setManilaClock] = useState(() =>
+    new Intl.DateTimeFormat('en-PH', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(new Date()),
+  )
+  const scrollLockUntilRef = useRef(0)
+  const activeStep = STEPS[activeStepIdx] ?? STEPS[0]
+  const activeDoc = ISSUED_DOCS.find((d) => d.no === activeDocNo) ?? ISSUED_DOCS[0]
+
+  useEffect(() => {
+    const clockTimer = window.setInterval(() => {
+      setManilaClock(
+        new Intl.DateTimeFormat('en-PH', {
+          timeZone: 'Asia/Manila',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        }).format(new Date()),
+      )
+    }, 1000)
+    const sweepTimer = window.setInterval(() => {
+      setLiveMonthIdx((prev) => (prev + 1) % MONTHS.length)
+    }, 1800)
+    return () => {
+      window.clearInterval(clockTimer)
+      window.clearInterval(sweepTimer)
+    }
+  }, [])
+
+  function handleSelectSection(id: SectionId) {
+    scrollLockUntilRef.current = Date.now() + 750
+    setActiveSection(id)
+  }
+
+  useEffect(() => {
+    const updateActive = () => {
+      if (Date.now() < scrollLockUntilRef.current) return
+      if (window.scrollY < 160) {
+        setActiveSection('')
+        return
+      }
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
+      if (nearBottom) {
+        setActiveSection(NAV_ITEMS[NAV_ITEMS.length - 1].id)
+        return
+      }
+      const triggerY = window.innerHeight * 0.35
+      let current: SectionId = ''
+      for (const item of NAV_ITEMS) {
+        const el = document.getElementById(item.id)
+        if (!el) continue
+        if (el.getBoundingClientRect().top <= triggerY) {
+          current = item.id
+        }
+      }
+      setActiveSection(current)
+    }
+    updateActive()
+    window.addEventListener('scroll', updateActive, { passive: true })
+    return () => window.removeEventListener('scroll', updateActive)
+  }, [])
 
   return (
     <div className="min-h-svh bg-[#0e0f12] text-white antialiased">
-      <Nav />
+      <Nav activeSection={activeSection} onSelectSection={handleSelectSection} />
 
       {/* ------------------------------------------------------------ hero */}
       <header className="relative overflow-hidden">
@@ -645,6 +949,7 @@ export function LandingPage() {
               </Link>
               <a
                 href="#workflow"
+                onClick={() => handleSelectSection('workflow')}
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm font-semibold text-white/80 transition hover:border-white/45 hover:text-white"
               >
                 See how it works
@@ -704,16 +1009,57 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-2">
+          <div className="mt-8 flex justify-center">
+            <div className="inline-flex rounded-full border border-line/70 bg-[#fafafb] p-1">
+              {(
+                [
+                  ['legacy', 'Legacy Spreadsheets'],
+                  ['suite', 'METAL-PRO Suite'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setPurposeFocus(key)}
+                  aria-pressed={purposeFocus === key}
+                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                    purposeFocus === key
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-steel hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-8 grid gap-6 lg:grid-cols-2">
             <Reveal delay={60} className="h-full">
-              <div className="h-full rounded-2xl border border-line/70 bg-[#fafafb] p-7">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.05] text-steel">
-                    <IconX className="h-5 w-5" />
-                  </span>
-                  <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-steel">
-                    Without a system of record
-                  </h3>
+              <button
+                type="button"
+                onClick={() => setPurposeFocus('legacy')}
+                aria-pressed={purposeFocus === 'legacy'}
+                className={`h-full w-full rounded-2xl border p-7 text-left transition ${
+                  purposeFocus === 'legacy'
+                    ? 'border-brand/50 bg-[#fafafb] ring-2 ring-brand/15'
+                    : 'border-line/70 bg-[#fafafb]/70 opacity-75 hover:opacity-100'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.05] text-steel">
+                      <IconX className="h-5 w-5" />
+                    </span>
+                    <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-steel">
+                      Without a system of record
+                    </h3>
+                  </div>
+                  {purposeFocus === 'legacy' && (
+                    <span className="rounded-full bg-brand-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brand">
+                      Focused
+                    </span>
+                  )}
                 </div>
                 <ul className="mt-6 space-y-4">
                   {PAINS.map((t, i) => (
@@ -728,24 +1074,40 @@ export function LandingPage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </button>
             </Reveal>
 
             <Reveal delay={140} className="h-full">
-              <div className="relative h-full overflow-hidden rounded-2xl bg-[#141519] p-7 text-white">
+              <button
+                type="button"
+                onClick={() => setPurposeFocus('suite')}
+                aria-pressed={purposeFocus === 'suite'}
+                className={`relative h-full w-full overflow-hidden rounded-2xl bg-[#141519] p-7 text-left text-white transition ${
+                  purposeFocus === 'suite'
+                    ? 'ring-2 ring-[#ef3b3f] shadow-xl shadow-[#b3141b]/15'
+                    : 'opacity-80 hover:opacity-100'
+                }`}
+              >
                 <div className="hero-grid absolute inset-0 opacity-60" aria-hidden />
                 <div
                   className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#b3141b]/30 blur-3xl"
                   aria-hidden
                 />
                 <div className="relative">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#b3141b] text-white">
-                      <IconCheck className="h-5 w-5" />
-                    </span>
-                    <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-white/70">
-                      With METAL-PRO Suite
-                    </h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#b3141b] text-white">
+                        <IconCheck className="h-5 w-5" />
+                      </span>
+                      <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-white/70">
+                        With METAL-PRO Suite
+                      </h3>
+                    </div>
+                    {purposeFocus === 'suite' && (
+                      <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+                        Active
+                      </span>
+                    )}
                   </div>
                   <ul className="mt-6 space-y-4">
                     {ANSWERS.map((t, i) => (
@@ -761,7 +1123,7 @@ export function LandingPage() {
                     ))}
                   </ul>
                 </div>
-              </div>
+              </button>
             </Reveal>
           </div>
         </div>
@@ -804,26 +1166,93 @@ export function LandingPage() {
               />
             </svg>
 
-            <div className="grid gap-10 md:grid-cols-5 md:gap-6">
+            <div className="grid gap-6 md:grid-cols-5 md:gap-4">
               {STEPS.map((step, i) => {
                 const Icon = step.icon
+                const active = activeStepIdx === i
                 return (
                   <Reveal key={step.n} delay={i * 90}>
-                    <div className="group flex flex-col items-center text-center">
-                      <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full border-2 border-brand/40 bg-[#141519] text-[#ff5a60] shadow-lg shadow-brand/10 transition duration-300 group-hover:-translate-y-1 group-hover:border-brand group-hover:shadow-xl group-hover:shadow-brand/25">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepIdx(i)}
+                      aria-pressed={active}
+                      className="group flex w-full flex-col items-center text-center focus:outline-none"
+                    >
+                      <div
+                        className={`relative z-10 flex h-14 w-14 items-center justify-center rounded-full border-2 shadow-lg transition duration-300 group-hover:-translate-y-1 ${
+                          active
+                            ? 'border-brand bg-brand text-white shadow-brand/35 ring-4 ring-brand/15'
+                            : 'border-brand/40 bg-[#141519] text-[#ff5a60] shadow-brand/10 group-hover:border-brand group-hover:shadow-brand/25'
+                        }`}
+                      >
                         <Icon className="h-6 w-6" />
                       </div>
-                      <div className="mt-4 text-[11px] font-bold tracking-[0.2em] text-brand/70">
+                      <div
+                        className={`mt-4 text-[11px] font-bold tracking-[0.2em] ${
+                          active ? 'text-brand' : 'text-brand/70'
+                        }`}
+                      >
                         {step.n}
                       </div>
-                      <h3 className="mt-1 text-base font-bold">{step.title}</h3>
+                      <h3 className={`mt-1 text-base font-bold ${active ? 'text-brand' : 'text-ink'}`}>
+                        {step.title}
+                      </h3>
                       <p className="mt-2 text-sm leading-relaxed text-steel">{step.copy}</p>
-                    </div>
+                    </button>
                   </Reveal>
                 )
               })}
             </div>
           </div>
+
+          {/* Interactive stage detail bar paired seamlessly with the pickaxe robot GIF */}
+          <Reveal delay={160}>
+            <div className="mt-10 grid items-center gap-6 rounded-2xl border border-line/70 bg-white p-6 shadow-sm md:grid-cols-[1.25fr_auto]">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-brand px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+                    Stage {activeStep.n}
+                  </span>
+                  <span className="rounded-full bg-label px-2.5 py-0.5 font-mono text-[10px] font-bold text-ink">
+                    {activeStep.prefix}
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-steel">
+                    Owner: {activeStep.owner}
+                  </span>
+                </div>
+                <h3 className="mt-3 text-xl font-extrabold tracking-tight text-ink">
+                  {activeStep.title} control gate
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-steel">
+                  {activeStep.safeguard}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {STEPS.map((s, idx) => (
+                    <button
+                      key={s.n}
+                      type="button"
+                      onClick={() => setActiveStepIdx(idx)}
+                      className={`rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase transition ${
+                        activeStepIdx === idx
+                          ? 'bg-[#141519] text-white'
+                          : 'bg-label text-steel hover:text-ink'
+                      }`}
+                    >
+                      {s.n} {s.title}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center rounded-xl bg-white p-2">
+                <img
+                  src={pickaxeRobotGif}
+                  alt="Field build and execution robot animation"
+                  className="h-36 w-auto select-none object-contain mix-blend-multiply sm:h-40"
+                />
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
@@ -831,28 +1260,70 @@ export function LandingPage() {
       <section id="features" className="scroll-mt-20 bg-white py-20 text-ink">
         <div className="mx-auto max-w-6xl px-5">
           <Reveal>
-            <div className="max-w-2xl">
-              <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
-                Built for the trade
+            <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
+                  Built for the trade
+                </div>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                  Everything the office needs — nothing it doesn&rsquo;t
+                </h2>
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                Everything the office needs — nothing it doesn&rsquo;t
-              </h2>
+              <div className="flex items-center gap-4 self-start rounded-2xl border border-line/70 bg-white px-4 py-2.5 shadow-sm md:self-auto">
+                <img
+                  src={mechanicRobotGif}
+                  alt="Engineering verification mechanic robot animation"
+                  className="h-20 w-auto shrink-0 select-none object-contain mix-blend-multiply"
+                />
+                <div className="max-w-[200px]">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand">
+                    Workshop-grade QA
+                  </div>
+                  <p className="mt-0.5 text-xs leading-snug text-steel">
+                    Server-enforced RBAC, HALF_UP money precision, and immutable PDF audits.
+                  </p>
+                </div>
+              </div>
             </div>
           </Reveal>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((f, i) => {
               const Icon = f.icon
+              const active = activeFeatureIdx === i
               return (
-                <Reveal key={f.title} delay={(i % 3) * 90}>
-                  <div className="lift group h-full rounded-2xl border border-line/70 bg-[#fafafb] p-6 hover:border-brand/40">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-light text-brand transition duration-300 group-hover:scale-110 group-hover:bg-brand group-hover:text-white">
-                      <Icon className="h-5.5 w-5.5" />
+                <Reveal key={f.title} delay={(i % 3) * 90} className="h-full">
+                  <button
+                    type="button"
+                    onClick={() => setActiveFeatureIdx(i)}
+                    aria-pressed={active}
+                    className={`lift group flex h-full w-full flex-col rounded-2xl border p-6 text-left transition ${
+                      active
+                        ? 'border-brand bg-white shadow-lg shadow-brand/10 ring-2 ring-brand/15'
+                        : 'border-line/70 bg-[#fafafb] hover:border-brand/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div
+                        className={`flex h-11 w-11 items-center justify-center rounded-xl transition duration-300 ${
+                          active
+                            ? 'scale-105 bg-brand text-white'
+                            : 'bg-brand-light text-brand group-hover:scale-110 group-hover:bg-brand group-hover:text-white'
+                        }`}
+                      >
+                        <Icon className="h-5.5 w-5.5" />
+                      </div>
+                      {active && (
+                        <span className="rounded-full bg-brand-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brand">
+                          Selected
+                        </span>
+                      )}
                     </div>
-                    <h3 className="mt-4 text-base font-bold">{f.title}</h3>
+                    <h3 className={`mt-4 text-base font-bold ${active ? 'text-brand' : 'text-ink'}`}>
+                      {f.title}
+                    </h3>
                     <p className="mt-2 text-sm leading-relaxed text-steel">{f.copy}</p>
-                  </div>
+                  </button>
                 </Reveal>
               )
             })}
@@ -920,47 +1391,75 @@ export function LandingPage() {
                 <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-steel">
                   Documents issued on this letterhead
                 </div>
-                <div className="mt-4 space-y-3">
-                  {ISSUED_DOCS.map((d, i) => (
-                    <Reveal key={d.no} delay={240 + i * 80}>
-                      <div className="flex items-center justify-between rounded-lg border border-line/60 bg-[#fafafb] px-3.5 py-2.5">
-                        <span className="font-mono text-xs font-bold text-ink">{d.no}</span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${d.tone}`}
+                <div className="mt-4 space-y-2.5">
+                  {ISSUED_DOCS.map((d, i) => {
+                    const active = d.no === activeDocNo
+                    return (
+                      <Reveal key={d.no} delay={240 + i * 80}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveDocNo(d.no)}
+                          aria-pressed={active}
+                          className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
+                            active
+                              ? 'border-brand bg-brand-light/40 ring-1 ring-brand/20'
+                              : 'border-line/60 bg-[#fafafb] hover:border-brand/40'
+                          }`}
                         >
-                          {d.status}
-                        </span>
-                      </div>
-                    </Reveal>
-                  ))}
+                          <span className="font-mono text-xs font-bold text-ink">{d.no}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${d.tone}`}
+                          >
+                            {d.status}
+                          </span>
+                        </button>
+                      </Reveal>
+                    )
+                  })}
                 </div>
+                <p className="mt-3 rounded-lg bg-[#fafafb] px-3 py-2 text-xs text-steel">
+                  <strong className="font-mono text-ink">{activeDoc.no}:</strong> {activeDoc.detail}
+                </p>
               </div>
             </div>
           </Reveal>
         </div>
       </section>
 
+      {/* ---------------------------------------------------------- location */}
+      <LocationMapSection />
+
       {/* -------------------------------------------------------- insights */}
-      <section id="insights" className="scroll-mt-20 bg-white py-20 text-ink">
+      <section id="insights" className="scroll-mt-20 bg-[#f4f4f6] py-20 text-ink">
         <div className="mx-auto max-w-6xl px-5">
           <Reveal>
-            <div className="mx-auto max-w-2xl text-center">
-              <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
-                Performance insights
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
+                  Performance insights
+                </div>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                  The trend line from inquiry to collection
+                </h2>
+                <p className="mt-3 text-base leading-relaxed text-steel">
+                  Quotations, certificates and billings all write to one ledger — so progress
+                  reads as a live curve the whole office can monitor, not a static report.
+                </p>
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                The trend line from inquiry to collection
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-steel">
-                Quotations, certificates and billings all write to one ledger — so progress
-                reads as a curve the whole office can watch, not a report someone has to
-                build.
-              </p>
+              <div className="inline-flex items-center gap-2.5 self-start rounded-full border border-line/70 bg-white px-4 py-2 font-mono text-xs font-semibold text-ink shadow-sm md:self-auto">
+                <span className="relative flex h-2 w-2">
+                  <span className="anim-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                <span className="text-emerald-700">LIVE DISPLAY</span>
+                <span className="text-line">·</span>
+                <span className="tabular-nums text-steel">{manilaClock} PHT</span>
+              </div>
             </div>
           </Reveal>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-2">
-            <Reveal delay={60}>
+          <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:items-stretch">
+            <Reveal delay={60} className="h-full">
               <InsightChart
                 title="Projects awarded per month"
                 badge="▲ +61% YoY"
@@ -972,9 +1471,13 @@ export function LandingPage() {
                 endLabel="9"
                 gradId="grad-awards"
                 ariaLabel="Line chart comparing projects awarded per month: 2026 rises from 2 to 9 and finishes above the 2025 benchmark of 5"
+                activeIdx={liveMonthIdx}
+                kpiLabel="2026 YTD Awarded"
+                kpiValue={61}
+                kpiSuffix=" jobs"
               />
             </Reveal>
-            <Reveal delay={160}>
+            <Reveal delay={160} className="h-full">
               <InsightChart
                 title="Billing turnaround (days)"
                 badge="▼ 7d faster YoY"
@@ -986,6 +1489,11 @@ export function LandingPage() {
                 endLabel="5d"
                 gradId="grad-turnaround"
                 ariaLabel="Line chart comparing average billing turnaround in days: 2026 falls from 14 to 5 days, well below the 2025 benchmark that ends at 12"
+                activeIdx={liveMonthIdx}
+                unitSuffix="d"
+                kpiLabel="Current Run Rate"
+                kpiValue={5}
+                kpiSuffix=" days"
               />
             </Reveal>
           </div>
@@ -998,22 +1506,31 @@ export function LandingPage() {
         <div className="absolute -top-20 left-1/3 h-56 w-56 rounded-full bg-[#b3141b]/25 blur-[90px]" aria-hidden />
         <div className="relative mx-auto max-w-6xl px-5">
           <Reveal>
-            <div className="text-center text-xs font-bold uppercase tracking-[0.24em] text-[#ff5a60]">
-              The suite, in numbers
+            <div className="flex flex-col items-center justify-center gap-2 text-center">
+              <div className="text-xs font-bold uppercase tracking-[0.24em] text-[#ff5a60]">
+                The suite, in numbers
+              </div>
             </div>
           </Reveal>
-          <div className="mt-10 grid grid-cols-2 gap-10 lg:grid-cols-4">
+          <div className="mt-10 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {FACTS.map((fact, i) => (
-              <Reveal key={fact.label} delay={i * 80}>
-                <div className="text-center">
-                  <div className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+              <Reveal key={fact.label} delay={i * 80} className="h-full">
+                <div className="tech-card tech-card-dark flex h-full min-h-[168px] flex-col justify-between rounded-2xl border border-white/12 p-6 text-left shadow-lg shadow-black/25">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
+                      {fact.tag}
+                    </span>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                  </div>
+                  <div className="my-3 text-4xl font-extrabold tracking-tight text-white sm:text-[2.75rem]">
                     <CountUp
                       value={fact.value}
-                      delay={200 + i * 100}
+                      duration={1100}
+                      delay={150 + i * 110}
                       format={(n) => fact.format(n) + fact.suffix}
                     />
                   </div>
-                  <div className="mt-2 text-xs font-semibold uppercase tracking-[0.16em] text-white/45">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
                     {fact.label}
                   </div>
                 </div>
@@ -1024,41 +1541,78 @@ export function LandingPage() {
       </section>
 
       {/* ------------------------------------------------------------- CTA */}
-      <section className="bg-[#f4f4f6] py-20 text-ink">
-        <div className="mx-auto max-w-4xl px-5">
+      <section className="bg-white py-20 text-ink">
+        <div className="mx-auto max-w-6xl px-5">
           <Reveal>
-            <div className="anim-gradient-pan relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#b3141b] via-[#d0181f] to-[#8d1016] px-8 py-14 text-center text-white shadow-2xl shadow-brand/30">
+            <div className="relative overflow-hidden rounded-3xl border border-[#8d1016]/40 bg-gradient-to-br from-[#6d0c11] via-[#a31219] to-[#c41921] p-8 text-white shadow-2xl shadow-[#8d1016]/30 sm:p-11 lg:p-12">
+              <div className="hero-grid absolute inset-0 opacity-35" aria-hidden />
               <div
-                className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl"
+                className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/12 blur-3xl"
                 aria-hidden
               />
-              <Reveal>
-                <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-4xl">
-                  Ready to run your next project?
-                </h2>
-              </Reveal>
-              <Reveal delay={90}>
-                <p className="relative mx-auto mt-4 max-w-xl text-white/80">
-                  Sign in to open the workspace — quotations, BOMs, certificates and billing for
-                  every awarded job.
-                </p>
-              </Reveal>
-              <Reveal delay={180}>
-                <div className="relative mt-8 flex flex-wrap justify-center gap-4">
-                  <Link
-                    to={user ? '/dashboard' : '/login'}
-                    className="rounded-full bg-white px-8 py-3.5 text-sm font-bold text-brand shadow-lg transition hover:bg-white/90 active:scale-[.97]"
-                  >
-                    {user ? 'Open dashboard' : 'Sign in'}
-                  </Link>
-                  <a
-                    href="#workflow"
-                    className="rounded-full border border-white/40 px-8 py-3.5 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10"
-                  >
-                    Review the workflow
-                  </a>
+              <div
+                className="absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-black/25 blur-3xl"
+                aria-hidden
+              />
+
+              <div className="relative grid items-center gap-8 lg:grid-cols-[1.2fr_0.9fr]">
+                <div>
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/95">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Metal-Pro Suite · Barandal, Calamba
+                  </div>
+                  <h2 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+                    Ready to run your next project?
+                  </h2>
+                  <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+                    Sign in to open the project workspace — unify quotations, released BOMs,
+                    completion certificates, and progress billing in one auditable ledger.
+                  </p>
+                  <div className="mt-7 flex flex-wrap items-center gap-3.5">
+                    <Link
+                      to={user ? '/dashboard' : '/login'}
+                      className="group inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold text-[#9e1118] shadow-xl shadow-black/20 transition hover:bg-[#fafafb] active:scale-[.97]"
+                    >
+                      {user ? 'Open dashboard' : 'Sign in to workspace'}
+                      <IconArrow className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </Link>
+                    <a
+                      href="#workflow"
+                      onClick={() => handleSelectSection('workflow')}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-black/15 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-white hover:bg-black/25"
+                    >
+                      Review the workflow
+                    </a>
+                  </div>
                 </div>
-              </Reveal>
+
+                <div className="rounded-2xl border border-white/15 bg-[#0e0f12]/55 p-5 shadow-inner backdrop-blur-md">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+                      Suite Governance
+                    </span>
+                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+                      Audit Ready
+                    </span>
+                  </div>
+                  <dl className="mt-3.5 space-y-2.5 text-xs">
+                    {[
+                      ['Project lifecycle', 'Inquiry → QT → BOM → COC → Billing'],
+                      ['Ledger precision', 'Decimal HALF_UP (no floats)'],
+                      ['Access control', '6 RBAC roles · server-enforced'],
+                      ['Print-ready PDFs', 'Quotations, COC/WAC & PB forms'],
+                    ].map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-4 rounded-lg bg-white/[0.04] px-3 py-2"
+                      >
+                        <dt className="font-mono text-[11px] text-white/55">{k}</dt>
+                        <dd className="text-right font-semibold text-white/95">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              </div>
             </div>
           </Reveal>
         </div>
@@ -1122,6 +1676,11 @@ function Footer() {
                   <li>
                     <a href="#about" className="transition hover:text-white">
                       About Metal-Pro
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#location" className="transition hover:text-white">
+                      Location &amp; map
                     </a>
                   </li>
                   <li>

@@ -14,4 +14,5 @@ export type ListClientsApiV1ClientsGetParams = {
   /** @minimum 0 */
   offset?: number;
   search?: string | null;
+  is_active?: boolean | null;
 };

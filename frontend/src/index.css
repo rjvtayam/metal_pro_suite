@@ -415,6 +415,83 @@ html {
   mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, #000 25%, transparent 78%);
 }
 
+@keyframes mps-grid-drift {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  100% {
+    background-position: 44px 44px, 44px 44px;
+  }
+}
+
+@keyframes mps-orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(28px, -22px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-18px, 18px, 0) scale(0.96);
+  }
+}
+
+@keyframes mps-orb-drift-alt {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-32px, -26px, 0) scale(1.08);
+  }
+}
+
+.hero-grid-animated {
+  animation: mps-grid-drift 22s linear infinite;
+}
+
+.auth-dot-canvas {
+  background-color: #eef0f4;
+  background-image: radial-gradient(rgb(15 15 20 / 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.auth-orb-1 {
+  animation: mps-orb-drift 18s ease-in-out infinite;
+}
+
+.auth-orb-2 {
+  animation: mps-orb-drift-alt 22s ease-in-out infinite;
+}
+
+@keyframes mps-droid-work {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  20% {
+    transform: translateY(-2px) rotate(-2.5deg);
+  }
+  38% {
+    transform: translateY(1px) rotate(1.8deg);
+  }
+  44% {
+    transform: translateY(0) rotate(-1.2deg);
+  }
+  52% {
+    transform: translateY(1px) rotate(1.5deg);
+  }
+  72% {
+    transform: translateY(-2px) rotate(-1.5deg);
+  }
+}
+
+.droid-working {
+  transform-origin: center bottom;
+  animation: mps-droid-work 2.2s ease-in-out infinite;
+}
+
 /* dashed flow line between workflow steps */
 .flow-dash {
   stroke-dasharray: 7 9;

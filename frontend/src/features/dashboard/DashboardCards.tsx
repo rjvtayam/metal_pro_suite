@@ -4,11 +4,12 @@ import type {
   ActionQueueItem,
   ActivityFeedItem,
   CertificateBreakdownOut,
+  CommercialBreakdownOut,
   RecentProjectOut,
   ReceivableItem,
 } from '../../shared/api/generated/model'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
-import { centsToString } from '../../shared/lib/money'
+import { centsToString, pctOfCents as pctBig, toCents } from '../../shared/lib/money'
 import type { RealtimeStatus } from '../../shared/lib/realtimeContext'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../shared/ui/StatusBadge'
@@ -48,22 +49,6 @@ function Card({ children, className = '' }: { children: ReactNode; className?: s
       {children}
     </div>
   )
-}
-
-function pctBig(part: bigint, whole: bigint): number {
-  if (whole <= 0n || part <= 0n) return 0
-  if (part >= whole) return 100
-  return Number((part * 100n) / whole)
-}
-
-function toCents(v: string | undefined): bigint {
-  const t = (v ?? '').trim()
-  if (!t) return 0n
-  const neg = t.startsWith('-')
-  const [i, f = ''] = (neg ? t.slice(1) : t).split('.')
-  const frac = (f + '00').slice(0, 2)
-  const cents = BigInt((i || '0') + frac)
-  return neg ? -cents : cents
 }
 
 /* ----------------------------------------------------- Card A: Action Queue */
@@ -660,6 +645,129 @@ export function LiveActivityCard({
             </Link>
           ))}
         </div>
+      )}
+    </Card>
+  )
+}
+
+/* ------------------------------------------- Card F: Quotations & BOM Watch */
+
+const ICON_DOC_STACK = (
+  <>
+    <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" />
+    <path d="M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2" />
+    <path d="M9 11h6M9 15h4" />
+  </>
+)
+
+export function CommercialWatchCard({
+  breakdown,
+  loading,
+}: {
+  breakdown?: CommercialBreakdownOut
+  loading: boolean
+}) {
+  const qStats = breakdown?.quotation_by_status ?? {}
+  const bStats = breakdown?.bom_by_status ?? {}
+  const qTotal = Object.values(qStats).reduce((s, n) => s + n, 0)
+  const bTotal = Object.values(bStats).reduce((s, n) => s + n, 0)
+
+  return (
+    <Card>
+      <PanelHead
+        icon={ICON_DOC_STACK}
+        title="Quotations & BOMs"
+        right={<Chip>{qTotal + bTotal} docs</Chip>}
+      />
+
+      {loading || !breakdown ? (
+        <div className="mt-4 space-y-3">
+          <div className="skeleton h-16 rounded-xl" />
+          <div className="skeleton h-28 rounded-xl" />
+        </div>
+      ) : (
+        <>
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-line/60 bg-label/40 p-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
+                Quotations
+              </div>
+              <div className="mt-2 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-steel">Draft / Sent</span>
+                  <span className="font-mono font-bold text-ink">
+                    {(qStats.draft ?? 0) + (qStats.sent ?? 0)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-steel">Accepted</span>
+                  <span className="font-mono font-bold text-emerald-700">
+                    {qStats.accepted ?? 0}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-steel">Rev / Rej</span>
+                  <span className="font-mono font-bold text-steel">
+                    {(qStats.superseded ?? 0) + (qStats.rejected ?? 0) + (qStats.expired ?? 0)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-line/60 bg-label/40 p-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
+                BOM versions
+              </div>
+              <div className="mt-2 space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-steel">Draft</span>
+                  <span className="font-mono font-bold text-ink">{bStats.draft ?? 0}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-steel">Released</span>
+                  <span className="font-mono font-bold text-blue-700">{bStats.released ?? 0}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-steel">Superseded</span>
+                  <span className="font-mono font-bold text-steel">{bStats.superseded ?? 0}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex-1 space-y-2.5 text-xs">
+            <div className="rounded-xl border border-line/60 bg-white px-3 py-2.5">
+              <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase text-steel">
+                <span>Original vs. Variations</span>
+                <span>
+                  {breakdown.quotation_original_count} orig · {breakdown.quotation_variation_count}{' '}
+                  var
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between tabular-nums">
+                <span className="font-mono font-semibold text-ink">
+                  {formatCurrency(breakdown.quotation_original_total)}
+                </span>
+                <span className="font-mono text-[11px] font-semibold text-purple-700">
+                  +{formatCurrency(breakdown.quotation_variation_total)} var
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-line/60 bg-white px-3 py-2.5">
+              <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase text-steel">
+                <span>Engineering BOM Split</span>
+                <span>{bTotal} total</span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-ink">
+                <span>Estimating: {breakdown.bom_estimating_count}</span>
+                <span className="text-blue-700">
+                  Fabrication: {breakdown.bom_fabrication_count}
+                </span>
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </Card>
   )

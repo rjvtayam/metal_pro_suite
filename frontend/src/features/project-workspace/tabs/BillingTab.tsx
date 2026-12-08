@@ -9,12 +9,14 @@
  * CONTRACT/PREVIOUS/TODATE columns are server-owned snapshots; only the THIS
  * PERIOD columns are editable while draft.
  */
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../../shared/lib/formatters'
+import { centsToString, pctOfCents, toCents } from '../../../shared/lib/money'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
+import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
@@ -46,6 +48,13 @@ const METHODS = ['bank_transfer', 'cash', 'check', 'ewallet'] as const
 const PRIOR_TYPES = ['progress', 'final']
 const TODAY = () => new Date().toISOString().slice(0, 10)
 
+const ICON_BILLING = (
+  <>
+    <rect x="3" y="6" width="18" height="13" rx="2" />
+    <path d="M3 10h18M16 14.5h2" />
+  </>
+)
+
 function msg(err: unknown): string | null {
   if (err instanceof ApiError) return err.message
   if (err instanceof Error) return err.message
@@ -63,14 +72,27 @@ export function BillingTab() {
   const canWrite = can(user?.role, 'billing.write')
 
   const { data: listRes, isLoading } = useListBillingsApiV1BillingsGet(
-    {
-      project_id: project.id,
-      billing_type: typeFilter || undefined,
-      status: statusFilter || undefined,
-    },
-    { query: { queryKey: ['billings', 'list', project.id, typeFilter, statusFilter] } },
+    { project_id: project.id, limit: 100 },
+    { query: { queryKey: ['billings', 'list', project.id] } },
   )
-  const rows: BillingOut[] = listRes?.status === 200 ? listRes.data : []
+  const allRows: BillingOut[] = listRes?.status === 200 ? listRes.data : []
+
+  const rows = allRows.filter(
+    (b) =>
+      (!typeFilter || b.billing_type === typeFilter) &&
+      (!statusFilter || b.status === statusFilter),
+  )
+  const typeCounts = new Map<string, number>()
+  const statusCounts = new Map<string, number>()
+  for (const b of allRows) {
+    if (!statusFilter || b.status === statusFilter) {
+      typeCounts.set(b.billing_type, (typeCounts.get(b.billing_type) ?? 0) + 1)
+    }
+    if (!typeFilter || b.billing_type === typeFilter) {
+      statusCounts.set(b.status, (statusCounts.get(b.status) ?? 0) + 1)
+    }
+  }
+  const count = (m: Map<string, number>, k: string) => m.get(k) ?? 0
 
   const { data: detailRes } = useGetBillingApiV1BillingsBillingIdGet(selectedId ?? '', {
     query: {
@@ -80,21 +102,26 @@ export function BillingTab() {
   })
   const detail = detailRes?.status === 200 ? detailRes.data : undefined
 
-  // AR strip — sums only frozen (issued/approved) documents.
-  const live = rows.filter((b) => b.status === 'issued' || b.status === 'approved')
-  const billed = live.reduce((s, b) => s + Number(b.net_amount), 0)
-  const collected = live.reduce(
-    (s, b) => s + (b.payments ?? []).reduce((p, x) => p + Number(x.amount), 0),
-    0,
+  // AR strip — exact Decimal cents across live (issued/approved) billings.
+  const live = allRows.filter((b) => b.status === 'issued' || b.status === 'approved')
+  const contractCents = toCents(project.contract_amount)
+  const billedCents = live.reduce((acc, b) => acc + toCents(b.net_amount), 0n)
+  const collectedCents = live.reduce(
+    (acc, b) => acc + (b.payments ?? []).reduce((p, x) => p + toCents(x.amount), 0n),
+    0n,
   )
-  const outstanding = billed - collected
+  const outstandingCents = billedCents - collectedCents
+  const billedPct = pctOfCents(billedCents, contractCents)
+  const collectedPct = pctOfCents(collectedCents, billedCents)
+  const outstandingPct = pctOfCents(outstandingCents > 0n ? outstandingCents : 0n, billedCents)
 
   const columns: Column<BillingOut>[] = [
     {
       key: 'no',
       header: 'Billing No.',
+      sortValue: (b) => b.billing_no,
       render: (b) => (
-        <span className="flex items-center gap-1.5 font-mono text-xs font-semibold">
+        <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-brand">
           {b.billing_no}
           {b.status === 'void' && <Badge tone="red">void</Badge>}
         </span>
@@ -103,86 +130,163 @@ export function BillingTab() {
     {
       key: 'type',
       header: 'Type',
-      render: (b) => <Badge tone={b.billing_type === 'progress' ? 'blue' : 'purple'}>
-        {b.billing_type.replace('_', ' ')}
-      </Badge>,
+      sortValue: (b) => b.billing_type,
+      render: (b) => (
+        <Badge tone={b.billing_type === 'progress' ? 'blue' : 'purple'}>
+          {b.billing_type.replace('_', ' ')}
+        </Badge>
+      ),
     },
     {
       key: 'pct',
       header: '% Accomp.',
+      sortValue: (b) => Number(b.percentage_accomplished),
       render: (b) => (
         <span className="tabular-nums">
           {Number(b.percentage_accomplished) > 0 ? `${b.percentage_accomplished}%` : '—'}
         </span>
       ),
     },
-    { key: 'status', header: 'Status', render: (b) => <StatusBadge status={b.status} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      sortValue: (b) => b.status,
+      render: (b) => <StatusBadge status={b.status} />,
+    },
     {
       key: 'net',
       header: 'Net Amount',
       className: 'text-right',
-      render: (b) => <span className="font-medium">{formatCurrency(b.net_amount)}</span>,
+      sortValue: (b) => Number(b.net_amount),
+      render: (b) => (
+        <span className="font-mono text-xs font-bold tabular-nums">
+          {formatCurrency(b.net_amount)}
+        </span>
+      ),
     },
     {
       key: 'paid',
       header: 'Collected',
       className: 'text-right',
-      render: (b) => (
-        <span className="tabular-nums text-steel">
-          {formatCurrency(
-            (b.payments ?? []).reduce((s, x) => s + Number(x.amount), 0).toFixed(2),
-          )}
-        </span>
-      ),
+      sortValue: (b) => (b.payments ?? []).reduce((s, x) => s + Number(x.amount), 0),
+      render: (b) => {
+        const paid = (b.payments ?? []).reduce((acc, x) => acc + toCents(x.amount), 0n)
+        return (
+          <span className="font-mono text-xs tabular-nums text-steel">
+            {formatCurrency(centsToString(paid))}
+          </span>
+        )
+      },
     },
-    { key: 'date', header: 'Billing Date', render: (b) => formatDate(b.billing_date) },
+    {
+      key: 'date',
+      header: 'Billing Date',
+      sortValue: (b) => b.billing_date,
+      render: (b) => <span className="text-steel">{formatDate(b.billing_date)}</span>,
+    },
   ]
 
   return (
     <div className="space-y-4">
-      {/* AR summary strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-        <Stat label="Contract amount" value={formatCurrency(project.contract_amount)} />
-        <Stat label="Billed (net)" value={formatCurrency(billed.toFixed(2))} />
-        <Stat label="Collected" value={formatCurrency(collected.toFixed(2))} />
-        <Stat
+      {/* AR summary tiles */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          label="Contract amount"
+          value={formatCurrency(project.contract_amount)}
+          tone="red"
+          delay={1}
+          loading={isLoading}
+          badge={`${allRows.length} total`}
+          progressPct={billedPct}
+          sublabel={`${billedPct}% billed`}
+        />
+        <StatTile
+          label="Billed (Net)"
+          value={formatCurrency(centsToString(billedCents))}
+          tone="blue"
+          delay={2}
+          loading={isLoading}
+          badge={`${live.length} live`}
+          progressPct={billedPct}
+          sublabel={`${billedPct}% of contract`}
+        />
+        <StatTile
+          label="Collected"
+          value={formatCurrency(centsToString(collectedCents))}
+          tone="green"
+          delay={3}
+          loading={isLoading}
+          badge={`${collectedPct}%`}
+          progressPct={collectedPct}
+          sublabel="Collected vs. billed"
+        />
+        <StatTile
           label="Outstanding"
-          value={formatCurrency(outstanding.toFixed(2))}
-          highlight={outstanding > 0}
+          value={formatCurrency(centsToString(outstandingCents))}
+          tone={outstandingCents > 0n ? 'amber' : 'green'}
+          delay={4}
+          loading={isLoading}
+          badge={outstandingCents > 0n ? `${outstandingPct}% due` : 'Settled'}
+          progressPct={outstandingPct}
+          sublabel={outstandingCents > 0n ? 'Open balance remaining' : 'All live billings paid'}
         />
       </div>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Register */}
+      <div className="tech-card anim-fade-up delay-3 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <PanelHead
+          icon={ICON_BILLING}
+          title="Billing register"
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+              {canWrite && !creating && (
+                <Button onClick={() => setCreating(true)}>+ New billing</Button>
+              )}
+              <Chip>
+                {rows.length} of {allRows.length}
+              </Chip>
+            </div>
+          }
+        />
+
+        <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
           {TYPES.map((t) => (
-            <Chip key={t || 'all'} active={typeFilter === t} onClick={() => setTypeFilter(t)}>
+            <FilterChip
+              key={t || 'all-type'}
+              active={typeFilter === t}
+              count={t ? count(typeCounts, t) : allRows.length}
+              onClick={() => setTypeFilter(t)}
+            >
               {t ? t.replace('_', ' ') : 'all types'}
-            </Chip>
+            </FilterChip>
           ))}
-          <span className="mx-1 w-px bg-line" />
+          <span className="mx-1 h-4 w-px bg-line/70" aria-hidden />
           {STATUSES.map((s) => (
-            <Chip key={s || 'all'} active={statusFilter === s} onClick={() => setStatusFilter(s)}>
+            <FilterChip
+              key={s || 'all-status'}
+              active={statusFilter === s}
+              count={s ? count(statusCounts, s) : allRows.length}
+              onClick={() => setStatusFilter(s)}
+            >
               {s || 'all statuses'}
-            </Chip>
+            </FilterChip>
           ))}
         </div>
-        {canWrite && !creating && (
-          <Button onClick={() => setCreating(true)}>+ New billing</Button>
-        )}
-      </div>
 
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(b) => b.id}
-        loading={isLoading}
-        onRowClick={(b) => {
-          setSelectedId(b.id)
-          setCreating(false)
-        }}
-        emptyMessage="No billings yet — create the first one."
-      />
+        <div className="mt-3.5">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(b) => b.id}
+            loading={isLoading}
+            onRowClick={(b) => {
+              setSelectedId(b.id)
+              setCreating(false)
+            }}
+            emptyMessage="No billings match the current filter."
+          />
+        </div>
+      </div>
 
       {creating && (
         <BillingCreateForm
@@ -208,48 +312,6 @@ export function BillingTab() {
         />
       )}
     </div>
-  )
-}
-
-function Stat({
-  label,
-  value,
-  highlight,
-}: {
-  label: string
-  value: string
-  highlight?: boolean
-}) {
-  return (
-    <div className="rounded border border-line bg-white p-3">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-steel">{label}</dt>
-      <dd className={`mt-1 text-sm font-medium ${highlight ? 'text-brand' : 'text-ink'}`}>
-        {value}
-      </dd>
-    </div>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition ${
-        active
-          ? 'border-brand bg-brand text-white'
-          : 'border-line bg-white text-steel hover:border-brand hover:text-brand'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 
