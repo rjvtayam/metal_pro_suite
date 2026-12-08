@@ -21,9 +21,14 @@ from app.core.rbac import require
 from app.modules.users import service
 from app.modules.users.schemas import (
     CurrentUser,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     LoginResponse,
     RefreshRequest,
+    ResetLinkOut,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     UserCreate,
     UserOut,
     UserUpdate,
@@ -77,6 +82,29 @@ async def me(request: Request, session: SessionDep):
     )
 
 
+@auth_router.post("/auth/forgot-password", response_model=ForgotPasswordResponse, tags=["auth"])
+async def forgot_password(
+    payload: ForgotPasswordRequest, request: Request, session: SessionDep
+):
+    msg = await service.request_password_reset(
+        session, email=payload.email, ip=get_client_ip(request)
+    )
+    return ForgotPasswordResponse(message=msg)
+
+
+@auth_router.post("/auth/reset-password", response_model=ResetPasswordResponse, tags=["auth"])
+async def reset_password(
+    payload: ResetPasswordRequest, request: Request, session: SessionDep
+):
+    await service.reset_password_with_token(
+        session,
+        token=payload.token,
+        new_password=payload.new_password,
+        ip=get_client_ip(request),
+    )
+    return ResetPasswordResponse(message="Password updated. You can now sign in.")
+
+
 @router.get("", response_model=list[UserOut], tags=["users"])
 async def list_users(
     session: SessionDep,
@@ -119,3 +147,14 @@ async def update_user(
         is_active=payload.is_active,
         actor_id=actor_id,
     )
+
+
+@router.post("/{user_id}/reset-link", response_model=ResetLinkOut, tags=["users"])
+async def issue_reset_link(
+    user_id: uuid.UUID,
+    session: SessionDep,
+    actor: object = Depends(require("*")),  # admin only
+):
+    actor_id = actor["id"] if isinstance(actor, dict) else None
+    token = await service.create_admin_reset_token(session, user_id, actor_id=actor_id)
+    return ResetLinkOut(reset_token=token, expires_in_min=15)

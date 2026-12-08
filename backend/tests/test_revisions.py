@@ -247,6 +247,9 @@ async def test_dashboard_summary_service(db_session: AsyncSession):
         "cancelled",
     }
     assert summary.pipeline_counts["inquiry"] >= 1
+    assert summary.open_ar_accounts_count >= 0
+    assert summary.issued_billings_count >= 0
+    assert summary.live_billings_count >= summary.issued_billings_count
     assert summary.certificate_breakdown.wac_signed >= 1
     assert any(w.id == wac.id for w in summary.certificate_breakdown.expiring_warranties)
     assert all(a.action != "user.login" for a in summary.recent_activity)
@@ -263,3 +266,132 @@ def test_admin_audit_logs_and_dashboard_routes_rbac():
         assert res.status_code == 403
         # queue_event helper sanity
         assert callable(queue_event)
+
+
+async def test_clients_and_projects_crud_and_overview(db_session: AsyncSession):
+    from app.modules.clients.schemas import ClientContactCreate, ClientUpdate
+    from app.modules.projects.schemas import ProjectUpdate
+
+    client = await clients_service.create_client(
+        db_session,
+        ClientCreate(
+            name="Visayas Fabrication Corp",
+            city="Cebu City",
+            tin="123-456-789-000",
+            contacts=[
+                ClientContactCreate(name="Maria Santos", position="Procurement", is_primary=True)
+            ],
+        ),
+    )
+    project = await projects_service.create_project(
+        db_session,
+        ProjectCreate(
+            client_id=client.id,
+            subject="Structural roof retrofit",
+            location="Mandaue",
+            network_no="NET-404",
+            notes="Phase 1 priority",
+        ),
+    )
+
+    detail = await clients_service.get_client_detail(db_session, client.id)
+    assert detail.projects_count == 1
+    assert len(detail.contacts) == 1
+    assert detail.contacts[0].name == "Maria Santos"
+
+    await clients_service.add_client_contact(
+        db_session,
+        client.id,
+        ClientContactCreate(name="Jose Cruz", position="Site Lead"),
+    )
+    updated_client = await clients_service.update_client(
+        db_session,
+        client.id,
+        ClientUpdate(region="Region VII", is_active=False),
+    )
+    assert updated_client.region == "Region VII"
+    assert updated_client.is_active is False
+    assert len(updated_client.contacts) == 2
+
+    archived_list = await clients_service.list_client_outs(
+        db_session, search="123-456", is_active=False
+    )
+    assert any(c.id == client.id for c in archived_list)
+    client_stats = await clients_service.get_client_stats(db_session)
+    assert client_stats.archived >= 1
+    assert client_stats.with_projects >= 1
+    assert client_stats.contacts_total >= 2
+    assert client_stats.portfolio_total >= Decimal("0.00")
+
+    await projects_service.update_project(
+        db_session,
+        project.id,
+        ProjectUpdate(po_number="PO-2026-991", notes="Updated PO attached"),
+    )
+    proj_rows = await projects_service.list_project_outs(
+        db_session, search="PO-2026-991", client_id=client.id
+    )
+    assert len(proj_rows) == 1
+    assert proj_rows[0].client_name == "Visayas Fabrication Corp"
+    assert proj_rows[0].notes == "Updated PO attached"
+
+    proj_stats = await projects_service.get_project_stats(db_session)
+    assert proj_stats.total >= 1
+
+    overview = await projects_service.get_project_overview(db_session, project.id)
+    assert overview.client.id == client.id
+    assert overview.allowed_transitions == ["quoting", "cancelled"]
+    assert overview.quotations_count == 0
+    assert overview.unbilled_amount == overview.project.contract_amount
+
+    ledger_rows = await billing_service.ar_ledger(db_session)
+    assert any(
+        r.project_id == project.id
+        and r.client_name == "Visayas Fabrication Corp"
+        and r.project_status == "inquiry"
+        for r in ledger_rows
+    )
+
+
+async def test_password_reset_single_use_and_non_bearer(db_session: AsyncSession):
+    from app.core.exceptions import PermissionDeniedError, UnauthorizedError
+    from app.core.security import decode_access_token, decode_refresh_token
+    from app.modules.users import service as users_service
+
+    user = await users_service.create_user(
+        db_session,
+        email="recovery@metalpro.ph",
+        password="InitialPass!2026",
+        full_name="Recovery Tester",
+        role="engineer",
+    )
+
+    msg_unknown = await users_service.request_password_reset(
+        db_session, email="missing@example.com"
+    )
+    msg_known = await users_service.request_password_reset(
+        db_session, email="recovery@metalpro.ph"
+    )
+    assert msg_unknown == msg_known
+
+    reset_token = await users_service.create_admin_reset_token(db_session, user.id)
+    assert decode_access_token(reset_token) is None
+    assert decode_refresh_token(reset_token) is None
+
+    await users_service.reset_password_with_token(
+        db_session, token=reset_token, new_password="RotatedPass!2026"
+    )
+
+    with pytest.raises(PermissionDeniedError):
+        await users_service.authenticate(
+            db_session, email="recovery@metalpro.ph", password="InitialPass!2026"
+        )
+    _, _, authed = await users_service.authenticate(
+        db_session, email="recovery@metalpro.ph", password="RotatedPass!2026"
+    )
+    assert authed.id == user.id
+
+    with pytest.raises(UnauthorizedError):
+        await users_service.reset_password_with_token(
+            db_session, token=reset_token, new_password="ReplayAttempt!2026"
+        )

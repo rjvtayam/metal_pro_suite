@@ -4,6 +4,7 @@ Tokens carry: sub (user id), role, exp. The auth middleware resolves them into
 request.state.user / request.state.role for the RBAC dependency.
 """
 
+import hashlib
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -77,5 +78,37 @@ def decode_refresh_token(token: str) -> tuple[UUID, str] | None:
         if not sub or not role:
             return None
         return UUID(sub), str(role)
+    except (JWTError, ValueError):
+        return None
+
+
+def password_fingerprint(password_hash: str) -> str:
+    """Short non-secret hash fragment invalidating reset tokens once password changes."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def create_password_reset_token(*, user_id: UUID, password_hash: str, ttl_min: int = 15) -> str:
+    now = datetime.now(tz=UTC)
+    payload = {
+        "sub": str(user_id),
+        "typ": "pw_reset",
+        "pfp": password_fingerprint(password_hash),
+        "iat": now,
+        "exp": now + timedelta(minutes=ttl_min),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_password_reset_token(token: str) -> tuple[UUID, str] | None:
+    """Return (user_id, password_fingerprint) or None when invalid/expired."""
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        if payload.get("typ") != "pw_reset":
+            return None
+        sub = payload.get("sub")
+        pfp = payload.get("pfp")
+        if not sub or not pfp:
+            return None
+        return UUID(sub), str(pfp)
     except (JWTError, ValueError):
         return None

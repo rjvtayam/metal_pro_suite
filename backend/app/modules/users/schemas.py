@@ -54,4 +54,26 @@ class UserOut(BaseSchemaORM):
     last_login: datetime | None = None
 
 
+class ForgotPasswordRequest(BaseSchema):
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseSchema):
+    message: str
+
+
+class ResetPasswordRequest(BaseSchema):
+    token: str = Field(min_length=10, max_length=2048)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class ResetPasswordResponse(BaseSchema):
+    message: str
+
+
+class ResetLinkOut(BaseSchema):
+    reset_token: str
+    expires_in_min: int
+
+
 LoginResponse.model_rebuild()

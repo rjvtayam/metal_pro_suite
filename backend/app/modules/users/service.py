@@ -4,6 +4,7 @@ Login: argon2id verify + JWT access token (15 min). Phase 2 adds rotating
 refresh tokens + lockout after repeated failures.
 """
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.exceptions import (
     ConflictError,
     NotFoundError,
@@ -19,14 +21,19 @@ from app.core.exceptions import (
 )
 from app.core.security import (
     create_access_token,
+    create_password_reset_token,
     create_refresh_token,
+    decode_password_reset_token,
     decode_refresh_token,
     hash_password,
+    password_fingerprint,
     verify_password,
 )
 from app.modules.users.models import User, UserRole
 from app.shared import audit
 from app.shared.events import queue_event
+
+logger = logging.getLogger(__name__)
 
 
 async def authenticate(
@@ -154,3 +161,90 @@ async def list_users(session: AsyncSession, *, include_inactive: bool = True) ->
     if not include_inactive:
         stmt = stmt.where(User.is_active.is_(True))
     return list((await session.execute(stmt)).scalars())
+
+
+async def request_password_reset(
+    session: AsyncSession, *, email: str, ip: str | None = None
+) -> str:
+    """Log an audit-tracked reset request without disclosing whether the email exists."""
+    normalized = email.lower().strip()
+    user = (
+        await session.execute(select(User).where(User.email == normalized))
+    ).scalar_one_or_none()
+    if user is not None and user.is_active:
+        token = create_password_reset_token(user_id=user.id, password_hash=user.password_hash)
+        await audit.record(
+            session,
+            actor_id=user.id,
+            action="user.password_reset_requested",
+            entity="user",
+            entity_id=user.id,
+            ip=ip,
+            diff={"email": user.email},
+        )
+        queue_event(session, entity="user", action="password_reset_requested", entity_id=user.id)
+        await session.flush()
+        if not settings.is_production:
+            logger.info(
+                "Password reset link generated for %s: /login?reset_token=%s",
+                user.email,
+                token,
+            )
+
+    return (
+        "If an active account matches that email, a password reset request has been logged "
+        "for your administrator."
+    )
+
+
+async def reset_password_with_token(
+    session: AsyncSession,
+    *,
+    token: str,
+    new_password: str,
+    ip: str | None = None,
+) -> None:
+    resolved = decode_password_reset_token(token)
+    if resolved is None:
+        raise UnauthorizedError("Invalid or expired password reset token.")
+    user_id, expected_fp = resolved
+    user = await session.get(User, user_id)
+    if (
+        user is None
+        or not user.is_active
+        or expected_fp != password_fingerprint(user.password_hash)
+    ):
+        raise UnauthorizedError("Invalid or expired password reset token.")
+
+    user.password_hash = hash_password(new_password)
+    await audit.record(
+        session,
+        actor_id=user.id,
+        action="user.password_reset",
+        entity="user",
+        entity_id=user.id,
+        ip=ip,
+    )
+    queue_event(session, entity="user", action="password_reset", entity_id=user.id)
+    await session.flush()
+
+
+async def create_admin_reset_token(
+    session: AsyncSession, user_id: UUID, *, actor_id: UUID | None = None
+) -> str:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFoundError(f"User {user_id} not found")
+    if not user.is_active:
+        raise ConflictError("Cannot issue a reset link for an inactive user.")
+    token = create_password_reset_token(user_id=user.id, password_hash=user.password_hash)
+    await audit.record(
+        session,
+        actor_id=actor_id,
+        action="user.reset_link_issued",
+        entity="user",
+        entity_id=user.id,
+        diff={"email": user.email},
+    )
+    await session.flush()
+    return token
