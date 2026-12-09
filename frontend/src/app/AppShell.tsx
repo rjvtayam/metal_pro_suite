@@ -4,6 +4,7 @@ import { useAuth } from '../features/auth/auth'
 import { can } from '../features/auth/permissions'
 import { RealtimeProvider } from '../shared/lib/realtime'
 import { useRealtimeStatus } from '../shared/lib/realtimeContext'
+import { LogoMark } from '../shared/ui/Logo'
 
 interface NavItem {
   to: string
@@ -128,9 +129,7 @@ function AppShellLayout() {
       <aside className="anim-slide-right sticky top-0 flex h-svh w-56 shrink-0 flex-col overflow-y-auto border-r border-line/70 bg-white">
         <NavLink to="/dashboard" className="group block border-b border-line/70 px-4 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-sm font-black text-white shadow-md shadow-brand/25 transition group-hover:rotate-[-6deg] group-hover:shadow-brand/40">
-              MP
-            </span>
+            <LogoMark className="h-9 w-9 transition group-hover:rotate-[-6deg]" />
             <span>
               <span className="block text-sm font-extrabold tracking-tight text-ink">
                 METAL <span className="text-brand">PRO</span>
