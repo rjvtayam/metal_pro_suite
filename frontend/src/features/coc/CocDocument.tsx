@@ -1,6 +1,6 @@
 import type { Coc } from './types'
 import { MediaThumb } from './MediaThumb'
-import logo from '../../assets/metal_pro_img.png'
+import logo from '../../assets/mpro_document_logo.png'
 
 /**
  * Renders a Certificate of Completion in the exact layout of
@@ -19,7 +19,7 @@ const CERTIFICATE_CSS = `
   display:flex; flex-direction:column; }
 .coc-doc .letterhead img { width:62mm; display:block; }
 .coc-doc .mini-head { border-bottom:2.2px solid var(--red); padding-bottom:5px; margin-bottom:4mm; }
-.coc-doc .mini-head img { width:46mm; display:block; }
+.coc-doc .mini-head img { width:62mm; display:block; }
 .coc-doc .rule { border-top:2.2px solid var(--red); margin:8px 0 5mm; }
 .coc-doc h1 { font:700 18pt Arial,sans-serif; text-align:center; margin:4mm 0 2px; letter-spacing:.2px; }
 .coc-doc .coc-no { text-align:center; font:10pt Arial,sans-serif; color:var(--grey); margin-bottom:6mm; }

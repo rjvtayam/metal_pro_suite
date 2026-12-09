@@ -15,7 +15,7 @@ from decimal import Decimal
 from pathlib import Path
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
-_LETTERHEAD = TEMPLATES_DIR / "letterhead.jpg"
+_LETTERHEAD = TEMPLATES_DIR / "mpro_document_logo.png"
 
 # Paper geometry per template (mirrors the samples' @page rules).
 _LANDSCAPE = {"coc.html", "billing.html"}
@@ -57,7 +57,10 @@ def fmt_qty(value: Decimal | None) -> str:
 def _letterhead_uri() -> str:
     import base64
 
-    return "data:image/jpeg;base64," + base64.b64encode(_LETTERHEAD.read_bytes()).decode()
+    mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(
+        _LETTERHEAD.suffix.lstrip(".").lower(), "application/octet-stream"
+    )
+    return f"data:{mime};base64," + base64.b64encode(_LETTERHEAD.read_bytes()).decode()
 
 
 def _render(template_name: str, context: dict) -> str:

@@ -132,7 +132,7 @@ RBAC `quotation.read`. Response `Content-Disposition` attachment.
 
 - **`variant=general`** → `app/modules/quotations/excel_export.py` builds the customer sheet from format-spec constants (§1.3) + quotation/project/client data.
   - **Values, not formulas**: openpyxl-written formulas have no cached values → blank in browser/preview apps. All totals computed in `Decimal` in Python; write as `int`/`float(quantized)` only at the final cell-write boundary (presentation only — guardrail otherwise holds).
-  - Assets embedded from `app/shared/templates/`: `letterhead.jpg` (A1), `signature_teng_donato.png` (Prepared By), `signature_elmer_donato.png` (Noted by) — all byte-identical extractions from the reference workbook.
+  - Assets embedded from `app/shared/templates/`: `mpro_document_logo.png` (A1, 3:1 — the canonical document logo), `signature_teng_donato.png` (Prepared By), `signature_elmer_donato.png` (Noted by) — signatures are byte-identical extractions from the reference workbook.
   - Figure block re-embedded from the quotation's `ANNEX_PHOTO` attachment when present (imported quotes keep their figure; manual quotes start without it).
   - **Descriptions are written one spreadsheet row per line** — the parser flattens in-cell newlines and row boundaries identically, so the original cell grouping cannot be recovered; blank lines are preserved as blank rows (15.6 / 15.75 pt).
   - Column D is **not** wrapped (the reference never wraps); long lines overflow into the empty E/F cells exactly as they do in the house file.
@@ -150,7 +150,7 @@ GET  /api/v1/quotations/{id}/export       quotation.read    ?variant=general|det
 
 `variant` is validated with `^(general|detailed)$`; both responses are `XLSX_MEDIA` attachments with `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=0`.
 
-Files: `excel_import.py`, `excel_export.py`, `app/shared/templates/{letterhead.jpg,signature_teng_donato.png,signature_elmer_donato.png}`, +2 routes in `router.py`.
+Files: `excel_import.py`, `excel_export.py`, `app/shared/templates/{mpro_document_logo.png,signature_teng_donato.png,signature_elmer_donato.png}`, +2 routes in `router.py`.
 
 ---
 

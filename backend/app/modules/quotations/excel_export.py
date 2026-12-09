@@ -62,7 +62,7 @@ from app.shared.storage_models import Attachment, AttachmentEntity, AttachmentKi
 # --------------------------------------------------------------------- format ---
 
 ASSET_DIR = Path(__file__).resolve().parents[2] / "shared" / "templates"
-LETTERHEAD = ASSET_DIR / "letterhead.jpg"
+LETTERHEAD = ASSET_DIR / "mpro_document_logo.png"
 SIGNATURE_PREPARED = ASSET_DIR / "signature_teng_donato.png"
 SIGNATURE_NOTED = ASSET_DIR / "signature_elmer_donato.png"
 
@@ -125,7 +125,7 @@ CAPTION_LINE_PT = 12.375
 CAPTION_MIN_LINES = 2
 
 # Image anchors (EMU) and offsets, copied from the reference drawing XML.
-LETTERHEAD_EXT = (2436480, 555840)          # A1, 2.66" × 0.61"
+LETTERHEAD_EXT = (2436480, 813249)          # A1, 2.66" × 0.89" (3:1 document logo)
 FIGURE_EXT = (6781800, 3733800)             # A43, 7.42" × 4.08"
 SIGNATURE_PREPARED_EXT = (810791, 400873)   # over "Ms. Teng Donato"
 SIGNATURE_PREPARED_OFF = (142875, 161926)
