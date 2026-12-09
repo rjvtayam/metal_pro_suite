@@ -37,7 +37,7 @@ async def get_client_stats(
 async def list_clients(
     response: Response,
     session: SessionDep,
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     search: str | None = Query(default=None, max_length=100),
     is_active: bool | None = Query(default=None),

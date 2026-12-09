@@ -76,7 +76,7 @@ export function ProjectsPage() {
   const total = totalHeader ? Number(totalHeader) : rows.length
 
   const { data: clientsRes } = useListClientsApiV1ClientsGet(
-    { limit: 100 },
+    { limit: 500 },
     { query: { queryKey: ['clients', 'options'] } },
   )
   const clients: ClientOut[] = clientsRes?.status === 200 ? clientsRes.data : []

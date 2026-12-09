@@ -73,7 +73,7 @@ export function CocTab() {
   const canIssue = can(user?.role, 'certificate.issue')
 
   const { data: listRes, isLoading } = useListCocsApiV1CertificatesCocGet(
-    { project_id: project.id, limit: 100 },
+    { project_id: project.id, limit: 500 },
     { query: { queryKey: ['cocs', 'tab', project.id] } },
   )
   const allRows: CocListOut[] = listRes?.status === 200 ? listRes.data : []

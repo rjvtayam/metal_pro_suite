@@ -478,7 +478,7 @@ async def list_quotations(
         .options(selectinload(Quotation.items))
         .order_by(Quotation.created_at.desc())
         .offset(max(offset, 0))
-        .limit(min(limit, 100))
+        .limit(min(limit, 500))
     )
     if project_id:
         stmt = stmt.where(Quotation.project_id == project_id)

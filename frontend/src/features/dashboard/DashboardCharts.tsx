@@ -1,7 +1,7 @@
 /**
  * Dashboard analytics — Chart.js (react-chartjs-2), dark HUD theme.
  *
- *  * FlowChart   — interactive 4-module selector strip over either a
+ *  * FlowChart   — interactive 7-module selector strip over either a
  *    headroom-padded Cumulative line view (with light non-muddy area fills
  *    and an above-grid TODAY capsule) or a stacked Daily activity bar view.
  *  * ModuleRadar — anti-clipped sans-serif multi-line Radar chart supporting
@@ -642,7 +642,7 @@ export function FlowChart({
 
   return (
     <div className="flex h-full min-h-[300px] flex-col">
-      {/* 4 interactive series selector cards */}
+      {/* 7 interactive series selector cards */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {series.map((s) => {
           const isHidden = hiddenLabels.includes(s.label)

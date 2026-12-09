@@ -443,7 +443,9 @@ async def get_summary(
             counts[d] = counts.get(d, 0) + 1
         return [counts.get(k, 0) for k in target]
 
-    all_flow_dates = proj_days + quot_days + bom_days + coc_days + wac_days + bill_days
+    all_flow_dates = (
+        proj_days + quot_days + bom_days + coc_days + wac_days + bill_days + pay_days
+    )
     daily_cur = _bucket(all_flow_dates, cur_dates)
     daily_prev = _bucket(all_flow_dates, prev_dates)
 

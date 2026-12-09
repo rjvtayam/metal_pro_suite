@@ -39,7 +39,7 @@ async def list_projects(
     status_filter: str | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, max_length=120),
     client_id: uuid.UUID | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: object = Depends(require("project.read")),
 ):

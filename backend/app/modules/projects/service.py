@@ -121,7 +121,7 @@ async def list_projects(
         stmt = stmt.where(Project.client_id == client_id)
     if search:
         stmt = stmt.where(_search_clause(search))
-    stmt = stmt.order_by(Project.created_at.desc()).offset(max(offset, 0)).limit(min(limit, 100))
+    stmt = stmt.order_by(Project.created_at.desc()).offset(max(offset, 0)).limit(min(limit, 500))
     return list((await session.execute(stmt)).scalars())
 
 
@@ -145,7 +145,7 @@ async def list_project_outs(
         stmt = stmt.where(Project.client_id == client_id)
     if search:
         stmt = stmt.where(_search_clause(search))
-    stmt = stmt.order_by(Project.created_at.desc()).offset(max(offset, 0)).limit(min(limit, 100))
+    stmt = stmt.order_by(Project.created_at.desc()).offset(max(offset, 0)).limit(min(limit, 500))
     rows = (await session.execute(stmt)).all()
     return [
         ProjectOut.model_validate(p).model_copy(update={"client_name": cname})

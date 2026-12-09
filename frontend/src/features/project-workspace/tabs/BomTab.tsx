@@ -139,7 +139,7 @@ export function BomTab() {
   const canWrite = can(user?.role, 'bom.write')
 
   const { data: listRes, isLoading } = useListBomsApiV1BomsGet(
-    { project_id: project.id, limit: 100 },
+    { project_id: project.id, limit: 500 },
     { query: { queryKey: ['boms', 'tab', project.id] } },
   )
   const allRows: BomOut[] = listRes?.status === 200 ? listRes.data : []

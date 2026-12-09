@@ -89,7 +89,7 @@ export function QuotationTab() {
     isLoading,
     error: listError,
   } = useListQuotationsApiV1QuotationsGet(
-    { project_id: project.id, limit: 100 },
+    { project_id: project.id, limit: 500 },
     { query: { queryKey: ['quotations', 'list', project.id] } },
   )
   const allRows: QuotationListOut[] = listRes?.status === 200 ? listRes.data : []

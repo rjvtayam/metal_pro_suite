@@ -72,7 +72,7 @@ export function BillingTab() {
   const canWrite = can(user?.role, 'billing.write')
 
   const { data: listRes, isLoading } = useListBillingsApiV1BillingsGet(
-    { project_id: project.id, limit: 100 },
+    { project_id: project.id, limit: 500 },
     { query: { queryKey: ['billings', 'list', project.id] } },
   )
   const allRows: BillingOut[] = listRes?.status === 200 ? listRes.data : []

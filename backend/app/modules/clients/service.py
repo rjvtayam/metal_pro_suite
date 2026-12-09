@@ -121,7 +121,7 @@ async def list_clients(
         stmt = stmt.where(Client.is_active.is_(is_active))
     if search:
         stmt = stmt.where(_search_clause(search))
-    stmt = stmt.offset(max(offset, 0)).limit(min(limit, 100))
+    stmt = stmt.offset(max(offset, 0)).limit(min(limit, 500))
     return list((await session.execute(stmt)).scalars())
 
 

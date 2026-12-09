@@ -155,6 +155,24 @@ async def test_dashboard_summary_streams_cashflow_and_team(db_session: AsyncSess
     assert sum(admin_view.daily_by_module.billings) >= 1
     assert sum(admin_view.daily_by_module.payments) >= 1
 
+    # document-flow delta spans all 7 modules (payments included) — exact parity
+    # with the FlowChart's 7 series, current AND previous window buckets
+    assert len(admin_view.flow_current) == 7
+    assert len(admin_view.flow_previous) == 7
+    module_total = sum(
+        sum(getattr(admin_view.daily_by_module, name))
+        for name in (
+            "projects",
+            "quotations",
+            "boms",
+            "cocs",
+            "wacs",
+            "billings",
+            "payments",
+        )
+    )
+    assert admin_view.flow_current[-1] == module_total
+
     assert len(admin_view.cashflow.daily_billed) == 7
     assert len(admin_view.cashflow.daily_collected) == 7
     assert admin_view.cashflow.billing_by_type["downpayment"] >= Decimal("400.00")
@@ -169,3 +187,62 @@ async def test_dashboard_summary_streams_cashflow_and_team(db_session: AsyncSess
         db_session, days=7, tz_offset_min=480, include_actor_names=False
     )
     assert all(a.actor_name != "Test Estimator" for a in staff_view.team_analytics.top_actors)
+
+
+async def test_summary_endpoint_http_contract():
+    """HTTP regression: GET /dashboard/summary.
+
+    require() yields request.state.user as a dict ({"id", "role"}) — the
+    endpoint must read current_user["role"]; a .role attribute access raised
+    AttributeError -> 500 on every dashboard load. Also pins the bucket shapes
+    the FlowChart (7 series) and CashflowChart depend on, plus RBAC sanitizing.
+    """
+    import httpx
+
+    from app.core.security import create_access_token
+    from app.main import create_app
+
+    await engine.dispose()
+    if not await _db_reachable():
+        pytest.skip("PostgreSQL not reachable")
+
+    # single event loop for app + DB + dispose (no cross-loop socket GC)
+    transport = httpx.ASGITransport(app=create_app())
+    try:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            # auth gate: 401 without a token
+            res = await client.get("/api/v1/dashboard/summary?days=7")
+            assert res.status_code == 401
+            assert res.json()["error"]["code"] == "unauthorized"
+
+            admin = create_access_token(user_id=uuid.uuid4(), role="admin")
+            res = await client.get(
+                "/api/v1/dashboard/summary?days=7&tz_offset_min=480",
+                headers={"Authorization": f"Bearer {admin}"},
+            )
+            assert res.status_code == 200, res.text
+            body = res.json()
+
+            # exact bucket shapes: FlowChart's 7 series + cashflow time-series
+            assert len(body["date_keys"]) == 7
+            assert len(body["flow_current"]) == 7
+            assert len(body["flow_previous"]) == 7
+            assert len(body["daily_by_module"]["payments"]) == 7
+            assert len(body["cashflow"]["daily_billed"]) == 7
+            assert len(body["cashflow"]["daily_collected"]) == 7
+
+            # RBAC: non-admin sees sanitized team metrics (no actor names)
+            viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
+            res = await client.get(
+                "/api/v1/dashboard/summary?days=7",
+                headers={"Authorization": f"Bearer {viewer}"},
+            )
+            assert res.status_code == 200, res.text
+            assert all(
+                a["actor_name"] != "Test Estimator"
+                for a in res.json()["team_analytics"]["top_actors"]
+            )
+    finally:
+        await engine.dispose()

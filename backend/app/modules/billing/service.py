@@ -633,7 +633,7 @@ async def list_billings(
         .options(selectinload(Billing.items), selectinload(Billing.payments))
         .order_by(Billing.billing_date.desc(), Billing.created_at.desc())
         .offset(max(offset, 0))
-        .limit(min(limit, 100))
+        .limit(min(limit, 500))
     )
     if project_id:
         stmt = stmt.where(Billing.project_id == project_id)

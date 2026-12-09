@@ -10,7 +10,7 @@ export type ListWacsApiV1CertificatesWacGetParams = {
   status?: string | null;
   /**
    * @minimum 1
-   * @maximum 100
+   * @maximum 500
    */
   limit?: number;
   /** @minimum 0 */

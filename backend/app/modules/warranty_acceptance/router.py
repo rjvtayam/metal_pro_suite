@@ -43,7 +43,7 @@ async def list_wacs(
     session: SessionDep,
     project_id: uuid.UUID | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: object = Depends(require("certificate.read")),
 ):

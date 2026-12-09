@@ -112,7 +112,7 @@ async def list_boms(
         .options(selectinload(Bom.items))  # avoid N+1 when serializing items
         .order_by(Bom.created_at.desc())
         .offset(max(offset, 0))
-        .limit(min(limit, 100))
+        .limit(min(limit, 500))
     )
     if project_id:
         stmt = stmt.where(Bom.project_id == project_id)

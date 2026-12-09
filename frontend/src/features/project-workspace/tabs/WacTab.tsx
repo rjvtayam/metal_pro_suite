@@ -68,7 +68,7 @@ export function WacTab() {
   const canIssue = can(user?.role, 'certificate.issue')
 
   const { data: listRes, isLoading } = useListWacsApiV1CertificatesWacGet(
-    { project_id: project.id, limit: 100 },
+    { project_id: project.id, limit: 500 },
     { query: { queryKey: ['wacs', 'tab', project.id] } },
   )
   const allRows: WacListOut[] = listRes?.status === 200 ? listRes.data : []
