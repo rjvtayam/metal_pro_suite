@@ -6,6 +6,7 @@ Proves the review's hard requirements end to end:
   - soft delete + audit trail
 """
 
+import base64
 import re
 import uuid
 
@@ -14,12 +15,18 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionLocal, engine
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
 from app.modules.clients import service as clients_service
 from app.modules.clients.schemas import ClientCreate
+from app.modules.media import service as media_service
 from app.modules.projects import service as projects_service
 from app.modules.projects.models import ProjectStatus
-from app.modules.projects.schemas import ProjectCreate
+from app.modules.projects.schemas import ProjectCreate, ProjectUpdate
+
+# 1×1 PNG — valid enough for Pillow's probe (width/height read).
+_PNG_1PX = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
 
 
 async def _db_reachable() -> bool:
@@ -96,6 +103,48 @@ async def test_project_requires_live_client(db_session: AsyncSession):
             db_session,
             ProjectCreate(client_id=uuid.uuid4(), subject="Orphan"),
         )
+
+
+async def test_project_cover_photo_validation_and_persistence(db_session: AsyncSession):
+    media = await media_service.upload_media(db_session, filename="cover.png", data=_PNG_1PX)
+    assert media.kind == "image"
+
+    client = await clients_service.create_client(db_session, ClientCreate(name="Cover Co"))
+    project = await projects_service.create_project(
+        db_session,
+        ProjectCreate(client_id=client.id, subject="Covered job", cover_media_id=media.id),
+    )
+    assert project.cover_media_id == media.id
+
+    # the API shape carries it through to the Overview payload
+    out = await projects_service.to_project_out(db_session, project)
+    assert out.cover_media_id == media.id
+
+    # unknown media id → 404 before any insert can violate the FK
+    with pytest.raises(NotFoundError):
+        await projects_service.create_project(
+            db_session,
+            ProjectCreate(
+                client_id=client.id, subject="Ghost photo", cover_media_id=uuid.uuid4()
+            ),
+        )
+
+    # a document (non-image) cover is rejected as unprocessable
+    doc = await media_service.upload_media(
+        db_session, filename="spec.pdf", data=b"%PDF-1.4\n%EOF\n"
+    )
+    assert doc.kind == "document"
+    with pytest.raises(UnprocessableError):
+        await projects_service.create_project(
+            db_session,
+            ProjectCreate(client_id=client.id, subject="PDF photo", cover_media_id=doc.id),
+        )
+
+    # PATCH can clear the picture (null = explicit clear)
+    cleared = await projects_service.update_project(
+        db_session, project.id, ProjectUpdate(cover_media_id=None)
+    )
+    assert cleared.cover_media_id is None
 
 
 async def test_soft_delete_client_blocks_project_creation(db_session: AsyncSession):

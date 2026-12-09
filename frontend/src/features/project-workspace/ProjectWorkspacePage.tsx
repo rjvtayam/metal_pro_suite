@@ -5,6 +5,7 @@ import {
   useGetProjectOverviewApiV1ProjectsProjectIdOverviewGet,
   useTransitionProjectApiV1ProjectsProjectIdStatusPatch,
   useUpdateProjectApiV1ProjectsProjectIdPatch,
+  useUploadMediaApiV1MediaPost,
 } from '../../shared/api/generated/endpoints'
 import type {
   ProjectOut,
@@ -18,8 +19,10 @@ import { centsToString, pctOfCents, toCents } from '../../shared/lib/money'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
+import { MediaThumb } from '../coc/MediaThumb'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
+import { PHOTO_ACCEPT, photoFileError } from '../projects/project-photo'
 
 export type Project = ProjectOut
 
@@ -61,6 +64,36 @@ const ICON_CLIPBOARD = (
     <path d="M9 12h6M9 16h4" />
   </>
 )
+const ICON_IMAGE = (
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="2" />
+    <path d="m4 18 5-5 4 4 3-3 4 4" />
+  </>
+)
+
+/** Empty/loading state inside the project photo frame. */
+function PhotoPlaceholder({ label }: { label: string }) {
+  return (
+    <span className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-7 w-7 text-steel/60"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="9" cy="10" r="2" />
+        <path d="m4 18 5-5 4 4 3-3 4 4" />
+      </svg>
+      <span className="text-xs font-medium leading-relaxed text-steel">{label}</span>
+    </span>
+  )
+}
 
 /**
  * /projects/:projectId — executive HUD workspace with lifecycle stepper,
@@ -422,6 +455,41 @@ export function ProjectOverview() {
     },
   })
 
+  // --- display picture: upload then PATCH it onto the project ---------------
+  const coverUpload = useUploadMediaApiV1MediaPost()
+  const coverMutation = useUpdateProjectApiV1ProjectsProjectIdPatch({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ['project', project.id] })
+        void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      },
+    },
+  })
+  const [coverError, setCoverError] = useState<string | null>(null)
+  const [coverUploading, setCoverUploading] = useState(false)
+
+  async function replaceCover(file: File | undefined) {
+    if (!file) return
+    const problem = photoFileError(file)
+    setCoverError(problem)
+    if (problem) return
+
+    setCoverUploading(true)
+    try {
+      const uploaded = await coverUpload.mutateAsync({ data: { file } })
+      if (uploaded.status !== 201) throw new Error('upload failed')
+      await coverMutation.mutateAsync({
+        projectId: project.id,
+        data: { cover_media_id: uploaded.data.id },
+      })
+      setCoverError(null)
+    } catch (e) {
+      setCoverError(e instanceof ApiError ? e.message : 'Upload failed — please try again.')
+    } finally {
+      setCoverUploading(false)
+    }
+  }
+
   const contractCents = toCents(project.contract_amount)
   const billedCents = toCents(overview.billed_amount)
   const collectedCents = toCents(overview.collected_amount)
@@ -585,8 +653,53 @@ export function ProjectOverview() {
         </div>
       </div>
 
-      {/* --------------------------------------- right col: finance + client */}
+      {/* ---------------------------------- right col: photo, finance, client */}
       <div className="space-y-4 lg:col-span-5">
+        {/* Project Photo Card — same card shell/width as its neighbours */}
+        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+          <PanelHead
+            icon={ICON_IMAGE}
+            title="Project photo"
+            subtitle="Display picture for this job"
+            right={
+              canWrite ? (
+                <label
+                  className={`cursor-pointer text-xs font-semibold text-brand hover:underline ${
+                    coverUploading ? 'pointer-events-none opacity-50' : ''
+                  }`}
+                >
+                  {coverUploading
+                    ? 'Uploading…'
+                    : project.cover_media_id
+                      ? 'Change photo'
+                      : 'Upload photo'}
+                  <input
+                    type="file"
+                    accept={PHOTO_ACCEPT}
+                    className="hidden"
+                    onChange={(e) => void replaceCover(e.target.files?.[0])}
+                  />
+                </label>
+              ) : undefined
+            }
+          />
+
+          <div className="mt-4 h-[248px] overflow-hidden rounded-xl border border-dashed border-line bg-label/30">
+            {project.cover_media_id ? (
+              <MediaThumb
+                mediaId={project.cover_media_id}
+                alt={`${project.subject} — project photo`}
+                className="h-full w-full object-cover"
+                fallback={<PhotoPlaceholder label="Loading photo…" />}
+              />
+            ) : (
+              <PhotoPlaceholder label="No photo yet — upload one here, or add one when creating the project." />
+            )}
+          </div>
+
+          {coverError && <p className="mt-2 text-xs font-medium text-brand">{coverError}</p>}
+        </div>
+
         {/* Financial Snapshot Card */}
         <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
           <PanelHead

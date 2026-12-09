@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   useCreateProjectApiV1ProjectsPost,
   useGetProjectStatsApiV1ProjectsStatsGet,
   useListClientsApiV1ClientsGet,
   useListProjectsApiV1ProjectsGet,
+  useUploadMediaApiV1MediaPost,
 } from '../../shared/api/generated/endpoints'
 import type { ClientOut, ProjectCreate, ProjectOut } from '../../shared/api/generated/model'
 import { ApiError } from '../../shared/lib/api'
@@ -17,6 +18,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
+import { PHOTO_ACCEPT, photoFileError } from './project-photo'
 
 const PAGE_SIZE = 50
 
@@ -348,6 +350,56 @@ function ProjectForm({
     notes: '',
   })
 
+  // --- display picture: pick → instant local preview → upload → media id ---
+  const uploadMutation = useUploadMediaApiV1MediaPost()
+  const [photo, setPhoto] = useState<{ id: string; url: string } | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  // Revoke the local object URL whenever it is replaced or the form unmounts.
+  useEffect(
+    () => () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    },
+    [previewUrl],
+  )
+
+  const displayUrl = photo?.url ?? previewUrl
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return
+    const problem = photoFileError(file)
+    setPhotoError(problem)
+    if (problem) return
+
+    setPhoto(null)
+    setPreviewUrl(URL.createObjectURL(file)) // view it right away, before upload
+    setUploading(true)
+    try {
+      const r = await uploadMutation.mutateAsync({ data: { file } })
+      if (r.status === 201 && r.data.url) {
+        setPhoto({ id: r.data.id, url: r.data.url }) // signed URL takes over
+        setPreviewUrl(null)
+      } else {
+        setPhotoError('Upload failed — please try again.')
+      }
+    } catch (e) {
+      setPhotoError(e instanceof ApiError ? e.message : 'Upload failed — please try again.')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  function clearPhoto() {
+    setPhoto(null)
+    setPreviewUrl(null)
+    setPhotoError(null)
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
   return (
     <form
       className="mt-4 space-y-3"
@@ -360,6 +412,7 @@ function ProjectForm({
           po_number: values.po_number.trim() || undefined,
           network_no: values.network_no.trim() || undefined,
           notes: values.notes.trim() || undefined,
+          cover_media_id: photo?.id,
         })
       }}
     >
@@ -426,11 +479,87 @@ function ProjectForm({
             />
           </Field>
         </div>
+
+        {/* Display picture — pick, preview instantly, upload on select */}
+        <div className="md:col-span-2">
+          <Field label="Project photo (optional)">
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="relative h-28 w-44 shrink-0 overflow-hidden rounded-xl border border-dashed border-line bg-label/40">
+                {displayUrl ? (
+                  <img
+                    src={displayUrl}
+                    alt="Project photo preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
+                      No photo
+                    </span>
+                    <span className="text-[11px] text-steel">Shown on the Overview tab</span>
+                  </span>
+                )}
+                {uploading && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-white/80 font-mono text-[10px] font-bold uppercase tracking-wider text-brand">
+                    Uploading…
+                  </span>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={uploading}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    {displayUrl ? 'Change photo' : 'Upload photo'}
+                  </Button>
+                  {displayUrl && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={uploading}
+                      onClick={() => window.open(displayUrl, '_blank', 'noopener')}
+                    >
+                      View
+                    </Button>
+                  )}
+                  {displayUrl && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={uploading}
+                      onClick={clearPhoto}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-steel">
+                  JPG, PNG, WEBP, or GIF up to 20 MB. The picture is displayed on this
+                  project&rsquo;s Overview tab.
+                </p>
+                {photoError && (
+                  <p className="text-xs font-medium text-brand">{photoError}</p>
+                )}
+              </div>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept={PHOTO_ACCEPT}
+              className="hidden"
+              onChange={(e) => void pickPhoto(e.target.files?.[0])}
+            />
+          </Field>
+        </div>
       </div>
       {error && <p className="text-sm font-medium text-brand">{error}</p>}
       <div className="flex items-center gap-2 pt-1">
-        <Button type="submit" disabled={submitting}>
-          {submitting ? 'Creating…' : 'Create project'}
+        <Button type="submit" disabled={submitting || uploading}>
+          {submitting ? 'Creating…' : uploading ? 'Waiting for photo…' : 'Create project'}
         </Button>
         <Button variant="secondary" onClick={onCancel}>
           Cancel

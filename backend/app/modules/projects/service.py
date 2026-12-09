@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
 from app.modules.billing.models import Billing, BillingStatus, Payment
 from app.modules.bom.models import Bom, BomStatus
 from app.modules.clients.models import Client
@@ -31,6 +31,7 @@ from app.modules.warranty_acceptance.models import WacCertificate, WacStatus
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.storage_models import Media, MediaKind
 
 # Allowed lifecycle transitions (Option 1)
 TRANSITIONS: dict[str, set[str]] = {
@@ -64,10 +65,24 @@ def _search_clause(search: str):
     )
 
 
+async def _validate_cover_media(session: AsyncSession, media_id: uuid.UUID | None) -> None:
+    """Cover photo must reference an uploaded image (404 unknown, 422 non-image)."""
+    if media_id is None:
+        return
+    media = await session.get(Media, media_id)
+    if media is None:
+        raise NotFoundError(f"Media not found: {media_id}")
+    if media.kind != MediaKind.IMAGE:
+        raise UnprocessableError(
+            "Project photo must be an image file (JPG, PNG, WEBP, or GIF)."
+        )
+
+
 async def create_project(
     session: AsyncSession, payload: ProjectCreate, *, actor_id=None
 ) -> Project:
     await get_client(session, payload.client_id)  # 404 if client missing/deleted
+    await _validate_cover_media(session, payload.cover_media_id)
     code = await allocate_number(session, "project", year_scope())
 
     project = Project(
@@ -78,6 +93,7 @@ async def create_project(
         network_no=payload.network_no,
         po_number=payload.po_number,
         notes=payload.notes,
+        cover_media_id=payload.cover_media_id,
         status=ProjectStatus.INQUIRY,
         created_by=actor_id,
     )
@@ -229,6 +245,8 @@ async def update_project(
 ) -> Project:
     project = await get_project(session, project_id)
     data = payload.model_dump(exclude_unset=True)
+    if "cover_media_id" in data:
+        await _validate_cover_media(session, data["cover_media_id"])
     changed: dict[str, object] = {}
     for field, val in data.items():
         if getattr(project, field) != val:
@@ -236,13 +254,18 @@ async def update_project(
             changed[field] = val
 
     if changed:
+        # UUID values are stringified so the JSONB diff always serializes
+        diff = {"project_code": project.project_code}
+        diff.update(
+            {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in changed.items()}
+        )
         await audit.record(
             session,
             actor_id=actor_id,
             action="project.updated",
             entity="project",
             entity_id=project.id,
-            diff={"project_code": project.project_code, **changed},
+            diff=diff,
         )
         queue_event(
             session,

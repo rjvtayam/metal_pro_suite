@@ -37,6 +37,9 @@ class Project(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
     client_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("clients.id"), nullable=False, index=True
     )
+    cover_media_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("media.id"), nullable=True
+    )
     subject: Mapped[str] = mapped_column(String(500), nullable=False)
     location: Mapped[str | None] = mapped_column(String(500))
     network_no: Mapped[str | None] = mapped_column(String(100))  # from WAC sample

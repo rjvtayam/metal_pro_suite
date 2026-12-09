@@ -15,6 +15,7 @@ export interface ProjectOut {
   network_no?: string | null;
   po_number?: string | null;
   notes?: string | null;
+  cover_media_id?: string | null;
   status: string;
   contract_amount: string;
   currency: string;

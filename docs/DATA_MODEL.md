@@ -78,6 +78,7 @@ Client name/address never live on projects/quotations — documents snapshot the
 |--------|-------|
 | id, **project_code** `PRJ-2026-0001` (uniq) | canonical code reused by PB/FB numbering |
 | client_id FK (NOT NULL) | no orphan projects |
+| cover_media_id FK (nullable) | display picture uploaded at creation (`media`), shown on the Overview tab |
 | subject, location, **network_no**, **po_number** | network_no & location straight from the WAC sample |
 | **status** enum | `inquiry → quoting → awarded → in_progress → completed → cancelled` |
 | **contract_amount** NUMERIC(14,2), currency | updated when a variation quotation is accepted (point D) |

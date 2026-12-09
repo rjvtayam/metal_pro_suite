@@ -18,6 +18,7 @@ class ProjectCreate(BaseSchema):
     network_no: str | None = Field(default=None, max_length=100)
     po_number: str | None = Field(default=None, max_length=100)
     notes: str | None = None
+    cover_media_id: UUID | None = None  # display picture (uploaded image)
 
 
 class ProjectUpdate(BaseSchema):
@@ -26,6 +27,7 @@ class ProjectUpdate(BaseSchema):
     network_no: str | None = Field(default=None, max_length=100)
     po_number: str | None = Field(default=None, max_length=100)
     notes: str | None = None
+    cover_media_id: UUID | None = None  # null clears the display picture
 
 
 class ProjectStatusUpdate(BaseSchema):
@@ -42,6 +44,7 @@ class ProjectOut(BaseSchemaORM):
     network_no: str | None = None
     po_number: str | None = None
     notes: str | None = None
+    cover_media_id: UUID | None = None
     status: str
     contract_amount: Decimal
     currency: str

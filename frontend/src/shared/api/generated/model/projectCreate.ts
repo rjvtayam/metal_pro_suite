@@ -16,4 +16,5 @@ export interface ProjectCreate {
   network_no?: string | null;
   po_number?: string | null;
   notes?: string | null;
+  cover_media_id?: string | null;
 }
