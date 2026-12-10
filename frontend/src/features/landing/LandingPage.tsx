@@ -1079,9 +1079,6 @@ function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
           </svg>
         </button>
       </div>
-      <p className="mt-3 text-center font-mono text-[11px] tracking-wider text-steel uppercase">
-        {paused ? 'Paused · hover away to resume' : 'Auto-cycling · hover to pause'}
-      </p>
     </div>
   )
 }
