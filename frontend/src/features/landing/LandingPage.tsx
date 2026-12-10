@@ -298,6 +298,14 @@ const AWARDS_SERIES = [2, 3, 2, 4, 5, 4, 6, 5, 7, 6, 8, 9]
 const AWARDS_PRIOR = [1, 2, 2, 2, 3, 3, 4, 3, 4, 5, 4, 5]
 const TURNAROUND_SERIES = [14, 13, 12, 12, 10, 9, 9, 8, 7, 7, 6, 5]
 const TURNAROUND_PRIOR = [17, 17, 16, 16, 15, 15, 14, 14, 13, 13, 12, 12]
+const QUOTES_SERIES = [5, 6, 5, 7, 8, 7, 9, 8, 10, 9, 11, 12]
+const QUOTES_PRIOR = [4, 4, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8]
+const BOM_SERIES = [1, 2, 1, 3, 2, 3, 4, 3, 5, 4, 5, 6]
+const BOM_PRIOR = [1, 1, 2, 1, 2, 2, 2, 3, 2, 3, 3, 3]
+const COC_SERIES = [1, 1, 2, 2, 2, 3, 2, 3, 3, 3, 4, 4]
+const COC_PRIOR = [1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 2, 3]
+const WAC_SERIES = [0, 1, 1, 1, 2, 1, 2, 2, 2, 3, 3, 4]
+const WAC_PRIOR = [0, 1, 1, 1, 1, 1, 1, 2, 1, 2, 2, 2]
 
 const PLOT = { left: 38, right: 462, top: 22, bottom: 166 }
 
@@ -820,6 +828,256 @@ function InsightChart({
           </text>
         </svg>
       </div>
+    </div>
+  )
+}
+
+/* ----------------------------------------------------- insights carousel */
+
+type InsightCardConfig = Omit<Parameters<typeof InsightChart>[0], 'activeIdx'>
+
+/** One card per module the suite runs — illustrative landing-page KPIs. */
+const INSIGHT_CARDS: InsightCardConfig[] = [
+  {
+    title: 'Projects awarded per month',
+    badge: '▲ +61% YoY',
+    current: AWARDS_SERIES,
+    prior: AWARDS_PRIOR,
+    min: 0,
+    max: 10,
+    yTicks: [0, 5, 10],
+    endLabel: '9',
+    gradId: 'grad-awards',
+    ariaLabel:
+      'Line chart comparing projects awarded per month: 2026 rises from 2 to 9 and finishes above the 2025 benchmark of 5',
+    kpiLabel: '2026 YTD Awarded',
+    kpiValue: 61,
+    kpiSuffix: ' jobs',
+  },
+  {
+    title: 'Quotations issued per month',
+    badge: '▲ +33% YoY',
+    current: QUOTES_SERIES,
+    prior: QUOTES_PRIOR,
+    min: 0,
+    max: 15,
+    yTicks: [0, 5, 10, 15],
+    endLabel: '12',
+    gradId: 'grad-quotes',
+    ariaLabel:
+      'Line chart comparing quotations issued per month: 2026 climbs from 5 to 12 and stays above the 2025 benchmark that ends at 8',
+    kpiLabel: '2026 YTD Quoted',
+    kpiValue: 97,
+    kpiSuffix: ' quotes',
+  },
+  {
+    title: 'BOM versions released',
+    badge: '▲ +56% YoY',
+    current: BOM_SERIES,
+    prior: BOM_PRIOR,
+    min: 0,
+    max: 8,
+    yTicks: [0, 4, 8],
+    endLabel: '6',
+    gradId: 'grad-bom',
+    ariaLabel:
+      'Line chart comparing BOM versions released per month: 2026 grows from 1 to 6, ahead of the 2025 benchmark that ends at 3',
+    kpiLabel: '2026 YTD Released',
+    kpiValue: 39,
+    kpiSuffix: ' versions',
+  },
+  {
+    title: 'Certificates issued (COC)',
+    badge: '▲ +43% YoY',
+    current: COC_SERIES,
+    prior: COC_PRIOR,
+    min: 0,
+    max: 6,
+    yTicks: [0, 3, 6],
+    endLabel: '4',
+    gradId: 'grad-coc',
+    ariaLabel:
+      'Line chart comparing certificates of completion issued per month: 2026 rises from 1 to 4, above the 2025 benchmark that ends at 3',
+    kpiLabel: '2026 YTD Issued',
+    kpiValue: 30,
+    kpiSuffix: ' COCs',
+  },
+  {
+    title: 'Work acceptances signed (WAC)',
+    badge: '▲ +47% YoY',
+    current: WAC_SERIES,
+    prior: WAC_PRIOR,
+    min: 0,
+    max: 6,
+    yTicks: [0, 3, 6],
+    endLabel: '4',
+    gradId: 'grad-wac',
+    ariaLabel:
+      'Line chart comparing work acceptance certificates signed per month: 2026 climbs from 0 to 4, ahead of the 2025 benchmark that ends at 2',
+    kpiLabel: '2026 YTD Signed',
+    kpiValue: 22,
+    kpiSuffix: ' WACs',
+  },
+  {
+    title: 'Billing turnaround (days)',
+    badge: '▼ 7d faster YoY',
+    current: TURNAROUND_SERIES,
+    prior: TURNAROUND_PRIOR,
+    min: 0,
+    max: 20,
+    yTicks: [0, 10, 20],
+    endLabel: '5d',
+    gradId: 'grad-turnaround',
+    ariaLabel:
+      'Line chart comparing average billing turnaround in days: 2026 falls from 14 to 5 days, well below the 2025 benchmark that ends at 12',
+    unitSuffix: 'd',
+    kpiLabel: 'Current Run Rate',
+    kpiValue: 5,
+    kpiSuffix: ' days',
+  },
+]
+
+/** Shortest way around the ring: normalises a slot delta to (−n/2, n/2]. */
+function shortestStep(delta: number, n: number): number {
+  return (((delta % n) + n + n / 2) % n) - n / 2
+}
+
+/** Wrap any degree value into (−180, 180] for the slide fade calculation. */
+function normalizeAngle(deg: number): number {
+  return (((deg + 180) % 360) + 360) % 360 - 180
+}
+
+/**
+ * The Insights showcase: six module charts on an auto-rotating 3D ring.
+ * The ring advances one slot every few seconds (paused while hovered or
+ * focused, never started under prefers-reduced-motion); arrows and dots
+ * step it manually. Slides fade out past ~70° so only front-facing cards
+ * are painted — the chart draw-in animations still trigger off the single
+ * parent Reveal.
+ */
+function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
+  const n = INSIGHT_CARDS.length
+  const step = 360 / n
+  // Unbounded counter (not index % n) so every move is one short 60° spin
+  // instead of a long sweep backwards when wrapping around.
+  const [count, setCount] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const index = ((count % n) + n) % n
+
+  useEffect(() => {
+    if (paused) return
+    // Always cycles — the owner wants the ring moving. Hover/focus pauses it,
+    // and under prefers-reduced-motion the global CSS collapses the spin to an
+    // instant cut instead of a sweep.
+    const id = window.setInterval(() => setCount((c) => c + 1), 4500)
+    return () => window.clearInterval(id)
+  }, [paused])
+
+  const go = (dir: number) => setCount((c) => c + dir)
+  const jumpTo = (target: number) =>
+    setCount((c) => c + shortestStep(target - (((c % n) + n) % n), n))
+
+  return (
+    <div
+      className="mt-10"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
+      }}
+    >
+      <div
+        className="insights-stage"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Module performance insights"
+      >
+        <div
+          className="insights-ring"
+          style={{ transform: `rotateY(${-count * step}deg)` }}
+        >
+          {INSIGHT_CARDS.map((cfg, i) => {
+            const angle = normalizeAngle((i - count) * step)
+            const fade = Math.max(0, Math.min(1, (95 - Math.abs(angle)) / 25))
+            return (
+              <div
+                key={cfg.gradId}
+                className="insight-slide"
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`Insight ${i + 1} of ${n}: ${cfg.title}`}
+                aria-hidden={fade < 0.5}
+                style={{
+                  transform: `translate(-50%, -50%) rotateY(${i * step}deg) translateZ(var(--insight-radius))`,
+                  opacity: fade,
+                }}
+              >
+                <InsightChart {...cfg} activeIdx={liveMonthIdx} />
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* prev / dot indicators / next */}
+      <div className="mt-6 flex items-center justify-center gap-4">
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          aria-label="Previous insight"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line/70 bg-white text-ink shadow-sm transition hover:border-brand/50 hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <div className="flex items-center gap-1.5">
+          {INSIGHT_CARDS.map((cfg, i) => (
+            <button
+              key={cfg.gradId}
+              type="button"
+              onClick={() => jumpTo(i)}
+              aria-label={`Show insight ${i + 1}: ${cfg.title}`}
+              aria-current={i === index ? 'true' : undefined}
+              className={`h-2 rounded-full transition-all duration-300 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none ${
+                i === index ? 'w-6 bg-[#b3141b]' : 'w-2 bg-line hover:bg-steel/60'
+              }`}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          aria-label="Next insight"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line/70 bg-white text-ink shadow-sm transition hover:border-brand/50 hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+      <p className="mt-3 text-center font-mono text-[11px] tracking-wider text-steel uppercase">
+        {paused ? 'Paused · hover away to resume' : 'Auto-cycling · hover to pause'}
+      </p>
     </div>
   )
 }
@@ -1443,8 +1701,9 @@ export function LandingPage() {
                   The trend line from inquiry to collection
                 </h2>
                 <p className="mt-3 text-base leading-relaxed text-steel">
-                  Quotations, certificates and billings all write to one ledger — so progress
-                  reads as a live curve the whole office can monitor, not a static report.
+                  Quotes, BOMs, certificates and billings all write to one ledger — so
+                  progress reads as a live curve the whole office can monitor, not a
+                  static report.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2.5 self-start rounded-full border border-line/70 bg-white px-4 py-2 font-mono text-xs font-semibold text-ink shadow-sm md:self-auto">
@@ -1459,45 +1718,9 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          <div className="mt-10 grid gap-6 lg:grid-cols-2 lg:items-stretch">
-            <Reveal delay={60} className="h-full">
-              <InsightChart
-                title="Projects awarded per month"
-                badge="▲ +61% YoY"
-                current={AWARDS_SERIES}
-                prior={AWARDS_PRIOR}
-                min={0}
-                max={10}
-                yTicks={[0, 5, 10]}
-                endLabel="9"
-                gradId="grad-awards"
-                ariaLabel="Line chart comparing projects awarded per month: 2026 rises from 2 to 9 and finishes above the 2025 benchmark of 5"
-                activeIdx={liveMonthIdx}
-                kpiLabel="2026 YTD Awarded"
-                kpiValue={61}
-                kpiSuffix=" jobs"
-              />
-            </Reveal>
-            <Reveal delay={160} className="h-full">
-              <InsightChart
-                title="Billing turnaround (days)"
-                badge="▼ 7d faster YoY"
-                current={TURNAROUND_SERIES}
-                prior={TURNAROUND_PRIOR}
-                min={0}
-                max={20}
-                yTicks={[0, 10, 20]}
-                endLabel="5d"
-                gradId="grad-turnaround"
-                ariaLabel="Line chart comparing average billing turnaround in days: 2026 falls from 14 to 5 days, well below the 2025 benchmark that ends at 12"
-                activeIdx={liveMonthIdx}
-                unitSuffix="d"
-                kpiLabel="Current Run Rate"
-                kpiValue={5}
-                kpiSuffix=" days"
-              />
-            </Reveal>
-          </div>
+          <Reveal delay={60}>
+            <InsightsCarousel liveMonthIdx={liveMonthIdx} />
+          </Reveal>
         </div>
       </section>
 

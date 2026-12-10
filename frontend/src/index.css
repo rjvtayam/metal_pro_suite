@@ -540,6 +540,47 @@ html {
   animation: mps-scale-in 0.35s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 
+/* --- insights: 3D rotating carousel (landing) ---
+   Six chart cards ride a ring. Each slide sits at its slot
+   (rotateY i·60°) pushed out by --insight-radius (≈0.9 × card width keeps
+   neighbours tangent), and the ring spins with rotateY so the front card
+   faces the viewer while the rest arc away in depth. Slides fade out past
+   ~70° so back-facing cards never show mirrored content. The stage clips
+   overflow, so side cards can't widen the page. */
+.insights-stage {
+  --insight-w: 400px;
+  --insight-radius: 360px;
+  position: relative;
+  height: 480px;
+  overflow: hidden;
+  perspective: 1600px;
+  perspective-origin: 50% 45%;
+}
+.insights-ring {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.insight-slide {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--insight-w);
+  transform-style: preserve-3d;
+  transition:
+    transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.9s ease;
+}
+@media (max-width: 1023px) {
+  .insights-stage {
+    --insight-w: min(72vw, 340px);
+    --insight-radius: calc(var(--insight-w) * 0.88);
+    height: 460px;
+    perspective: 1100px;
+  }
+}
+
 /* --- radar (spider-web) chart draw-in (dashboard) ---
    Polygons scale out from the radar centre (230,120 in viewBox units) once
    the parent Reveal is `.in`; the dashed "completed" web lands after the
