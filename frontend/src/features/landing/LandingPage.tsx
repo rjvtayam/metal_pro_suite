@@ -648,22 +648,26 @@ function InsightChart({
 
   return (
     <div className="lift h-full rounded-2xl border border-line/70 bg-white p-6 shadow-sm">
+      {/* letterhead strip: document logo left, trend badge right */}
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold tracking-tight text-ink">{title}</h3>
-          <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-steel">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-4 rounded-full bg-[#b3141b]" />
-              2026
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#9ca3af]" />
-              2025
-            </span>
-          </div>
-        </div>
+        <img
+          src={letterhead}
+          alt="Metal-Pro Industrial Products and Services"
+          className="h-6 w-auto"
+        />
         <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
           {badge}
+        </span>
+      </div>
+      <h3 className="mt-3 text-sm font-bold tracking-tight text-ink">{title}</h3>
+      <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-steel">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-0.5 w-4 rounded-full bg-[#b3141b]" />
+          2026
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#9ca3af]" />
+          2025
         </span>
       </div>
 
@@ -966,10 +970,10 @@ function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
 
   useEffect(() => {
     if (paused) return
-    // Always cycles — the owner wants the ring moving. Hover/focus pauses it,
+    // Always cycles at a slow, unhurried cadence — hover/focus pauses it,
     // and under prefers-reduced-motion the global CSS collapses the spin to an
     // instant cut instead of a sweep.
-    const id = window.setInterval(() => setCount((c) => c + 1), 4500)
+    const id = window.setInterval(() => setCount((c) => c + 1), 9000)
     return () => window.clearInterval(id)
   }, [paused])
 

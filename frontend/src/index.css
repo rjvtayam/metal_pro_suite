@@ -551,7 +551,7 @@ html {
   --insight-w: 400px;
   --insight-radius: 360px;
   position: relative;
-  height: 480px;
+  height: 512px;
   overflow: hidden;
   perspective: 1600px;
   perspective-origin: 50% 45%;
@@ -560,7 +560,7 @@ html {
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 1.3s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 .insight-slide {
   position: absolute;
@@ -569,14 +569,14 @@ html {
   width: var(--insight-w);
   transform-style: preserve-3d;
   transition:
-    transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1),
-    opacity 0.9s ease;
+    transform 1.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 1.3s ease;
 }
 @media (max-width: 1023px) {
   .insights-stage {
     --insight-w: min(72vw, 340px);
     --insight-radius: calc(var(--insight-w) * 0.88);
-    height: 460px;
+    height: 540px;
     perspective: 1100px;
   }
 }
@@ -636,5 +636,12 @@ html {
   .reveal {
     opacity: 1;
     transform: none;
+  }
+  /* The insights carousel is explicitly meant to glide slowly (site owner
+     request), so exempt only its ring/slide transitions from the global
+     cut — everything else stays collapsed. */
+  .insights-ring,
+  .insight-slide {
+    transition-duration: 1.3s !important;
   }
 }
