@@ -1,20 +1,24 @@
 """Excel quotation import — parse the house-format working .xlsx.
 
-The house workbook (Sheet1) has a fixed customer block:
+The house workbook (Sheet1) is label-driven, so every generation of the
+format parses (rows shift, labels do not):
 
-    E2:F2 QUOTATION | A4 Customer: / C4 name / C5 address
-    E4 Ref No: / F4 ref | E5 Date: / F5 date | A7 Attention: / A8 CC:
-    row 9 headers ITEM|QTY|UNIT|PROJECT DESCRIPTION|UNIT PRICE|AMOUNT
-    rows 11+ items: col A `N.)` starts a line; D-only rows are sub-lines
-    row with E=`Total Amount` / F=Σ (cached) → integrity check
-    A29..C31 Lead Time / Payment / Validity
-    A58 figure caption (merged A58:F58)
+    E1:F3 address box | A4 QUOTATION | A5 Customer: / C5 name /
+    C6 address (C7 second line) | E5 Ref No: / F5 ref | E6 Date: / F6 date
+    A8 Attention: / A9 CC:
+    row 10 headers ITEM|QTY|UNIT|PROJECT DESCRIPTION|UNIT PRICE|AMOUNT
+    rows 12+ items: col A `N.)` starts a line; D-only rows are sub-lines
+    row with E=`Total Amount` / F=Σ or Σ×1.12 (cached) → integrity check
+    A(total+2)..C(total+4) Lead Time / Payment / Validity
+    figure caption below the total ('Figure …' text)
 
 Rules:
   * Values only (data_only=True) — never evaluate formulas.
   * Money: Decimal(str(v)) quantized HALF_UP; line = qty × unit_price.
   * Σ lines vs cached total cell: mismatch > ₱0.01 → UnprocessableError(422)
     quoting both cell references (protects against stale formula caches).
+    The cached total may be net or VAT-inclusive (Σ×1.12 — the reference
+    `CORRECT FORMAT.xlsx` writes `=SUM(...)×(1+12%)`).
   * Errors carry cell refs ("F11") so the user can fix the workbook.
 """
 
@@ -32,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import UnprocessableError
 
 MONEY = Decimal("0.01")
+VAT_RATE = Decimal("0.12")  # house totals are VAT-inclusive (Σ × 1.12)
 ITEM_RE = re.compile(r"^(\d+)\.\)$")
 
 # label cell -> (value column offset from label column, field name)
@@ -287,7 +292,12 @@ def parse_workbook(data: bytes) -> ParsedQuotation:
             details={"expected": "Customer: label in A4"},
         )
     out.client_name = _value_right_of(ws, *cust)
-    out.client_address = _text(ws.cell(row=cust[0] + 1, column=cust[1] + 2).value)
+    address = _text(ws.cell(row=cust[0] + 1, column=cust[1] + 2).value)
+    continuation = _text(ws.cell(row=cust[0] + 2, column=cust[1] + 2).value)
+    if address and continuation:
+        # two-line address block (C6/C7 in the reference) → one joined string
+        address = f"{address}{'' if address.endswith(',') else ','} {continuation}"
+    out.client_address = address
 
     ref = _find_label(ws, "Ref No:")
     if ref:
@@ -330,15 +340,20 @@ def parse_workbook(data: bytes) -> ParsedQuotation:
             details={"cell": f"A{header_row + 1}"},
         )
 
-    # integrity: Σ recomputed lines vs the workbook's cached total
+    # integrity: Σ recomputed lines vs the workbook's cached total — the house
+    # total is VAT-inclusive (Σ × 1.12); older working files store the net Σ.
     cached_total = _money(ws.cell(row=total_row, column=6).value, out.total_cell)
     computed = sum(
         (i.qty * i.unit_price).quantize(MONEY, rounding=ROUND_HALF_UP) for i in out.items
     ).quantize(MONEY, rounding=ROUND_HALF_UP)
-    if abs(computed - cached_total) > MONEY:
+    vat_inclusive = (computed * (Decimal("1") + VAT_RATE)).quantize(
+        MONEY, rounding=ROUND_HALF_UP
+    )
+    if min(abs(computed - cached_total), abs(vat_inclusive - cached_total)) > MONEY:
         raise UnprocessableError(
             f"{out.total_cell}: cached total {cached_total} does not match the "
-            f"sum of line amounts ({computed}). Recalculate the workbook "
+            f"sum of line amounts ({computed}) or that sum plus 12% VAT "
+            f"({vat_inclusive}). Recalculate the workbook "
             "(Ctrl+Alt+F9) and re-upload.",
             details={"cell": out.total_cell, "expected": str(computed),
                      "found": str(cached_total)},

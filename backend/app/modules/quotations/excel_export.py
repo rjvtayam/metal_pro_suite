@@ -2,25 +2,28 @@
 
 General
     A freshly generated customer sheet in the exact house format, rebuilt
-    cell-by-cell from the reference workbook (docs/QUOTATION_EXCEL_PLAN.md §1.3):
+    cell-by-cell from the reference workbook `CORRECT FORMAT.xlsx`:
 
         rows  1-3    letterhead block: merged E1:F3 address box + logo at A1
-        row   5      `QUOTATION` (merged A5:F5)
-        rows  6-10   Customer / Ref No / Date / Attention / CC
-        row  11      table header ITEM|QTY|UNIT|PROJECT DESCRIPTION|UNIT PRICE|AMOUNT
-        row  12      blank spacer
-        rows  13+    items — one spreadsheet row per description line, blanks kept
+        row   4      `QUOTATION` (merged A4:F4, Arial Black 16 red)
+        rows  5-9    Customer / Ref No / Date / Attention / CC
+                     (address prints on C6/C7; the CC row stays blank when absent)
+        row  10      table header ITEM|QTY|UNIT|PROJECT DESCRIPTION|UNIT PRICE|AMOUNT
+        row  11      blank spacer
+        rows  12+    items — one spreadsheet row per description line, blanks kept
         row  N       blank row closing the table box
-        row  N+1     Total Amount (₱ accounting format)
-        rows  N+2..4 Lead Time / Payment / Validity (+ `VAT Excluded` in F)
-        rows  N+5..8 Prepared By / Noted by signature box
-        row  N+10    figure photo (20 rows tall)
-        row  N+30    figure caption (merged A:F)
-        H4           on-screen `{ref} {subject}` — outside the print area
+        row  N+1     Total Amount = subtotal + 12% VAT (₱ format)
+        row  N+2     `VAT Included`
+        rows  N+3..5 Lead Time / Payment / Validity
+        rows  N+6..9 Prepared By / Noted by signature box
+        row  N+11    figure photo — column C, true aspect inside the
+                     reference box 5.48" × 7.05" (band = photo height in rows)
+        row  N+11+band  figure caption (merged A:F), when the quote has one
+        H{N+2}       on-screen `{SUBJECT UPPER} - Materials` — outside the print area
 
-    Only that customer block (`A1:F{last}` + `H4`) is ever produced. The
-    estimator's internal pricing/margin region (H34+ and the second sheet) is
-    never read, never serialized, never leaves the server.
+    Only that customer block (`A1:F{last}` + the H-column note) is ever
+    produced. The estimator's internal pricing/margin region (H34+ and the
+    second sheet) is never read, never serialized, never leaves the server.
 
 Detailed
     The stored original working `.xlsx`, streamed byte for byte. No openpyxl
@@ -36,7 +39,7 @@ import io
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 from math import ceil
 from pathlib import Path
@@ -46,7 +49,7 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XLImage
 from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
 from openpyxl.drawing.xdr import XDRPositiveSize2D
-from openpyxl.styles import Alignment, Border, Font, Side
+from openpyxl.styles import Alignment, Border, Color, Font, PatternFill, Side
 from openpyxl.worksheet.properties import PageSetupProperties
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,15 +103,25 @@ MONTH_ABBR = ("Jan.", "Feb.", "Mar.", "Apr.", "May", "Jun.",
 # Fixed rows of the house sheet.
 LETTERHEAD_ROWS = (1, 2, 3)
 LETTERHEAD_ROW_HEIGHT = 24.0
-TITLE_ROW = 5
+TITLE_ROW = 4
 TITLE_ROW_HEIGHT = 21.0
-TABLE_HEADER_ROW = 11
-ITEM_START_ROW = 13
-# Offsets from the Total Amount row.
-SIGNATURE_BOTTOM_OFFSET = 8   # row that closes the Prepared By / Noted by box
-FIGURE_ROW_OFFSET = 10        # first row of the photo band
-FIGURE_BAND_ROWS = 20         # the photo is 20 rows tall
-CAPTION_ROW_OFFSET = 30       # caption row when a photo is present
+TABLE_HEADER_ROW = 10
+ITEM_START_ROW = 12
+# Offsets from the Total Amount row (reference: total on 27, box closes on 36).
+VAT_ROW_OFFSET = 1           # `VAT Included`
+SIGNATURE_BOTTOM_OFFSET = 9   # row that closes the Prepared By / Noted by box
+FIGURE_ROW_OFFSET = 11        # first row of the photo band (reference: row 38)
+# The reference `CORRECT FORMAT.xlsx` anchors the photo at column C on
+# total+11 and scales it to FIGURE_BOX (5010150×6448425 EMU = 5.48" × 7.05",
+# rows 38–71 → print area 73). Photos are fitted into that box at their true
+# aspect — never stretched, never upscaled — and the band height is rounded
+# up to whole default rows, which places the caption / print-area end.
+FIGURE_ANCHOR_COL = 2         # 0-based column C
+FIGURE_BOX = (5010150, 6448425)
+PX_EMU = 9525                 # one image pixel at 96 DPI
+ROW_EMU = 190500              # one default 15 pt row in EMU
+
+MONEY = Decimal("0.01")
 
 # Sub-lines this short that end in ':' are section headers ("Materials:"),
 # which the reference sheet renders bold; longer colon lines stay regular.
@@ -126,11 +139,16 @@ CAPTION_MIN_LINES = 2
 
 # Image anchors (EMU) and offsets, copied from the reference drawing XML.
 LETTERHEAD_EXT = (2436480, 813249)          # A1, 2.66" × 0.89" (3:1 document logo)
-FIGURE_EXT = (6781800, 3733800)             # A43, 7.42" × 4.08"
 SIGNATURE_PREPARED_EXT = (810791, 400873)   # over "Ms. Teng Donato"
 SIGNATURE_PREPARED_OFF = (142875, 161926)
 SIGNATURE_NOTED_EXT = (859467, 261731)      # over "Elmer E. Donato"
 SIGNATURE_NOTED_OFF = (62787, 186722)
+
+# On-screen annotation beside the total: light theme fill from the reference
+# (`solid theme:3 tint:0.7998901333658864`). Lives outside the print area.
+H_NOTE_FILL = PatternFill(
+    fill_type="solid", fgColor=Color(theme=3, tint=0.7998901333658864)
+)
 
 # ------------------------------------------------------------------ payload ---
 
@@ -162,13 +180,18 @@ class GeneralSheet:
     validity_terms: str | None = None
     figure_caption: str | None = None
     subtotal: Decimal = Decimal("0.00")
+    # The printed total is VAT-inclusive (subtotal × 1.12). `None` → computed
+    # here in Decimal so direct builders behave like the snapshot.
+    total_amount: Decimal | None = None
     lines: list[ExportLine] = field(default_factory=list)
     figure_png: bytes | None = None
-    # The house signature block is fixed: Teng Donato prepares, Elmer E.
-    # Donato (Manager) notes. Overridable for tests / future signers.
+    # The house signature block is fixed: Teng Donato prepares (Technical
+    # Sales Representative), Elmer E. Donato (Gen. Manager) notes. Overridable
+    # for tests / future signers.
     prepared_by_name: str = "Ms. Teng Donato"
+    prepared_by_position: str = "Technical Sales Representative"
     noted_by_name: str = "Elmer E. Donato"
-    noted_by_position: str = "Manager"
+    noted_by_position: str = "Gen. Manager"
 
 
 # -------------------------------------------------------------------- styles ---
@@ -178,7 +201,8 @@ F8 = Font(name="Calibri", size=8)
 F11 = Font(name="Calibri", size=11)
 F11_BOLD = Font(name="Calibri", size=11, bold=True)
 F12_BOLD = Font(name="Calibri", size=12, bold=True)
-F16_BOLD = Font(name="Calibri", size=16, bold=True)
+F_TITLE = Font(name="Arial Black", size=16, bold=True, color="FFFF0000")
+F_ARIAL_10 = Font(name="Arial", size=10)
 F_ARIAL_10_BOLD = Font(name="Arial", size=10, bold=True)   # D6
 F_TAHOMA_10_BOLD = Font(name="Tahoma", size=10, bold=True, color="FF222222")  # F9/F10
 
@@ -188,6 +212,7 @@ AL_CENTER_MID = Alignment(horizontal="center", vertical="center")
 AL_LEFT = Alignment(horizontal="left")
 AL_LEFT_MID = Alignment(horizontal="left", vertical="center")
 AL_MID = Alignment(vertical="center")
+AL_RIGHT = Alignment(horizontal="right")
 AL_RIGHT_MID_WRAP = Alignment(horizontal="right", vertical="center", wrap_text=True)
 AL_CAPTION = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
@@ -214,6 +239,7 @@ def _put(
     align: Alignment = AL_NONE,
     fmt: str | None = None,
     border: Border | None = None,
+    fill: PatternFill | None = None,
 ):
     """Write one cell with its complete style — font/alignment/border are always
     explicit so no workbook-default index can leak in."""
@@ -224,6 +250,8 @@ def _put(
     if fmt is not None:
         cell.number_format = fmt
     cell.border = border if border is not None else _b()
+    if fill is not None:
+        cell.fill = fill
     return cell
 
 
@@ -237,13 +265,39 @@ def _num(value: Decimal):
 
 def _date_text(value: date | None) -> str:
     d = value or date.today()
-    return f"{MONTH_ABBR[d.month - 1]} {d.day}, {d.year}"
+    return f"{MONTH_ABBR[d.month - 1]} {d.day:02d}, {d.year}"  # "Dec. 08, 2026"
 
 
 def _is_section_header(text: str) -> bool:
     """`Materials:` → bold; a long line ending in ':' stays regular."""
     stripped = text.strip()
     return stripped.endswith(":") and len(stripped) <= SECTION_HEADER_MAX
+
+
+def _address_lines(address: str | None) -> list[str]:
+    """The reference prints the client address on two rows (C6/C7).
+
+    Split a joined `A, B, C, D` address at the comma boundary nearest the
+    midpoint of the string — the same long-line-1 / short-line-2 balance the
+    reference uses. A one-part address stays on a single line.
+    """
+    text = (address or "").strip()
+    if not text:
+        return []
+    if "\n" in text:
+        return [line.strip() for line in text.split("\n") if line.strip()][:2]
+    parts = [part.strip() for part in text.split(",") if part.strip()]
+    if len(parts) < 2:
+        return [text]
+    total = len(", ".join(parts))
+    best_k, best_diff = 1, None
+    for k in range(1, len(parts)):
+        line1 = ", ".join(parts[:k])
+        diff = abs(2 * len(line1) - total)  # ×2 to stay in integers
+        if best_diff is None or diff <= best_diff:  # ties prefer the longer line 1
+            best_k, best_diff = k, diff
+    # line 1 keeps the trailing comma, exactly like the reference (C6 ends in ",")
+    return [", ".join(parts[:best_k]) + ",", ", ".join(parts[best_k:])]
 
 
 # ------------------------------------------------------------------- builder ---
@@ -272,10 +326,14 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     total_row = row + 1        # "Total Amount"
 
     has_figure = bool(data.figure_png)
+    figure_geom = _figure_geometry(data.figure_png) if has_figure else None
     figure_row = total_row + FIGURE_ROW_OFFSET if has_figure else None
+    band = figure_geom[2] if figure_geom else 0
     if data.figure_caption:
         caption_row = (
-            total_row + CAPTION_ROW_OFFSET if has_figure else total_row + FIGURE_ROW_OFFSET
+            total_row + FIGURE_ROW_OFFSET + band
+            if has_figure
+            else total_row + FIGURE_ROW_OFFSET
         )
     else:
         caption_row = None
@@ -284,7 +342,7 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     if caption_row is not None:
         last_row = caption_row
     elif figure_row is not None:
-        last_row = figure_row + FIGURE_BAND_ROWS - 1
+        last_row = figure_row + band + 1  # reference: photo ends 71, area 73
 
     # --- letterhead box (rows 1-3) ----------------------------------------
     for r in LETTERHEAD_ROWS:
@@ -298,37 +356,44 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     _put(ws, 3, 6, border=_b(right=True, bottom=True))
     ws.merge_cells("E1:F3")
 
-    # --- title (row 5) -----------------------------------------------------
+    # --- title (row 4) -----------------------------------------------------
     ws.row_dimensions[TITLE_ROW].height = TITLE_ROW_HEIGHT
-    _put(ws, TITLE_ROW, 1, "QUOTATION", font=F16_BOLD, align=AL_CENTER)
-    ws.merge_cells("A5:F5")
+    _put(ws, TITLE_ROW, 1, "QUOTATION", font=F_TITLE, align=AL_CENTER_MID)
+    ws.merge_cells(f"A{TITLE_ROW}:F{TITLE_ROW}")
 
-    # --- header block (rows 6-10) ------------------------------------------
-    _put(ws, 6, 1, "Customer:", border=_b(left=True, top=True))
-    _put(ws, 6, 2, border=_b(top=True))
-    _put(ws, 6, 3, data.client_name, font=F11_BOLD, border=_b(top=True))
-    _put(ws, 6, 4, font=F_ARIAL_10_BOLD, border=_b(top=True))
-    _put(ws, 6, 5, "Ref No:" + " " * 13, fmt=ACCOUNTING, border=_b(top=True))
-    _put(ws, 6, 6, ref, fmt=ACCOUNTING, border=_b(right=True, top=True))
+    # --- header block (rows 5-9) ------------------------------------------
+    address = _address_lines(data.client_address)
+    _put(ws, 5, 1, "Customer:", border=_b(left=True, top=True))
+    _put(ws, 5, 2, border=_b(top=True))
+    _put(ws, 5, 3, data.client_name, font=F11_BOLD, border=_b(top=True))
+    _put(ws, 5, 4, font=F_ARIAL_10_BOLD, border=_b(top=True))
+    _put(ws, 5, 5, "Ref No:" + " " * 13, fmt=ACCOUNTING, border=_b(top=True))
+    _put(ws, 5, 6, ref, fmt=ACCOUNTING, border=_b(right=True, top=True))
 
-    _put(ws, 7, 1, border=_b(left=True))
-    _put(ws, 7, 3, data.client_address)
-    _put(ws, 7, 5, "Date:", fmt=ACCOUNTING)
-    _put(ws, 7, 6, _date_text(data.issue_date), align=AL_LEFT, fmt=DATE_FMT,
+    _put(ws, 6, 1, border=_b(left=True))
+    _put(ws, 6, 3, address[0] if address else None)
+    _put(ws, 6, 4, font=F_ARIAL_10)  # reference styles the empty D6 in Arial 10
+    _put(ws, 6, 5, "Date:", fmt=ACCOUNTING)
+    _put(ws, 6, 6, _date_text(data.issue_date), align=AL_LEFT, fmt=DATE_FMT,
          border=_b(right=True))
 
-    _put(ws, 8, 1, border=_b(left=True))
-    _put(ws, 8, 6, align=AL_LEFT, fmt=DATE_FMT, border=_b(right=True))
+    _put(ws, 7, 1, border=_b(left=True))
+    _put(ws, 7, 3, address[1] if len(address) > 1 else None)
+    _put(ws, 7, 4, font=F_ARIAL_10)
+    _put(ws, 7, 5, fmt=ACCOUNTING)
+    _put(ws, 7, 6, align=AL_LEFT, fmt=DATE_FMT, border=_b(right=True))
 
-    _put(ws, 9, 1, "Attention:", border=_b(left=True))
-    _put(ws, 9, 3, data.client_attention, font=F11_BOLD)
+    _put(ws, 8, 1, "Attention:", border=_b(left=True))
+    _put(ws, 8, 3, data.client_attention, font=F11_BOLD)
+    _put(ws, 8, 6, font=F_TAHOMA_10_BOLD, align=AL_CENTER, border=_b(right=True))
+
+    # CC prints only when the quotation carries one — otherwise the row stays
+    # blank and bordered, exactly like the reference sheet.
+    _put(ws, 9, 1, "CC:" if data.client_cc else None, border=_b(left=True))
+    _put(ws, 9, 3, data.client_cc, font=F11_BOLD)
     _put(ws, 9, 6, font=F_TAHOMA_10_BOLD, align=AL_CENTER, border=_b(right=True))
 
-    _put(ws, 10, 1, "CC:", border=_b(left=True))
-    _put(ws, 10, 3, data.client_cc, font=F11_BOLD)
-    _put(ws, 10, 6, font=F_TAHOMA_10_BOLD, align=AL_CENTER, border=_b(right=True))
-
-    # --- table header (row 11) + spacer (row 12) ---------------------------
+    # --- table header (row 10) + spacer (row 11) ---------------------------
     headings = ("ITEM", "QTY", "UNIT", "PROJECT DESCRIPTION", "UNIT PRICE", "AMOUNT")
     for col, text in enumerate(headings, start=1):
         if col <= 5:
@@ -339,14 +404,15 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
         _put(ws, TABLE_HEADER_ROW, col, text, font=F11_BOLD, align=AL_CENTER,
              fmt=fmt, border=border)
 
-    _put(ws, 12, 1, font=F11_BOLD, align=AL_CENTER, border=_b(left=True))
-    _put(ws, 12, 2, font=F11_BOLD, align=AL_CENTER, border=_b(left=True, right=True))
-    _put(ws, 12, 3, font=F11_BOLD, align=AL_CENTER)  # C12 carries no border
-    _put(ws, 12, 4, font=F11_BOLD, align=AL_CENTER,
+    spacer = TABLE_HEADER_ROW + 1
+    _put(ws, spacer, 1, font=F11_BOLD, align=AL_CENTER, border=_b(left=True))
+    _put(ws, spacer, 2, font=F11_BOLD, align=AL_CENTER, border=_b(left=True, right=True))
+    _put(ws, spacer, 3, font=F11_BOLD, align=AL_CENTER)  # C11 carries no border
+    _put(ws, spacer, 4, font=F11_BOLD, align=AL_CENTER,
          border=_b(left=True, right=True, top=True))
-    _put(ws, 12, 5, font=F11_BOLD, align=AL_CENTER, fmt=ACCOUNTING,
+    _put(ws, spacer, 5, font=F11_BOLD, align=AL_CENTER, fmt=ACCOUNTING,
          border=_b(left=True, right=True))
-    _put(ws, 12, 6, font=F11_BOLD, align=AL_CENTER, fmt=ACCOUNTING,
+    _put(ws, spacer, 6, font=F11_BOLD, align=AL_CENTER, fmt=ACCOUNTING,
          border=_b(right=True, top=True))
 
     # --- item rows ---------------------------------------------------------
@@ -378,59 +444,63 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
                 font_d = F11_BOLD if _is_section_header(text) else F11
                 _sub_row(ws, start + offset, text, font_d=font_d)
 
-    # --- row closing the table box ----------------------------------------
-    _put(ws, closure_row, 1, font=F11, align=AL_CENTER_MID,
-         border=_b(left=True, right=True, bottom=True))
-    _put(ws, closure_row, 2, font=F11, align=AL_CENTER_MID,
-         border=_b(left=True, right=True, bottom=True))
-    _put(ws, closure_row, 3, font=F11, align=AL_CENTER_MID,
-         border=_b(left=True, bottom=True))
-    _put(ws, closure_row, 4, font=F11, align=AL_MID, fmt=ACCOUNTING,
-         border=_b(left=True, right=True, bottom=True))
-    _put(ws, closure_row, 5, fmt=ACCOUNTING,
-         border=_b(left=True, right=True, bottom=True))
-    _put(ws, closure_row, 6, fmt=ACCOUNTING, border=_b(right=True, bottom=True))
+    # --- row closing the table box (all six columns close) -----------------
+    for col in range(1, 7):
+        _put(ws, closure_row, col, font=F11, align=AL_CENTER_MID,
+             border=_b(left=True, right=True, bottom=True))
 
-    # --- Total Amount row ---------------------------------------------------
-    _put(ws, total_row, 1, border=_b(left=True, top=True, bottom=True))
-    _put(ws, total_row, 2, border=_b(top=True, bottom=True))
-    _put(ws, total_row, 3, border=_b(top=True, bottom=True))
-    _put(ws, total_row, 4, border=_b(top=True, bottom=True))
-    _put(ws, total_row, 5, "Total Amount", font=F11_BOLD, fmt=ACCOUNTING,
-         border=_b(top=True, bottom=True))
-    _put(ws, total_row, 6, _num(data.subtotal), font=F11_BOLD, fmt=PESO,
+    # --- Total Amount row = subtotal + 12% VAT -----------------------------
+    total_amount = data.total_amount
+    if total_amount is None:
+        total_amount = (data.subtotal * (Decimal("1") + service.VAT_RATE)).quantize(
+            MONEY, rounding=ROUND_HALF_UP
+        )
+    for col in range(1, 5):
+        _put(ws, total_row, col, font=F11, align=AL_CENTER_MID,
+             border=_b(left=True, right=True, bottom=True))
+    _put(ws, total_row, 5, "Total Amount", font=F11_BOLD, align=AL_RIGHT,
+         fmt=ACCOUNTING, border=_b(top=True, bottom=True))
+    _put(ws, total_row, 6, _num(total_amount), font=F11_BOLD, fmt=PESO,
          border=_b(left=True, right=True, top=True, bottom=True))
 
-    # --- terms (total+1 … total+3) ----------------------------------------
+    # --- `VAT Included` row (the printed total already carries 12%) --------
+    vat_row = total_row + VAT_ROW_OFFSET
+    for col in range(1, 5):
+        _put(ws, vat_row, col, align=AL_CENTER_MID,
+             border=_b(left=True, right=True, bottom=True))
+    _put(ws, vat_row, 5, font=F11_BOLD, align=AL_RIGHT, fmt=ACCOUNTING,
+         border=_b(top=True, bottom=True))
+    _put(ws, vat_row, 6, "VAT Included", font=F11_BOLD, align=AL_CENTER,
+         fmt=PESO, border=_b(left=True, right=True, top=True, bottom=True))
+
+    # --- terms (total+2 … total+4) ----------------------------------------
     terms = (
         ("Lead Time:", data.lead_time_text),
         ("Payment:", data.payment_terms),
         ("Validity:", data.validity_terms),
     )
-    for offset, (label, value) in enumerate(terms, start=1):
+    for offset, (label, value) in enumerate(terms, start=VAT_ROW_OFFSET + 1):
         r = total_row + offset
         _put(ws, r, 1, label, border=_b(left=True))
         _put(ws, r, 3, value, align=AL_LEFT_MID if label == "Validity:" else AL_NONE)
-        _put(ws, r, 6, "VAT Excluded" if offset == 1 else None,
-             align=AL_CENTER if offset == 1 else AL_NONE, fmt=ACCOUNTING,
-             border=_b(right=True))
+        _put(ws, r, 6, fmt=ACCOUNTING, border=_b(right=True))
 
-    # --- Prepared By / Noted by box (total+4 … total+8) --------------------
-    for offset in (4, 6):  # two empty rows inside the box
+    # --- Prepared By / Noted by box (total+5 … total+9) --------------------
+    for offset in (5, 7):  # two empty rows inside the box
         _put(ws, total_row + offset, 1, border=_b(left=True))
         _put(ws, total_row + offset, 6, fmt=ACCOUNTING, border=_b(right=True))
 
-    _put(ws, total_row + 5, 1, "Prepared By:", border=_b(left=True))
-    _put(ws, total_row + 5, 5, "Noted by:")
-    _put(ws, total_row + 5, 6, fmt=ACCOUNTING, border=_b(right=True))
+    _put(ws, total_row + 6, 1, "Prepared By:", border=_b(left=True))
+    _put(ws, total_row + 6, 5, "Noted by:")
+    _put(ws, total_row + 6, 6, fmt=ACCOUNTING, border=_b(right=True))
 
-    _put(ws, total_row + 7, 1, data.prepared_by_name, font=F11_BOLD,
+    _put(ws, total_row + 8, 1, data.prepared_by_name, font=F11_BOLD,
          border=_b(left=True))
-    _put(ws, total_row + 7, 5, data.noted_by_name, font=F11_BOLD)
-    _put(ws, total_row + 7, 6, fmt=ACCOUNTING, border=_b(right=True))
+    _put(ws, total_row + 8, 5, data.noted_by_name, font=F11_BOLD)
+    _put(ws, total_row + 8, 6, fmt=ACCOUNTING, border=_b(right=True))
 
     bottom = total_row + SIGNATURE_BOTTOM_OFFSET
-    _put(ws, bottom, 1, border=_b(left=True, bottom=True))
+    _put(ws, bottom, 1, data.prepared_by_position, border=_b(left=True, bottom=True))
     _put(ws, bottom, 2, border=_b(bottom=True))
     _put(ws, bottom, 3, border=_b(bottom=True))
     _put(ws, bottom, 4, border=_b(bottom=True))
@@ -438,8 +508,13 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     _put(ws, bottom, 6, fmt=ACCOUNTING, border=_b(right=True, bottom=True))
 
     # --- figure + caption ---------------------------------------------------
-    if figure_row is not None:
-        _add_picture(ws, _one_cell(0, figure_row - 1, 0, 0, FIGURE_EXT), data.figure_png)
+    if figure_row is not None and figure_geom is not None:
+        cx, cy, _ = figure_geom
+        _add_picture(
+            ws,
+            _one_cell(FIGURE_ANCHOR_COL, figure_row - 1, 0, 0, (cx, cy)),
+            data.figure_png,
+        )
     if caption_row is not None:
         _write_caption(ws, caption_row, data.figure_caption or "")
 
@@ -447,17 +522,19 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     _add_picture(ws, _one_cell(0, 0, 0, 0, LETTERHEAD_EXT), _asset(LETTERHEAD))
     _add_picture(
         ws,
-        _one_cell(0, total_row + 4, *SIGNATURE_PREPARED_OFF, SIGNATURE_PREPARED_EXT),
+        _one_cell(0, total_row + 5, *SIGNATURE_PREPARED_OFF, SIGNATURE_PREPARED_EXT),
         _asset(SIGNATURE_PREPARED),
     )
     _add_picture(
         ws,
-        _one_cell(4, total_row + 4, *SIGNATURE_NOTED_OFF, SIGNATURE_NOTED_EXT),
+        _one_cell(4, total_row + 5, *SIGNATURE_NOTED_OFF, SIGNATURE_NOTED_EXT),
         _asset(SIGNATURE_NOTED),
     )
 
-    # --- on-screen caption (outside the print area, like the reference) -----
-    _put(ws, 4, 8, f"{ref} {data.subject}".strip(), font=F11)
+    # --- on-screen annotation (outside the print area, like the reference) --
+    # Sits beside the first terms row: reference H29 with the total on 27.
+    _put(ws, total_row + VAT_ROW_OFFSET + 1, 8, f"{data.subject.upper()} - Materials",
+         font=F11_BOLD, align=AL_LEFT, fmt=ACCOUNTING, fill=H_NOTE_FILL)
 
     # --- page setup ---------------------------------------------------------
     ws.sheet_format.baseColWidth = BASE_COL_WIDTH
@@ -505,6 +582,28 @@ def _write_caption(ws, row: int, caption: str) -> None:
 
 
 # -------------------------------------------------------------------- images ---
+
+
+def _figure_geometry(payload: bytes) -> tuple[int, int, int]:
+    """Fit the photo into `FIGURE_BOX` → `(cx, cy, band_rows)`.
+
+    The photo keeps its true aspect (the reference itself stretches its
+    1444×2048 shot into a 0.777 box — we don't), is never upscaled past
+    96 DPI, and its height is rounded up to whole 15 pt rows so the caption
+    and print area can be placed without overlapping the image.
+    """
+    width = height = 0
+    try:
+        probe = XLImage(io.BytesIO(payload))
+        width, height = probe.width or 0, probe.height or 0
+    except Exception:  # noqa: BLE001 — unreadable image → reference-sized box
+        width = height = 0
+    if not width or not height:
+        cx, cy = FIGURE_BOX
+        return cx, cy, ceil(cy / ROW_EMU)
+    scale = min(PX_EMU, FIGURE_BOX[0] / width, FIGURE_BOX[1] / height)
+    cx, cy = round(width * scale), round(height * scale)
+    return cx, cy, ceil(cy / ROW_EMU)
 
 
 def _asset(path: Path) -> bytes | None:
@@ -609,6 +708,7 @@ async def _sheet_data(session: AsyncSession, quotation) -> GeneralSheet:
         validity_terms=quotation.validity_terms,
         figure_caption=quotation.figure_caption,
         subtotal=quotation.subtotal,
+        total_amount=quotation.total_amount,
         lines=[
             ExportLine(
                 line_no=item.line_no,
