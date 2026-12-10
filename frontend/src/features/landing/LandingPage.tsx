@@ -401,9 +401,16 @@ function Nav({
                   type="button"
                   onClick={() => jumpTo(item.id)}
                   aria-current={active ? 'location' : undefined}
-                  className="relative rounded-full px-3 py-1.5 text-sm font-medium text-white/65 transition hover:bg-white/[0.06] hover:text-white"
+                  className={`relative rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-white/12 font-semibold text-white ring-1 ring-white/20'
+                      : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
+                  }`}
                 >
-                  {item.label}
+                  <span className="flex items-center gap-1.5">
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />}
+                    {item.label}
+                  </span>
                 </button>
               )
             })}
@@ -446,16 +453,24 @@ function Nav({
       {mobileOpen && (
         <div className="border-t border-white/10 bg-[#0e0f12]/95 px-5 py-3 md:hidden">
           <div className="flex flex-wrap gap-2">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => jumpTo(item.id)}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/75 transition hover:bg-white/10 hover:text-white"
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const active = activeSection === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpTo(item.id)}
+                  aria-current={active ? 'location' : undefined}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#b3141b] text-white'
+                      : 'border border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
