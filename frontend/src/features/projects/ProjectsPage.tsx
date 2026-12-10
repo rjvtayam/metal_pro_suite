@@ -326,6 +326,14 @@ export function ProjectsPage() {
   )
 }
 
+/** "102 North Science Ave., Biñan, Laguna" — the client's stored address. */
+function clientAddress(c: ClientOut | undefined): string {
+  if (!c) return ''
+  return [c.address_line1, c.address_line2, c.city, c.region, c.postal_code]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function ProjectForm({
   initialClientId,
   clients,
@@ -341,14 +349,31 @@ function ProjectForm({
   submitting: boolean
   error: string | null
 }) {
+  // Site location defaults to the selected client's address. We remember the
+  // last auto-filled value: while the field still holds it (or is empty), a
+  // client change refreshes it — anything typed by hand is left alone.
+  const initialLocation = initialClientId
+    ? clientAddress(clients.find((c) => c.id === initialClientId))
+    : ''
+  const autoLocationRef = useRef(initialLocation)
   const [values, setValues] = useState({
     client_id: initialClientId ?? '',
     subject: '',
-    location: '',
+    location: initialLocation,
     po_number: '',
     network_no: '',
     notes: '',
   })
+
+  function changeClient(clientId: string) {
+    const next = clientAddress(clients.find((c) => c.id === clientId))
+    // Decide here (event handler), not inside the updater: React re-runs
+    // updaters during render, after the ref below already holds `next`.
+    const stillAuto = values.location === '' || values.location === autoLocationRef.current
+    const location = stillAuto ? next : values.location
+    setValues((v) => ({ ...v, client_id: clientId, location }))
+    autoLocationRef.current = next
+  }
 
   // --- display picture: pick → instant local preview → upload → media id ---
   const uploadMutation = useUploadMediaApiV1MediaPost()
@@ -421,7 +446,7 @@ function ProjectForm({
           <select
             className={inputClass}
             value={values.client_id}
-            onChange={(e) => setValues((v) => ({ ...v, client_id: e.target.value }))}
+            onChange={(e) => changeClient(e.target.value)}
             required
           >
             <option value="">Select client…</option>
@@ -451,6 +476,9 @@ function ProjectForm({
             onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
             placeholder="City, facility, or building"
           />
+          <span className="mt-1 block text-[11px] text-steel">
+            Prefills from the client&rsquo;s address — edit as needed
+          </span>
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="PO number">
