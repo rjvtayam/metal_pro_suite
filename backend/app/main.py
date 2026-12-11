@@ -31,6 +31,7 @@ from app.modules.warranty_acceptance.router import router as wac_router
 from app.shared.audit_router import router as audit_router
 from app.shared.events import event_bus
 from app.shared.events import router as events_router
+from app.shared.pdf import close_browser
 
 
 @asynccontextmanager
@@ -39,6 +40,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        await close_browser()
         await event_bus.stop()
         await dispose_engine()
 

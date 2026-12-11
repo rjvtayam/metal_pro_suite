@@ -10,12 +10,19 @@ the letterhead image is inlined as a data URI so rendering needs no network.
 Document-specific context is built by each module's `build_pdf_context()`.
 """
 
+import asyncio
+from contextlib import suppress
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 _LETTERHEAD = TEMPLATES_DIR / "mpro_document_logo.png"
+
+# Warm browser pool (see _get_browser): one Chromium shared by all renders.
+_pw = None  # playwright driver, started lazily
+_browser = None  # shared Browser, relaunched if it disconnects
+_lock: asyncio.Lock | None = None  # created on first use (event-loop bound)
 
 # Paper geometry per template (mirrors the samples' @page rules).
 _LANDSCAPE = {"coc.html", "billing.html"}
@@ -95,28 +102,68 @@ def render_pdf_sync(template_name: str, context: dict) -> bytes:
             browser.close()
 
 
-async def render_pdf(template_name: str, context: dict) -> bytes:
-    """Render a server-side HTML template to PDF bytes."""
-    try:
-        from playwright.async_api import async_playwright
-    except ImportError as exc:
-        raise RuntimeError(
-            "playwright is not installed — pip install playwright "
-            "&& playwright install chromium"
-        ) from exc
+async def _get_browser():
+    """Return the shared Chromium, launching it on first use (or after a crash).
 
+    Spawning a fresh browser per render costs ~170 ms (process start + AV scan
+    of the binary); reusing one keeps every later document at page+PDF (~60 ms).
+    """
+    global _pw, _browser, _lock
+    if _lock is None:
+        _lock = asyncio.Lock()
+    async with _lock:
+        if _browser is not None and _browser.is_connected():
+            return _browser
+        if _pw is None:
+            try:
+                from playwright.async_api import async_playwright
+            except ImportError as exc:
+                raise RuntimeError(
+                    "playwright is not installed — pip install playwright "
+                    "&& playwright install chromium"
+                ) from exc
+            _pw = await async_playwright().start()
+        _browser = await _pw.chromium.launch()
+        return _browser
+
+
+async def close_browser() -> None:
+    """Shut the warm browser down — called from the FastAPI lifespan."""
+    global _pw, _browser
+    if _lock is None:
+        return
+    async with _lock:
+        if _browser is not None:
+            with suppress(Exception):
+                await _browser.close()
+            _browser = None
+        if _pw is not None:
+            with suppress(Exception):
+                await _pw.stop()
+            _pw = None
+
+
+async def render_pdf(template_name: str, context: dict) -> bytes:
+    """Render a server-side HTML template to PDF bytes (warm browser)."""
     html = _render(template_name, context)
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
+    last_error: Exception | None = None
+    # One retry: a browser that died between renders relaunches on the next try
+    # instead of surfacing a 500 to the user.
+    for _attempt in range(2):
+        browser = await _get_browser()
+        page = await browser.new_page()
         try:
-            page = await browser.new_page()
             await page.set_content(html, wait_until="load")
             return await page.pdf(
                 print_background=True,
                 prefer_css_page_size=True,
             )
+        except Exception as exc:  # transient failure — retried once, then raised
+            last_error = exc
         finally:
-            await browser.close()
+            with suppress(Exception):
+                await page.close()
+    raise last_error  # type: ignore[misc]
 
 
 def is_landscape(template_name: str) -> bool:

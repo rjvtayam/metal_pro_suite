@@ -71,7 +71,21 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshInFlight
 }
 
-async function fetchWithRefresh(input: string, init?: RequestInit, skipAuthRedirect = false): Promise<Response> {
+/**
+ * Routes that must NOT trigger a silent refresh: a failed login has to surface
+ * its 401, and refreshing against /auth/refresh would be circular. Everything
+ * else — including /auth/me — refreshes first, so a page reload after the
+ * 15-minute access-token expiry recovers the session instead of bouncing.
+ */
+function skipRefreshFor(path: string): boolean {
+  return path.startsWith('/auth/login') || path.startsWith('/auth/refresh')
+}
+
+async function fetchWithRefresh(
+  input: string,
+  init?: RequestInit,
+  skipRefresh = false,
+): Promise<Response> {
   const token = localStorage.getItem(ACCESS_KEY)
   const doFetch = (tok: string | null) =>
     fetch(input, {
@@ -83,7 +97,7 @@ async function fetchWithRefresh(input: string, init?: RequestInit, skipAuthRedir
     })
 
   let res = await doFetch(token)
-  if (res.status === 401 && !skipAuthRedirect) {
+  if (res.status === 401 && !skipRefresh) {
     const nextToken = await refreshAccessToken()
     if (nextToken) {
       res = await doFetch(nextToken)
@@ -103,7 +117,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         ...init?.headers,
       },
     },
-    isAuthRoute,
+    skipRefreshFor(path),
   )
 
   if (res.status === 401 && !isAuthRoute) {
@@ -142,7 +156,7 @@ export const api = {
    */
   download: async (path: string, filename: string): Promise<void> => {
     const isAuthRoute = path.startsWith('/auth/')
-    const res = await fetchWithRefresh(`/api/v1${path}`, undefined, isAuthRoute)
+    const res = await fetchWithRefresh(`/api/v1${path}`, undefined, skipRefreshFor(path))
     if (res.status === 401 && !isAuthRoute) {
       redirectToLogin()
       throw new ApiError('unauthorized', 'Session expired — please sign in again.', 401)

@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     version: str = "0.1.0"
     env: str = "dev"
     debug: bool = True
+    # Echo every SQL statement to the log. Off by default: it floods the console
+    # on each request (Windows terminals render those writes slowly) and adds
+    # per-query latency. Set DB_ECHO=true when debugging a query.
+    db_echo: bool = False
     log_level: str = "INFO"
     api_prefix: str = "/api/v1"
     allowed_origins: list[str] = ["http://localhost:5173"]

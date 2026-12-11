@@ -25,7 +25,7 @@ class Base(DeclarativeBase):
 
 engine = create_async_engine(
     settings.database_url,
-    echo=settings.debug,
+    echo=settings.db_echo,
     pool_pre_ping=True,
     connect_args={"statement_cache_size": 0, "prepared_statement_cache_size": 0}
     if settings.database_url.startswith("postgresql")
