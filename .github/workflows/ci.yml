@@ -1,0 +1,115 @@
+name: CI
+
+# Every push to main and every pull request must pass the same checks a
+# developer runs locally (CONTRIBUTING.md § Verify): lint, migrations,
+# backend suite with a coverage floor, frontend types/lint/tests/build.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: metalpro
+          POSTGRES_PASSWORD: metalpro
+          POSTGRES_DB: metalpro_suite
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U metalpro -d metalpro_suite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      # Matches backend/.env.example. The suite rolls its own transactions back,
+      # so the service database only needs to exist and be migrated.
+      ENV: dev
+      DATABASE_URL: postgresql+asyncpg://metalpro:metalpro@localhost:5432/metalpro_suite
+      JWT_SECRET: ci-only-secret-not-used-outside-ci
+      # Deterministic: no Redis service, so the event bus runs in-process.
+      REDIS_URL: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install dependencies
+        # The `pdf` extra installs the Playwright package only — no browser
+        # download. Template render tests skip themselves when Chromium is
+        # absent; the PDF pool tests use a fake Playwright.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,pdf]"
+
+      - name: Apply migrations
+        run: alembic upgrade head
+
+      - name: Check models and migrations agree
+        run: alembic check
+
+      - name: Lint
+        run: ruff check app tests
+
+      - name: Test
+        # The floor is 2 points below the current suite so an unrelated
+        # refactor cannot flake the build, while a real regression still fails.
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=90 -q
+
+  frontend:
+    name: frontend (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        # .npmrc sets legacy-peer-deps (openapi-typescript peers on TS 5.x while
+        # the app compiles with TS 7) — `npm ci` honours it.
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Test
+        run: npm test

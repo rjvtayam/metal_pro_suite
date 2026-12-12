@@ -1,0 +1,47 @@
+# Fast local feedback before a commit. CI (.github/workflows/ci.yml) runs the
+# full gate, including coverage and the frontend build.
+# Install once:  pip install pre-commit  &&  pre-commit install
+#
+# Note: `ruff format --check` is intentionally not enforced yet — the repo
+# predates the formatter (33 files differ). Reformat once as a standalone
+# commit, then add the hook.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^backend/
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: \.(md|snap)$
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+
+  - repo: local
+    hooks:
+      - id: oxlint
+        name: oxlint (frontend)
+        entry: npm --prefix frontend run lint --
+        language: system
+        files: ^frontend/src/.*\.(ts|tsx)$
+        pass_filenames: false
+
+      - id: tsc
+        name: tsc -b (frontend typecheck)
+        entry: npm --prefix frontend exec -- tsc -b
+        language: system
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false
+
+      - id: vitest
+        name: vitest run (frontend)
+        entry: npm --prefix frontend test
+        language: system
+        files: ^frontend/src/.*\.(ts|tsx)$
+        pass_filenames: false
