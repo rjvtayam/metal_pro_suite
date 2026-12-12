@@ -16,12 +16,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, ImmutableDocumentError, NotFoundError
 from app.modules.bom.models import Bom, BomItem, BomStatus
 from app.modules.bom.schemas import BomCreate, BomItemIn
+from app.modules.projects.models import Project
 from app.modules.projects.service import get_project
 from app.shared import audit
 from app.shared.events import queue_event
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 
 MONEY = Decimal("0.01")
 
@@ -118,6 +125,7 @@ async def list_boms(
         stmt = stmt.where(Bom.project_id == project_id)
     if status:
         stmt = stmt.where(Bom.status == status)
+    stmt = stmt.where(Bom.deleted_at.is_(None))
     return list((await session.execute(stmt)).scalars())
 
 
@@ -127,7 +135,7 @@ async def count_boms(
     project_id: uuid.UUID | None = None,
     status: str | None = None,
 ) -> int:
-    stmt = select(func.count(Bom.id))
+    stmt = select(func.count(Bom.id)).where(Bom.deleted_at.is_(None))
     if project_id:
         stmt = stmt.where(Bom.project_id == project_id)
     if status:
@@ -136,7 +144,9 @@ async def count_boms(
 
 
 async def get_bom(session: AsyncSession, bom_id: uuid.UUID) -> Bom:
-    stmt = select(Bom).where(Bom.id == bom_id).options(selectinload(Bom.items))
+    stmt = select(Bom).where(Bom.id == bom_id, Bom.deleted_at.is_(None)).options(
+        selectinload(Bom.items)
+    )
     bom = (await session.execute(stmt)).scalar_one_or_none()
     if bom is None:
         raise NotFoundError(f"BOM {bom_id} not found")
@@ -224,4 +234,41 @@ async def transition_status(
         project_id=bom.project_id,
     )
     await session.flush()
+    return bom
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+
+
+async def soft_delete_bom(session: AsyncSession, bom_id: uuid.UUID, *, actor_id=None) -> None:
+    """Move to the bin. D1/D2: draft BOMs only — released/superseded are
+    part of the fabrication record and stay on the status flow."""
+    bom = await get_bom(session, bom_id)
+    if bom.status != BomStatus.DRAFT:
+        raise ImmutableDocumentError(
+            "Only draft BOMs can be moved to the bin — released/superseded "
+            "BOMs are part of the fabrication record."
+        )
+    await soft_delete_record(
+        session,
+        obj=bom,
+        entity="bom",
+        actor_id=actor_id,
+        project_id=bom.project_id,
+        diff={"version": bom.version, "bom_type": str(bom.bom_type)},
+    )
+
+
+async def restore_bom(session: AsyncSession, bom_id: uuid.UUID, *, actor_id=None) -> Bom:
+    """Retrieve from the bin. D4: the project must be live first."""
+    bom = await fetch_for_restore(session, Bom, bom_id, label="BOM")
+    await ensure_parent_live(session, Project, bom.project_id, label="Project")
+    await restore_record(
+        session,
+        obj=bom,
+        entity="bom",
+        actor_id=actor_id,
+        project_id=bom.project_id,
+        diff={"version": bom.version, "bom_type": str(bom.bom_type)},
+    )
     return bom

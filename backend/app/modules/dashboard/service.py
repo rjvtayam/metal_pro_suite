@@ -197,21 +197,25 @@ async def get_summary(
         session,
         Bom,
         Bom.status == BomStatus.RELEASED,
+        Bom.deleted_at.is_(None),
     )
     coc_total, coc_done = await _count_pair(
         session,
         CocCertificate,
         CocCertificate.status == CertificateStatus.SIGNED,
+        CocCertificate.deleted_at.is_(None),
     )
     wac_total, wac_done = await _count_pair(
         session,
         WacCertificate,
         WacCertificate.status == WacStatus.SIGNED,
+        WacCertificate.deleted_at.is_(None),
     )
     bill_total, bill_done = await _count_pair(
         session,
         Billing,
         Billing.status == BillingStatus.APPROVED,
+        Billing.deleted_at.is_(None),
     )
 
     draft_quotations = int(
@@ -224,7 +228,7 @@ async def get_summary(
             )
         ).scalar_one()
     )
-    bill_by_status = await _status_counts(session, Billing)
+    bill_by_status = await _status_counts(session, Billing, Billing.deleted_at.is_(None))
     issued_billings = bill_by_status.get(BillingStatus.ISSUED, 0)
     live_billings = issued_billings + bill_by_status.get(BillingStatus.APPROVED, 0)
 
@@ -344,8 +348,12 @@ async def get_summary(
     action_queue = [item for _, item in queue_items[:8]]
 
     # 5. Certificates & Warranty watch.
-    coc_by_status = await _status_counts(session, CocCertificate)
-    wac_by_status = await _status_counts(session, WacCertificate)
+    coc_by_status = await _status_counts(
+        session, CocCertificate, CocCertificate.deleted_at.is_(None)
+    )
+    wac_by_status = await _status_counts(
+        session, WacCertificate, WacCertificate.deleted_at.is_(None)
+    )
 
     active_warranties = int(
         (
@@ -431,10 +439,18 @@ async def get_summary(
     quot_days = await _created_dates(
         session, Quotation, since_utc, tz_delta, Quotation.deleted_at.is_(None)
     )
-    bom_days = await _created_dates(session, Bom, since_utc, tz_delta)
-    coc_days = await _created_dates(session, CocCertificate, since_utc, tz_delta)
-    wac_days = await _created_dates(session, WacCertificate, since_utc, tz_delta)
-    bill_days = await _created_dates(session, Billing, since_utc, tz_delta)
+    bom_days = await _created_dates(
+        session, Bom, since_utc, tz_delta, Bom.deleted_at.is_(None)
+    )
+    coc_days = await _created_dates(
+        session, CocCertificate, since_utc, tz_delta, CocCertificate.deleted_at.is_(None)
+    )
+    wac_days = await _created_dates(
+        session, WacCertificate, since_utc, tz_delta, WacCertificate.deleted_at.is_(None)
+    )
+    bill_days = await _created_dates(
+        session, Billing, since_utc, tz_delta, Billing.deleted_at.is_(None)
+    )
     pay_days = await _created_dates(session, Payment, since_utc, tz_delta)
 
     def _bucket(dates_list: list[str], target: list[str]) -> list[int]:
@@ -483,6 +499,7 @@ async def get_summary(
             .join(Billing, Billing.id == Payment.billing_id)
             .where(
                 Billing.status != BillingStatus.VOID,
+                Billing.deleted_at.is_(None),
                 Payment.payment_date >= window_start_date,
                 Payment.payment_date <= local_today,
             )
@@ -506,7 +523,10 @@ async def get_summary(
         await session.execute(
             select(Payment.method, func.coalesce(func.sum(Payment.amount), 0))
             .join(Billing, Billing.id == Payment.billing_id)
-            .where(Billing.status != BillingStatus.VOID)
+            .where(
+                Billing.status != BillingStatus.VOID,
+                Billing.deleted_at.is_(None),
+            )
             .group_by(Payment.method)
         )
     ).all()
@@ -540,12 +560,14 @@ async def get_summary(
     quot_type_counts = {str(qt): int(cnt or 0) for qt, cnt, _ in quot_type_rows}
     quot_type_totals = {str(qt): _q2(amt) for qt, _, amt in quot_type_rows}
 
-    bom_status_raw = await _status_counts(session, Bom)
+    bom_status_raw = await _status_counts(session, Bom, Bom.deleted_at.is_(None))
     bom_by_status = {str(st): bom_status_raw.get(str(st), 0) for st in BomStatus}
 
     bom_type_rows = (
         await session.execute(
-            select(Bom.bom_type, func.count(Bom.id)).group_by(Bom.bom_type)
+            select(Bom.bom_type, func.count(Bom.id))
+            .where(Bom.deleted_at.is_(None))
+            .group_by(Bom.bom_type)
         )
     ).all()
     bom_type_counts = {str(bt): int(cnt or 0) for bt, cnt in bom_type_rows}

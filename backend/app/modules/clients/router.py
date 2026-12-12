@@ -106,3 +106,13 @@ async def delete_client(
     _: object = Depends(require("client.write")),
 ):
     await service.soft_delete_client(session, client_id, actor_id=_actor_id(request))
+
+
+@router.post("/{client_id}/restore", response_model=ClientOut)
+async def restore_client(
+    client_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("client.write")),
+):
+    return await service.restore_client(session, client_id, actor_id=_actor_id(request))

@@ -9,12 +9,12 @@ import uuid
 from datetime import date
 from enum import StrEnum
 
-from sqlalchemy import Date, ForeignKey, String, Text
+from sqlalchemy import Date, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
-from app.shared.base import TimestampMixin, UUIDPkMixin
+from app.shared.base import SoftDeleteMixin, TimestampMixin, UUIDPkMixin
 
 
 class WacStatus(StrEnum):
@@ -24,8 +24,17 @@ class WacStatus(StrEnum):
     VOID = "void"
 
 
-class WacCertificate(Base, UUIDPkMixin, TimestampMixin):
+class WacCertificate(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "wac_certificates"
+    __table_args__ = (
+        # Bin scans: WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC.
+        # Issued/signed rows are never soft-deleted (D2) — only drafts land here.
+        Index(
+            "idx_wac_certificates_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
+    )
 
     wac_no: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     project_id: Mapped[uuid.UUID] = mapped_column(

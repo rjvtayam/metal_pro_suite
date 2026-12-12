@@ -122,6 +122,26 @@ async def void_wac(
     return await service.void_wac(session, wac_id, payload.reason, actor_id=_actor_id(request))
 
 
+@router.delete("/{wac_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_wac(
+    wac_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("certificate.write")),
+):
+    await service.soft_delete_wac(session, wac_id, actor_id=_actor_id(request))
+
+
+@router.post("/{wac_id}/restore", response_model=WacOut)
+async def restore_wac(
+    wac_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("certificate.write")),
+):
+    return await service.restore_wac(session, wac_id, actor_id=_actor_id(request))
+
+
 @router.get("/{wac_id}/pdf")
 async def wac_pdf(
     wac_id: uuid.UUID,

@@ -49,6 +49,12 @@ from app.modules.quotations.models import Quotation, QuotationItem, QuotationSta
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, project_scope
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 
 MONEY = Decimal("0.01")
 VAT_DIVISOR = Decimal("1.12")
@@ -225,6 +231,7 @@ async def create_billing(
                     Billing.project_id == project.id,
                     Billing.billing_type == payload.billing_type,
                     Billing.status != BillingStatus.VOID,
+                    Billing.deleted_at.is_(None),  # a binned draft must not block a new one
                 )
             )
         ).scalars().first()
@@ -610,7 +617,7 @@ async def record_payment(
 async def get_billing(session: AsyncSession, billing_id: UUID) -> Billing:
     stmt = (
         select(Billing)
-        .where(Billing.id == billing_id)
+        .where(Billing.id == billing_id, Billing.deleted_at.is_(None))
         .options(selectinload(Billing.items), selectinload(Billing.payments))
     )
     billing = (await session.execute(stmt)).scalar_one_or_none()
@@ -630,6 +637,7 @@ async def list_billings(
 ) -> list[Billing]:
     stmt = (
         select(Billing)
+        .where(Billing.deleted_at.is_(None))
         .options(selectinload(Billing.items), selectinload(Billing.payments))
         .order_by(Billing.billing_date.desc(), Billing.created_at.desc())
         .offset(max(offset, 0))
@@ -651,7 +659,7 @@ async def count_billings(
     billing_type: str | None = None,
     status_filter: str | None = None,
 ) -> int:
-    stmt = select(func.count(Billing.id))
+    stmt = select(func.count(Billing.id)).where(Billing.deleted_at.is_(None))
     if project_id:
         stmt = stmt.where(Billing.project_id == project_id)
     if billing_type:
@@ -693,6 +701,7 @@ async def ar_ledger(session: AsyncSession) -> list[LedgerRow]:
             .join(Payment, Payment.billing_id == Billing.id)
             .where(
                 Billing.status != BillingStatus.VOID,
+                Billing.deleted_at.is_(None),
                 Billing.project_id.in_(project_ids),
             )
             .group_by(Billing.project_id)
@@ -726,6 +735,43 @@ def _require_draft(billing: Billing) -> None:
     raise ImmutableDocumentError(
         "Issued/approved billings are immutable — void and recreate instead."
     )
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+
+
+async def soft_delete_billing(
+    session: AsyncSession, billing_id: UUID, *, actor_id=None
+) -> None:
+    """Move to the bin. D1/D2: draft billings only — issued/approved/void are
+    financial records; their mistake-recovery path is the void flow."""
+    billing = await get_billing(session, billing_id)
+    _require_draft(billing)
+    await soft_delete_record(
+        session,
+        obj=billing,
+        entity="billing",
+        actor_id=actor_id,
+        project_id=billing.project_id,
+        diff={"billing_no": billing.billing_no, "status": str(billing.status)},
+    )
+
+
+async def restore_billing(
+    session: AsyncSession, billing_id: UUID, *, actor_id=None
+) -> Billing:
+    """Retrieve from the bin. D4: the project must be live first."""
+    billing = await fetch_for_restore(session, Billing, billing_id, label="Billing")
+    await ensure_parent_live(session, Project, billing.project_id, label="Project")
+    await restore_record(
+        session,
+        obj=billing,
+        entity="billing",
+        actor_id=actor_id,
+        project_id=billing.project_id,
+        diff={"billing_no": billing.billing_no, "status": str(billing.status)},
+    )
+    return billing
 
 
 _TITLE_BY_TYPE = {

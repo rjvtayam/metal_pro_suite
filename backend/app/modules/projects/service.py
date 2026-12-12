@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
@@ -31,6 +31,12 @@ from app.modules.warranty_acceptance.models import WacCertificate, WacStatus
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 from app.shared.storage_models import Media, MediaKind
 
 # Allowed lifecycle transitions (Option 1)
@@ -372,6 +378,7 @@ async def get_project_overview(
             .where(
                 Billing.project_id == project.id,
                 Billing.status != BillingStatus.VOID,
+                Billing.deleted_at.is_(None),
             )
         )
     ).scalar_one()
@@ -405,7 +412,7 @@ async def get_project_overview(
             select(
                 func.count(Bom.id),
                 func.coalesce(func.sum(case((Bom.status == BomStatus.RELEASED, 1), else_=0)), 0),
-            ).where(Bom.project_id == project.id)
+            ).where(Bom.project_id == project.id, Bom.deleted_at.is_(None))
         )
     ).one()
 
@@ -417,7 +424,10 @@ async def get_project_overview(
                     func.sum(case((CocCertificate.status == CertificateStatus.SIGNED, 1), else_=0)),
                     0,
                 ),
-            ).where(CocCertificate.project_id == project.id)
+            ).where(
+                CocCertificate.project_id == project.id,
+                CocCertificate.deleted_at.is_(None),
+            )
         )
     ).one()
 
@@ -429,7 +439,10 @@ async def get_project_overview(
                     func.sum(case((WacCertificate.status == WacStatus.SIGNED, 1), else_=0)),
                     0,
                 ),
-            ).where(WacCertificate.project_id == project.id)
+            ).where(
+                WacCertificate.project_id == project.id,
+                WacCertificate.deleted_at.is_(None),
+            )
         )
     ).one()
 
@@ -441,7 +454,11 @@ async def get_project_overview(
                     func.sum(case((Billing.status == BillingStatus.APPROVED, 1), else_=0)),
                     0,
                 ),
-            ).where(Billing.project_id == project.id, Billing.status != BillingStatus.VOID)
+            ).where(
+                Billing.project_id == project.id,
+                Billing.status != BillingStatus.VOID,
+                Billing.deleted_at.is_(None),
+            )
         )
     ).one()
 
@@ -464,3 +481,121 @@ async def get_project_overview(
         billings_count=int(billings_count or 0),
         approved_billings_count=int(approved_billings_count or 0),
     )
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+# D3: children are stamped with ONE shared timestamp so restore brings back
+# exactly this tree; a child deleted independently keeps its own stamp.
+
+_PROJECT_CHILD_MODELS = (Quotation, Bom, CocCertificate, WacCertificate, Billing)
+
+
+async def soft_delete_project(
+    session: AsyncSession, project_id: uuid.UUID, *, actor_id=None
+) -> None:
+    """Move to the bin. D2: blocked while the project carries issued money or
+    issued/signed certificates — those stay on the void flow."""
+    project = await get_project(session, project_id)
+
+    live_billings = int(
+        (
+            await session.execute(
+                select(func.count(Billing.id)).where(
+                    Billing.project_id == project.id,
+                    Billing.status.in_([BillingStatus.ISSUED, BillingStatus.APPROVED]),
+                )
+            )
+        ).scalar_one()
+    )
+    if live_billings:
+        raise ConflictError(
+            "Project has issued/approved billings — void them before moving "
+            "the project to the bin."
+        )
+
+    locked_certs = 0
+    for model, statuses in (
+        (CocCertificate, [CertificateStatus.ISSUED, CertificateStatus.SIGNED]),
+        (WacCertificate, [WacStatus.ISSUED, WacStatus.SIGNED]),
+    ):
+        locked_certs += int(
+            (
+                await session.execute(
+                    select(func.count(model.id)).where(
+                        model.project_id == project.id, model.status.in_(statuses)
+                    )
+                )
+            ).scalar_one()
+        )
+    if locked_certs:
+        raise ConflictError(
+            "Project has issued/signed certificates — void them before moving "
+            "the project to the bin."
+        )
+
+    stamp = await soft_delete_record(
+        session,
+        obj=project,
+        entity="project",
+        actor_id=actor_id,
+        diff={"project_code": project.project_code},
+    )
+
+    cascade = 0
+    for model in _PROJECT_CHILD_MODELS:
+        result = await session.execute(
+            update(model)
+            .where(model.project_id == project.id, model.deleted_at.is_(None))
+            .values(deleted_at=stamp)
+        )
+        cascade += int(result.rowcount or 0)
+    if cascade:
+        await audit.record(
+            session,
+            actor_id=actor_id,
+            action="project.cascade_deleted",
+            entity="project",
+            entity_id=project.id,
+            diff={"project_code": project.project_code, "children": cascade},
+        )
+    await session.flush()
+
+
+async def restore_project(
+    session: AsyncSession, project_id: uuid.UUID, *, actor_id=None
+) -> Project:
+    """Retrieve from the bin. D4: the client must be live first; children
+    stamped with this project's cascade stamp come back with it (D3)."""
+    project = await fetch_for_restore(session, Project, project_id, label="Project")
+    await ensure_parent_live(
+        session, Client, project.client_id, label="Client"
+    )
+
+    stamp = project.deleted_at
+    await restore_record(
+        session,
+        obj=project,
+        entity="project",
+        actor_id=actor_id,
+        diff={"project_code": project.project_code},
+    )
+
+    restored = 0
+    for model in _PROJECT_CHILD_MODELS:
+        result = await session.execute(
+            update(model)
+            .where(model.project_id == project.id, model.deleted_at == stamp)
+            .values(deleted_at=None)
+        )
+        restored += int(result.rowcount or 0)
+    if restored:
+        await audit.record(
+            session,
+            actor_id=actor_id,
+            action="project.cascade_restored",
+            entity="project",
+            entity_id=project.id,
+            diff={"project_code": project.project_code, "children": restored},
+        )
+    await session.flush()
+    return project

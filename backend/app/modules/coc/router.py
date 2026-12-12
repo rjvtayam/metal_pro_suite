@@ -121,6 +121,26 @@ async def void_coc(
     return await service.void_coc(session, coc_id, payload.reason, actor_id=_actor_id(request))
 
 
+@router.delete("/{coc_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_coc(
+    coc_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("certificate.write")),
+):
+    await service.soft_delete_coc(session, coc_id, actor_id=_actor_id(request))
+
+
+@router.post("/{coc_id}/restore", response_model=CocOut)
+async def restore_coc(
+    coc_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("certificate.write")),
+):
+    return await service.restore_coc(session, coc_id, actor_id=_actor_id(request))
+
+
 @router.get("/{coc_id}/pdf")
 async def coc_pdf(
     coc_id: uuid.UUID,

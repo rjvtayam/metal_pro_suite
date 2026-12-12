@@ -27,11 +27,18 @@ from app.modules.coc.models import (
 )
 from app.modules.coc.schemas import CocCreate, CocIssue, CocSign, CocUpdate
 from app.modules.media.service import ensure_media_ids
+from app.modules.projects.models import Project
 from app.modules.projects.service import get_project
 from app.modules.users.models import User
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 
 MUTABLE_STATUS = CertificateStatus.DRAFT
 
@@ -299,7 +306,7 @@ async def void_coc(
 async def get_coc(session: AsyncSession, coc_id: uuid.UUID) -> CocCertificate:
     stmt = (
         select(CocCertificate)
-        .where(CocCertificate.id == coc_id)
+        .where(CocCertificate.id == coc_id, CocCertificate.deleted_at.is_(None))
         .options(selectinload(CocCertificate.scope_rows), selectinload(CocCertificate.annex_photos))
     )
     coc = (await session.execute(stmt)).scalar_one_or_none()
@@ -338,6 +345,7 @@ async def list_cocs(
 ) -> list[CocCertificate]:
     stmt = (
         select(CocCertificate)
+        .where(CocCertificate.deleted_at.is_(None))
         .order_by(CocCertificate.created_at.desc())
         .offset(max(offset, 0))
         .limit(min(limit, 500))
@@ -355,7 +363,7 @@ async def count_cocs(
     project_id: uuid.UUID | None = None,
     status_filter: str | None = None,
 ) -> int:
-    stmt = select(func.count(CocCertificate.id))
+    stmt = select(func.count(CocCertificate.id)).where(CocCertificate.deleted_at.is_(None))
     if project_id:
         stmt = stmt.where(CocCertificate.project_id == project_id)
     if status_filter:
@@ -448,3 +456,40 @@ async def build_pdf_context(session: AsyncSession, coc_id: uuid.UUID) -> dict:
         "verified_by_name": coc.verified_by_name,
         "verified_by_position": coc.verified_by_position,
     }
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+
+
+async def soft_delete_coc(
+    session: AsyncSession, coc_id: uuid.UUID, *, actor_id=None
+) -> None:
+    """Move to the bin. D1/D2: draft certificates only — issued/signed/void
+    are compliance records; their mistake-recovery path is the void flow."""
+    coc = await get_coc(session, coc_id)
+    _require_draft(coc)
+    await soft_delete_record(
+        session,
+        obj=coc,
+        entity="coc",
+        actor_id=actor_id,
+        project_id=coc.project_id,
+        diff={"coc_no": coc.coc_no, "status": str(coc.status)},
+    )
+
+
+async def restore_coc(
+    session: AsyncSession, coc_id: uuid.UUID, *, actor_id=None
+) -> CocCertificate:
+    """Retrieve from the bin. D4: the project must be live first."""
+    coc = await fetch_for_restore(session, CocCertificate, coc_id, label="COC")
+    await ensure_parent_live(session, Project, coc.project_id, label="Project")
+    await restore_record(
+        session,
+        obj=coc,
+        entity="coc",
+        actor_id=actor_id,
+        project_id=coc.project_id,
+        diff={"coc_no": coc.coc_no, "status": str(coc.status)},
+    )
+    return coc

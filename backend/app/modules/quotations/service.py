@@ -23,9 +23,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, ImmutableDocumentError, NotFoundError
 from app.modules.clients.service import get_client
-from app.modules.projects.models import ProjectStatus
+from app.modules.projects.models import Project, ProjectStatus
 from app.modules.projects.service import get_project, transition_status
 from app.modules.quotations.models import (
     Quotation,
@@ -42,6 +42,12 @@ from app.modules.quotations.schemas import (
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 from app.shared.storage_models import Attachment, AttachmentEntity, AttachmentKind
 
 VAT_RATE = Decimal("0.12")
@@ -504,3 +510,44 @@ async def count_quotations(
     if type_filter:
         stmt = stmt.where(Quotation.type == type_filter)
     return int((await session.execute(stmt)).scalar_one())
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+
+
+async def soft_delete_quotation(
+    session: AsyncSession, quotation_id: UUID, *, actor_id=None
+) -> None:
+    """Move to the bin. D1/D2: working states only — an accepted quotation is
+    the approved baseline and drives billing CONTRACT lines, so it is locked."""
+    quotation = await get_quotation(session, quotation_id)
+    if quotation.status == QuotationStatus.ACCEPTED:
+        raise ImmutableDocumentError(
+            "Accepted quotations are the approved baseline and cannot be "
+            "moved to the bin."
+        )
+    await soft_delete_record(
+        session,
+        obj=quotation,
+        entity="quotation",
+        actor_id=actor_id,
+        project_id=quotation.project_id,
+        diff={"quotation_no": quotation.quotation_no, "status": str(quotation.status)},
+    )
+
+
+async def restore_quotation(
+    session: AsyncSession, quotation_id: UUID, *, actor_id=None
+) -> Quotation:
+    """Retrieve from the bin. D4: the project must be live first."""
+    quotation = await fetch_for_restore(session, Quotation, quotation_id, label="Quotation")
+    await ensure_parent_live(session, Project, quotation.project_id, label="Project")
+    await restore_record(
+        session,
+        obj=quotation,
+        entity="quotation",
+        actor_id=actor_id,
+        project_id=quotation.project_id,
+        diff={"quotation_no": quotation.quotation_no, "status": str(quotation.status)},
+    )
+    return quotation

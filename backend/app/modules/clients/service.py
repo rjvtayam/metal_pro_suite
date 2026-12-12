@@ -2,13 +2,12 @@
 numbering service (never MAX(id)+1)."""
 
 import uuid
-from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.clients.models import Client, ClientContact
 from app.modules.clients.schemas import (
     ClientContactCreate,
@@ -23,6 +22,7 @@ from app.modules.projects.models import Project
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.soft_delete import fetch_for_restore, restore_record, soft_delete_record
 
 
 def _search_clause(search: str):
@@ -297,14 +297,40 @@ async def add_client_contact(
 
 
 async def soft_delete_client(session: AsyncSession, client_id: uuid.UUID, *, actor_id=None) -> None:
+    """Move to the bin. D2: blocked while the client has live projects."""
     client = await get_client(session, client_id)
-    client.deleted_at = datetime.now(tz=UTC)
-    await audit.record(
-        session,
-        actor_id=actor_id,
-        action="client.deleted",
-        entity="client",
-        entity_id=client.id,
+    live_projects = int(
+        (
+            await session.execute(
+                select(func.count(Project.id)).where(
+                    Project.client_id == client.id, Project.deleted_at.is_(None)
+                )
+            )
+        ).scalar_one()
     )
-    queue_event(session, entity="client", action="deleted", entity_id=client.id)
-    await session.flush()
+    if live_projects:
+        raise ConflictError(
+            f"Client has {live_projects} live project(s) — move them to the bin first."
+        )
+    await soft_delete_record(
+        session,
+        obj=client,
+        entity="client",
+        actor_id=actor_id,
+        diff={"client_code": client.client_code},
+    )
+
+
+async def restore_client(
+    session: AsyncSession, client_id: uuid.UUID, *, actor_id=None
+) -> Client:
+    """Retrieve from the bin. Deleted projects keep their own stamps (D3)."""
+    client = await fetch_for_restore(session, Client, client_id, label="Client")
+    await restore_record(
+        session,
+        obj=client,
+        entity="client",
+        actor_id=actor_id,
+        diff={"client_code": client.client_code},
+    )
+    return client

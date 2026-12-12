@@ -114,3 +114,24 @@ async def transition_project(
         session, project_id, payload.status, actor_id=_actor_id(request)
     )
     return await service.to_project_out(session, project)
+
+
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project(
+    project_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("project.write")),
+):
+    await service.soft_delete_project(session, project_id, actor_id=_actor_id(request))
+
+
+@router.post("/{project_id}/restore", response_model=ProjectOut)
+async def restore_project(
+    project_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("project.write")),
+):
+    project = await service.restore_project(session, project_id, actor_id=_actor_id(request))
+    return await service.to_project_out(session, project)

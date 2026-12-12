@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
-from app.shared.base import TimestampMixin, UUIDPkMixin
+from app.shared.base import SoftDeleteMixin, TimestampMixin, UUIDPkMixin
 
 
 class BillingType(StrEnum):
@@ -41,17 +41,25 @@ class PaymentMethod(StrEnum):
     EWALLET = "ewallet"
 
 
-class Billing(Base, UUIDPkMixin, TimestampMixin):
+class Billing(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "billings"
     __table_args__ = (
         # At most ONE live (non-void) document per number. Voided rows keep
         # their number for the audit trail while a replacement may reuse the
         # single-instance formats (DP-2026-0001, FB-2026-0001, RR-2026-0001).
+        # Soft-deleted drafts keep their number too (D5 — sequences never
+        # reuse numbers, so restore never collides).
         Index(
             "uq_billings_no_live",
             "billing_no",
             unique=True,
             postgresql_where=text("status <> 'void'"),
+        ),
+        # Bin scans: WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC.
+        Index(
+            "idx_billings_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
         ),
     )
 

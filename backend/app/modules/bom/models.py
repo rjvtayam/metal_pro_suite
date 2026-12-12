@@ -4,12 +4,12 @@ import uuid
 from decimal import Decimal
 from enum import StrEnum
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
-from app.shared.base import TimestampMixin, UUIDPkMixin
+from app.shared.base import SoftDeleteMixin, TimestampMixin, UUIDPkMixin
 
 
 class BomType(StrEnum):
@@ -23,12 +23,20 @@ class BomStatus(StrEnum):
     SUPERSEDED = "superseded"
 
 
-class Bom(Base, UUIDPkMixin, TimestampMixin):
+class Bom(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "boms"
     __table_args__ = (
         # version = max(version)+1 per (project, type) is race-prone without
         # this — the UNIQUE backstop turns a lost race into a clean 409.
+        # NOTE: intentionally NOT partial on deleted_at — version numbers stay
+        # unique across the bin so restores never collide (D5 numbering rule).
         UniqueConstraint("project_id", "bom_type", "version", name="uq_bom_version"),
+        # Bin scans: WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC.
+        Index(
+            "idx_boms_deleted_at",
+            "deleted_at",
+            postgresql_where=text("deleted_at IS NOT NULL"),
+        ),
     )
 
     project_id: Mapped[uuid.UUID] = mapped_column(

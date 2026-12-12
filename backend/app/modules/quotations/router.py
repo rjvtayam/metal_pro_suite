@@ -207,3 +207,23 @@ async def expire_quotation(
     if payload.status != QuotationStatus.EXPIRED:
         raise ConflictError("PATCH only supports expiring an issued (sent) quotation.")
     return await service.expire_quotation(session, quotation_id, actor_id=_actor_id(request))
+
+
+@router.delete("/{quotation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_quotation(
+    quotation_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("quotation.write")),
+):
+    await service.soft_delete_quotation(session, quotation_id, actor_id=_actor_id(request))
+
+
+@router.post("/{quotation_id}/restore", response_model=QuotationOut)
+async def restore_quotation(
+    quotation_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("quotation.write")),
+):
+    return await service.restore_quotation(session, quotation_id, actor_id=_actor_id(request))

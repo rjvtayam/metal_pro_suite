@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, ImmutableDocumentError, NotFoundError
 from app.modules.clients.service import get_client
+from app.modules.projects.models import Project
 from app.modules.projects.service import get_project
 from app.modules.users.models import User
 from app.modules.warranty_acceptance.models import WacCertificate, WacStatus
@@ -32,6 +33,12 @@ from app.modules.warranty_acceptance.schemas import (
 from app.shared import audit
 from app.shared.events import queue_event
 from app.shared.numbering import allocate_number, year_scope
+from app.shared.soft_delete import (
+    ensure_parent_live,
+    fetch_for_restore,
+    restore_record,
+    soft_delete_record,
+)
 
 WARRANTY_YEARS = 1
 
@@ -273,7 +280,13 @@ async def void_wac(
 
 
 async def get_wac(session: AsyncSession, wac_id: uuid.UUID) -> WacCertificate:
-    wac = await session.get(WacCertificate, wac_id)
+    wac = (
+        await session.execute(
+            select(WacCertificate).where(
+                WacCertificate.id == wac_id, WacCertificate.deleted_at.is_(None)
+            )
+        )
+    ).scalar_one_or_none()
     if wac is None:
         raise NotFoundError(f"WAC {wac_id} not found")
     return wac
@@ -289,6 +302,7 @@ async def list_wacs(
 ) -> list[WacCertificate]:
     stmt = (
         select(WacCertificate)
+        .where(WacCertificate.deleted_at.is_(None))
         .order_by(WacCertificate.created_at.desc())
         .offset(max(offset, 0))
         .limit(min(limit, 500))
@@ -306,7 +320,7 @@ async def count_wacs(
     project_id: uuid.UUID | None = None,
     status_filter: str | None = None,
 ) -> int:
-    stmt = select(func.count(WacCertificate.id))
+    stmt = select(func.count(WacCertificate.id)).where(WacCertificate.deleted_at.is_(None))
     if project_id:
         stmt = stmt.where(WacCertificate.project_id == project_id)
     if status_filter:
@@ -358,3 +372,40 @@ async def build_pdf_context(session: AsyncSession, wac_id: uuid.UUID) -> dict:
         "accepted_by_name": wac.accepted_by_name,
         "accepted_by_position": wac.accepted_by_position,
     }
+
+
+# --- soft delete / retrieve (bin) -------------------------------------------
+
+
+async def soft_delete_wac(
+    session: AsyncSession, wac_id: uuid.UUID, *, actor_id=None
+) -> None:
+    """Move to the bin. D1/D2: draft certificates only — issued/signed/void
+    are compliance records; their mistake-recovery path is the void flow."""
+    wac = await get_wac(session, wac_id)
+    _require_draft(wac)
+    await soft_delete_record(
+        session,
+        obj=wac,
+        entity="wac",
+        actor_id=actor_id,
+        project_id=wac.project_id,
+        diff={"wac_no": wac.wac_no, "status": str(wac.status)},
+    )
+
+
+async def restore_wac(
+    session: AsyncSession, wac_id: uuid.UUID, *, actor_id=None
+) -> WacCertificate:
+    """Retrieve from the bin. D4: the project must be live first."""
+    wac = await fetch_for_restore(session, WacCertificate, wac_id, label="WAC")
+    await ensure_parent_live(session, Project, wac.project_id, label="Project")
+    await restore_record(
+        session,
+        obj=wac,
+        entity="wac",
+        actor_id=actor_id,
+        project_id=wac.project_id,
+        diff={"wac_no": wac.wac_no, "status": str(wac.status)},
+    )
+    return wac

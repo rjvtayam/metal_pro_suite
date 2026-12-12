@@ -29,6 +29,7 @@ from app.modules.users.router import auth_router
 from app.modules.users.router import router as users_router
 from app.modules.warranty_acceptance.router import router as wac_router
 from app.shared.audit_router import router as audit_router
+from app.shared.bin_router import router as bin_router
 from app.shared.events import event_bus
 from app.shared.events import router as events_router
 from app.shared.pdf import close_browser
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(dashboard_router, prefix=f"{prefix}/dashboard", tags=["dashboard"])
     app.include_router(events_router, prefix=f"{prefix}/events", tags=["events"])
     app.include_router(audit_router, prefix=f"{prefix}/audit-logs", tags=["audit"])
+    app.include_router(bin_router, prefix=f"{prefix}/bin", tags=["bin"])
 
     @app.get("/healthz", tags=["health"])
     async def healthz():

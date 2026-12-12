@@ -91,3 +91,23 @@ async def change_bom_status(
     return await service.transition_status(
         session, bom_id, payload.status, actor_id=_actor_id(request)
     )
+
+
+@router.delete("/{bom_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_bom(
+    bom_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("bom.write")),
+):
+    await service.soft_delete_bom(session, bom_id, actor_id=_actor_id(request))
+
+
+@router.post("/{bom_id}/restore", response_model=BomOut)
+async def restore_bom(
+    bom_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("bom.write")),
+):
+    return await service.restore_bom(session, bom_id, actor_id=_actor_id(request))

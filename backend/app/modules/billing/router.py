@@ -151,6 +151,26 @@ async def void_billing(
     )
 
 
+@router.delete("/{billing_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_billing(
+    billing_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("billing.write")),
+):
+    await service.soft_delete_billing(session, billing_id, actor_id=_actor_id(request))
+
+
+@router.post("/{billing_id}/restore", response_model=BillingOut)
+async def restore_billing(
+    billing_id: uuid.UUID,
+    request: Request,
+    session: SessionDep,
+    _: object = Depends(require("billing.write")),
+):
+    return await service.restore_billing(session, billing_id, actor_id=_actor_id(request))
+
+
 @router.post(
     "/{billing_id}/payments",
     response_model=PaymentOut,
