@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 export function PageHeader({
   title,
@@ -27,6 +27,7 @@ export function Button({
   type = 'button',
   disabled = false,
   title,
+  ref,
 }: {
   children: ReactNode
   onClick?: () => void
@@ -34,6 +35,8 @@ export function Button({
   type?: 'button' | 'submit'
   disabled?: boolean
   title?: string
+  /** React 19 passes refs as plain props — used by ConfirmDialog's focus trap. */
+  ref?: Ref<HTMLButtonElement>
 }) {
   const styles = {
     primary: 'bg-brand text-white hover:bg-brand-dark',
@@ -42,6 +45,7 @@ export function Button({
   }
   return (
     <button
+      ref={ref}
       type={type}
       onClick={onClick}
       disabled={disabled}

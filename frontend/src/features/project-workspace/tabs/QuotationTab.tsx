@@ -12,6 +12,7 @@ import { useOutletContext } from 'react-router-dom'
 import { ApiError, api } from '../../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../../shared/lib/formatters'
 import { centsToString, lineCents, sumCents, vatOnTopCents } from '../../../shared/lib/money'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
@@ -20,6 +21,7 @@ import {
   useAcceptQuotationApiV1QuotationsQuotationIdAcceptPost,
   useAttachApiV1AttachmentsPost,
   useCreateQuotationApiV1QuotationsPost,
+  useDeleteQuotationApiV1QuotationsQuotationIdDelete,
   useExpireQuotationApiV1QuotationsQuotationIdStatusPatch,
   useGetQuotationApiV1QuotationsQuotationIdGet,
   useImportQuotationExcelApiV1QuotationsImportPost,
@@ -42,6 +44,8 @@ import type { Project } from '../ProjectWorkspacePage'
 
 const TYPES = ['', 'original', 'variation'] as const
 const STATUSES = ['', 'draft', 'sent', 'accepted', 'rejected', 'expired', 'superseded'] as const
+/** Statuses that may enter the bin (D1) — `accepted` is the approved baseline. */
+const BINABLE_STATUSES = new Set(['draft', 'sent', 'rejected', 'expired', 'superseded'])
 
 const ICON_QUOTATION = (
   <>
@@ -331,6 +335,7 @@ export function QuotationTab() {
           canIssue={can(user?.role, 'quotation.issue')}
           onEdit={() => setEditor({ mode: 'edit', id: detail.id })}
           onSelect={setSelectedId}
+          onDeleted={() => setSelectedId(null)}
         />
       )}
     </div>
@@ -345,15 +350,18 @@ function QuotationDetail({
   canIssue,
   onEdit,
   onSelect,
+  onDeleted,
 }: {
   quotation: QuotationOut
   canWrite: boolean
   canIssue: boolean
   onEdit: () => void
   onSelect: (id: string) => void
+  onDeleted: () => void
 }) {
   const { project } = useOutletContext<{ project: Project }>()
   const queryClient = useQueryClient()
+  const [confirmingBin, setConfirmingBin] = useState(false)
   const items = quotation.items ?? []
   const id = quotation.id
   const idInvalidate = () => {
@@ -382,9 +390,22 @@ function QuotationDetail({
       },
     },
   })
-  const actions = [issue, accept, reject, expire, revise]
+  // Move to bin (soft delete) — working documents only; an accepted quotation
+  // is the approved baseline and stays locked (D1/D2).
+  const bin = useDeleteQuotationApiV1QuotationsQuotationIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        idInvalidate()
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        onDeleted()
+      },
+    },
+  })
+  const actions = [issue, accept, reject, expire, revise, bin]
   const pending = actions.some((a) => a.isPending)
   const failure = actions.map((a) => msg(a.error)).find((m) => m) ?? null
+  const binBlocked = !BINABLE_STATUSES.has(quotation.status)
 
   // Excel exports: General = generated house sheet, Detailed = stored original.
   const [excelError, setExcelError] = useState<string | null>(null)
@@ -640,6 +661,20 @@ function QuotationDetail({
             Revise → R{quotation.revision_number + 1}
           </Button>
         )}
+        {canWrite && (
+          <Button
+            variant="danger"
+            onClick={() => setConfirmingBin(true)}
+            disabled={pending || binBlocked}
+            title={
+              binBlocked
+                ? 'Accepted quotations are the approved baseline — they stay out of the bin'
+                : 'Move to bin — restorable at any time'
+            }
+          >
+            Move to bin
+          </Button>
+        )}
         {pending && <span className="text-xs text-steel">Working…</span>}
         {failure && <span className="text-xs text-brand">{failure}</span>}
       </div>
@@ -647,6 +682,30 @@ function QuotationDetail({
         Project {project.project_code} — accepting an original sets the contract amount; a
         variation adds to it.
       </p>
+
+      {/* Move to bin — confirmed, then the row disappears from the tab */}
+      <ConfirmDialog
+        open={confirmingBin}
+        title={`Move ${quotation.quotation_no} to the bin?`}
+        message={
+          <>
+            The quotation leaves this project&rsquo;s register but nothing is destroyed — it
+            stays in the Bin with its audit record and can be restored at any time. Its
+            number is never reused.
+            <br />
+            <br />
+            Accepted quotations (the approved baseline) are locked and cannot enter the bin.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={bin.isPending}
+        error={msg(bin.error)}
+        onConfirm={() => bin.mutate({ quotationId: id })}
+        onCancel={() => {
+          setConfirmingBin(false)
+          bin.reset()
+        }}
+      />
     </div>
   )
 }

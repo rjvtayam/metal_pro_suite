@@ -5,7 +5,8 @@
  * by the server (max(version)+1 scoped to the pair — never MAX(id)). Lifecycle
  * mirrors the backend: draft is editable (full item replacement via PUT),
  * release makes it the active BOM and auto-supersedes the previous released
- * one of the same pair, superseded is terminal. Never deleted.
+ * one of the same pair, superseded is terminal. Only drafts may enter the bin
+ * (soft delete, restorable — docs/SOFT_DELETE_PLAN.md D1).
  *
  * Money: every line amount = qty × unit_price HALF_UP 2dp, computed by the
  * server (Decimal only). The editor previews with bigint exact math
@@ -21,6 +22,7 @@ import { useOutletContext } from 'react-router-dom'
 import { ApiError } from '../../../shared/lib/api'
 import { formatDate, formatCurrency } from '../../../shared/lib/formatters'
 import { centsToString, lineCents, parseDec, sumCents } from '../../../shared/lib/money'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, Icon, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { StatusBadge } from '../../../shared/ui/StatusBadge'
@@ -28,6 +30,7 @@ import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
   useChangeBomStatusApiV1BomsBomIdStatusPatch,
   useCreateBomApiV1BomsPost,
+  useDeleteBomApiV1BomsBomIdDelete,
   useGetBomApiV1BomsBomIdGet,
   useListBomsApiV1BomsGet,
   useReplaceBomItemsApiV1BomsBomIdItemsPut,
@@ -325,6 +328,10 @@ export function BomTab() {
           bom={detail}
           editing={editing}
           onEditingChange={setEditing}
+          onBinned={() => {
+            setSelectedId(null)
+            setEditing(false)
+          }}
           canWrite={canWrite}
         />
       )}
@@ -433,15 +440,18 @@ function BomDetail({
   bom,
   editing,
   onEditingChange,
+  onBinned,
   canWrite,
 }: {
   bom: BomOut
   editing: boolean
   onEditingChange: (v: boolean) => void
+  onBinned: () => void
   canWrite: boolean
 }) {
   const queryClient = useQueryClient()
   const [failure, setFailure] = useState<string | null>(null)
+  const [confirmingBin, setConfirmingBin] = useState(false)
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['boms'] })
@@ -471,7 +481,19 @@ function BomDetail({
       onError: (e) => setFailure(msg(e)),
     },
   })
-  const pending = change.isPending || replace.isPending
+  // Move to bin (soft delete) — drafts only; released/superseded versions are
+  // the fabrication record and stay locked (docs/SOFT_DELETE_PLAN.md D1).
+  const bin = useDeleteBomApiV1BomsBomIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        void queryClient.invalidateQueries({ queryKey: ['boms'] })
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        onBinned()
+      },
+    },
+  })
+  const pending = change.isPending || replace.isPending || bin.isPending
 
   const isDraft = bom.status === 'draft'
   const isReleased = bom.status === 'released'
@@ -524,6 +546,16 @@ function BomDetail({
           {(isDraft || isReleased) && canWrite && (
             <Button variant="danger" onClick={supersede} disabled={pending}>
               Supersede
+            </Button>
+          )}
+          {isDraft && canWrite && !editing && (
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmingBin(true)}
+              disabled={pending}
+              title="Move to bin — restorable at any time"
+            >
+              Move to bin
             </Button>
           )}
         </div>
@@ -581,6 +613,30 @@ function BomDetail({
           )}
         </div>
       )}
+
+      {/* Move to bin — soft delete; restorable from the Bin */}
+      <ConfirmDialog
+        open={confirmingBin}
+        title={`Move BOM v${bom.version} (${bom.bom_type}) to the bin?`}
+        message={
+          <>
+            The draft leaves the project but nothing is destroyed — it stays in the Bin with
+            its audit record and can be restored at any time.
+            <br />
+            <br />
+            Released and superseded versions are the fabrication record and cannot enter the
+            bin. Only drafts may be binned.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={bin.isPending}
+        error={msg(bin.error)}
+        onConfirm={() => bin.mutate({ bomId: bom.id })}
+        onCancel={() => {
+          setConfirmingBin(false)
+          bin.reset()
+        }}
+      />
     </div>
   )
 }

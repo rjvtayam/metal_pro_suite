@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   useCreateProjectApiV1ProjectsPost,
+  useDeleteProjectApiV1ProjectsProjectIdDelete,
   useGetProjectStatsApiV1ProjectsStatsGet,
   useListClientsApiV1ClientsGet,
   useListProjectsApiV1ProjectsGet,
@@ -11,6 +12,7 @@ import {
 import type { ClientOut, ProjectCreate, ProjectOut } from '../../shared/api/generated/model'
 import { ApiError } from '../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, FilterChip, Icon, PanelHead } from '../../shared/ui/Panel'
@@ -96,6 +98,21 @@ export function ProjectsPage() {
     },
   })
 
+  // Move to bin (soft delete) — cascades to the project's documents (D3) and
+  // is blocked with a 409 while issued billings / certificates remain (D2).
+  const [binTarget, setBinTarget] = useState<ProjectOut | null>(null)
+  const binMutation = useDeleteProjectApiV1ProjectsProjectIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        void queryClient.invalidateQueries({ queryKey: ['projects'] })
+        void queryClient.invalidateQueries({ queryKey: ['clients'] })
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        setBinTarget(null)
+      },
+    },
+  })
+
   function updateFilters(nextStatus: string, nextClientId: string) {
     const next: Record<string, string> = {}
     if (nextStatus) next.status = nextStatus
@@ -162,6 +179,40 @@ export function ProjectsPage() {
       render: (p) => <span className="text-xs text-steel">{formatDate(p.created_at)}</span>,
     },
   ]
+
+  // Row action — hidden entirely without project.write (D6/RBAC)
+  if (canWrite) {
+    columns.push({
+      key: 'actions',
+      header: '',
+      className: 'w-10',
+      render: (p) => (
+        <button
+          type="button"
+          title="Move to bin"
+          aria-label={`Move ${p.project_code} to the bin`}
+          onClick={(e) => {
+            e.stopPropagation() // row click opens the workspace
+            setBinTarget(p)
+          }}
+          className="flex h-7 w-7 items-center justify-center rounded-lg text-steel transition hover:bg-brand-light hover:text-brand"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+          </svg>
+        </button>
+      ),
+    })
+  }
 
   return (
     <div>
@@ -322,6 +373,34 @@ export function ProjectsPage() {
           </div>
         )}
       </div>
+
+      {/* Move to bin — cascade + restore rules explained before committing */}
+      <ConfirmDialog
+        open={binTarget !== null}
+        title={`Move ${binTarget?.project_code ?? 'this project'} to the bin?`}
+        message={
+          <>
+            The project leaves the portfolio but nothing is destroyed — it stays in the Bin
+            with its audit record. Its quotations, BOMs, certificates, and billings go to the
+            bin with it and come back together when you restore the project.
+            <br />
+            <br />
+            Projects with issued billings or issued/signed certificates are locked (the
+            server answers 409) — keep using <span className="font-semibold text-ink">Void</span>{' '}
+            for those records.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={binMutation.isPending}
+        error={binMutation.error instanceof ApiError ? binMutation.error.message : null}
+        onConfirm={() => {
+          if (binTarget) binMutation.mutate({ projectId: binTarget.id })
+        }}
+        onCancel={() => {
+          setBinTarget(null)
+          binMutation.reset()
+        }}
+      />
     </div>
   )
 }

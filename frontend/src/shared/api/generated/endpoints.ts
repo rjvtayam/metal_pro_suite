@@ -32,6 +32,7 @@ import type {
   BillingHeaderUpdate,
   BillingItemsUpdate,
   BillingOut,
+  BinOut,
   BodyImportQuotationExcelApiV1QuotationsImportPost,
   BodyUploadMediaApiV1MediaPost,
   BomCreate,
@@ -63,6 +64,7 @@ import type {
   ListAttachmentsApiV1AttachmentsGetParams,
   ListAuditLogsApiV1AuditLogsGetParams,
   ListBillingsApiV1BillingsGetParams,
+  ListBinApiV1BinGetParams,
   ListBomsApiV1BomsGetParams,
   ListClientsApiV1ClientsGetParams,
   ListCocsApiV1CertificatesCocGetParams,
@@ -871,6 +873,97 @@ export const useAddClientContactApiV1ClientsClientIdContactsPost = <TError = Err
       return useMutation(getAddClientContactApiV1ClientsClientIdContactsPostMutationOptions(options), queryClient);
     }
 
+export type restoreClientApiV1ClientsClientIdRestorePostResponse200 = {
+  data: ClientOut
+  status: 200
+}
+
+export type restoreClientApiV1ClientsClientIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreClientApiV1ClientsClientIdRestorePostResponseSuccess = (restoreClientApiV1ClientsClientIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreClientApiV1ClientsClientIdRestorePostResponseError = (restoreClientApiV1ClientsClientIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreClientApiV1ClientsClientIdRestorePostResponse = (restoreClientApiV1ClientsClientIdRestorePostResponseSuccess | restoreClientApiV1ClientsClientIdRestorePostResponseError)
+
+export const getRestoreClientApiV1ClientsClientIdRestorePostUrl = (clientId: string,) => {
+
+
+
+
+  return `/api/v1/clients/${clientId}/restore`
+}
+
+/**
+ * @summary Restore Client
+ */
+export const restoreClientApiV1ClientsClientIdRestorePost = async (clientId: string, options?: Parameters<typeof request>[1]): Promise<restoreClientApiV1ClientsClientIdRestorePostResponse> => {
+
+  return request<restoreClientApiV1ClientsClientIdRestorePostResponse>(getRestoreClientApiV1ClientsClientIdRestorePostUrl(clientId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreClientApiV1ClientsClientIdRestorePostMutationKey = () => ['restoreClientApiV1ClientsClientIdRestorePost'] as const;
+
+export const getRestoreClientApiV1ClientsClientIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>, TError,RestoreClientApiV1ClientsClientIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>, TError,RestoreClientApiV1ClientsClientIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreClientApiV1ClientsClientIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>, RestoreClientApiV1ClientsClientIdRestorePostMutationVariables> = (props) => {
+          const {clientId} = props ?? {};
+
+          return  restoreClientApiV1ClientsClientIdRestorePost(clientId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreClientApiV1ClientsClientIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>>
+
+    export type RestoreClientApiV1ClientsClientIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreClientApiV1ClientsClientIdRestorePostMutationVariables = {clientId: string}
+
+    /** @summary Restore Client */
+export const useRestoreClientApiV1ClientsClientIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>, TError,RestoreClientApiV1ClientsClientIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreClientApiV1ClientsClientIdRestorePost>>,
+        TError,
+        RestoreClientApiV1ClientsClientIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreClientApiV1ClientsClientIdRestorePostMutationOptions(options), queryClient);
+    }
+
 export type getProjectStatsApiV1ProjectsStatsGetResponse200 = {
   data: ProjectStatsOut
   status: 200
@@ -1414,6 +1507,97 @@ export const useUpdateProjectApiV1ProjectsProjectIdPatch = <TError = ErrorType<H
       return useMutation(getUpdateProjectApiV1ProjectsProjectIdPatchMutationOptions(options), queryClient);
     }
 
+export type deleteProjectApiV1ProjectsProjectIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteProjectApiV1ProjectsProjectIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteProjectApiV1ProjectsProjectIdDeleteResponseSuccess = (deleteProjectApiV1ProjectsProjectIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteProjectApiV1ProjectsProjectIdDeleteResponseError = (deleteProjectApiV1ProjectsProjectIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteProjectApiV1ProjectsProjectIdDeleteResponse = (deleteProjectApiV1ProjectsProjectIdDeleteResponseSuccess | deleteProjectApiV1ProjectsProjectIdDeleteResponseError)
+
+export const getDeleteProjectApiV1ProjectsProjectIdDeleteUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/v1/projects/${projectId}`
+}
+
+/**
+ * @summary Delete Project
+ */
+export const deleteProjectApiV1ProjectsProjectIdDelete = async (projectId: string, options?: Parameters<typeof request>[1]): Promise<deleteProjectApiV1ProjectsProjectIdDeleteResponse> => {
+
+  return request<deleteProjectApiV1ProjectsProjectIdDeleteResponse>(getDeleteProjectApiV1ProjectsProjectIdDeleteUrl(projectId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProjectApiV1ProjectsProjectIdDeleteMutationKey = () => ['deleteProjectApiV1ProjectsProjectIdDelete'] as const;
+
+export const getDeleteProjectApiV1ProjectsProjectIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>, TError,DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>, TError,DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteProjectApiV1ProjectsProjectIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>, DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  deleteProjectApiV1ProjectsProjectIdDelete(projectId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProjectApiV1ProjectsProjectIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>>
+
+    export type DeleteProjectApiV1ProjectsProjectIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables = {projectId: string}
+
+    /** @summary Delete Project */
+export const useDeleteProjectApiV1ProjectsProjectIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>, TError,DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProjectApiV1ProjectsProjectIdDelete>>,
+        TError,
+        DeleteProjectApiV1ProjectsProjectIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteProjectApiV1ProjectsProjectIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type getProjectOverviewApiV1ProjectsProjectIdOverviewGetResponse200 = {
   data: ProjectOverviewOut
   status: 200
@@ -1624,6 +1808,97 @@ export const useTransitionProjectApiV1ProjectsProjectIdStatusPatch = <TError = E
         TContext
       > => {
       return useMutation(getTransitionProjectApiV1ProjectsProjectIdStatusPatchMutationOptions(options), queryClient);
+    }
+
+export type restoreProjectApiV1ProjectsProjectIdRestorePostResponse200 = {
+  data: ProjectOut
+  status: 200
+}
+
+export type restoreProjectApiV1ProjectsProjectIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreProjectApiV1ProjectsProjectIdRestorePostResponseSuccess = (restoreProjectApiV1ProjectsProjectIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreProjectApiV1ProjectsProjectIdRestorePostResponseError = (restoreProjectApiV1ProjectsProjectIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreProjectApiV1ProjectsProjectIdRestorePostResponse = (restoreProjectApiV1ProjectsProjectIdRestorePostResponseSuccess | restoreProjectApiV1ProjectsProjectIdRestorePostResponseError)
+
+export const getRestoreProjectApiV1ProjectsProjectIdRestorePostUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/v1/projects/${projectId}/restore`
+}
+
+/**
+ * @summary Restore Project
+ */
+export const restoreProjectApiV1ProjectsProjectIdRestorePost = async (projectId: string, options?: Parameters<typeof request>[1]): Promise<restoreProjectApiV1ProjectsProjectIdRestorePostResponse> => {
+
+  return request<restoreProjectApiV1ProjectsProjectIdRestorePostResponse>(getRestoreProjectApiV1ProjectsProjectIdRestorePostUrl(projectId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreProjectApiV1ProjectsProjectIdRestorePostMutationKey = () => ['restoreProjectApiV1ProjectsProjectIdRestorePost'] as const;
+
+export const getRestoreProjectApiV1ProjectsProjectIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>, TError,RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>, TError,RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreProjectApiV1ProjectsProjectIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>, RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables> = (props) => {
+          const {projectId} = props ?? {};
+
+          return  restoreProjectApiV1ProjectsProjectIdRestorePost(projectId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreProjectApiV1ProjectsProjectIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>>
+
+    export type RestoreProjectApiV1ProjectsProjectIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables = {projectId: string}
+
+    /** @summary Restore Project */
+export const useRestoreProjectApiV1ProjectsProjectIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>, TError,RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreProjectApiV1ProjectsProjectIdRestorePost>>,
+        TError,
+        RestoreProjectApiV1ProjectsProjectIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreProjectApiV1ProjectsProjectIdRestorePostMutationOptions(options), queryClient);
     }
 
 export type listQuotationsApiV1QuotationsGetResponse200 = {
@@ -2309,6 +2584,97 @@ export const useUpdateQuotationApiV1QuotationsQuotationIdPut = <TError = ErrorTy
       return useMutation(getUpdateQuotationApiV1QuotationsQuotationIdPutMutationOptions(options), queryClient);
     }
 
+export type deleteQuotationApiV1QuotationsQuotationIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteQuotationApiV1QuotationsQuotationIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteQuotationApiV1QuotationsQuotationIdDeleteResponseSuccess = (deleteQuotationApiV1QuotationsQuotationIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteQuotationApiV1QuotationsQuotationIdDeleteResponseError = (deleteQuotationApiV1QuotationsQuotationIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteQuotationApiV1QuotationsQuotationIdDeleteResponse = (deleteQuotationApiV1QuotationsQuotationIdDeleteResponseSuccess | deleteQuotationApiV1QuotationsQuotationIdDeleteResponseError)
+
+export const getDeleteQuotationApiV1QuotationsQuotationIdDeleteUrl = (quotationId: string,) => {
+
+
+
+
+  return `/api/v1/quotations/${quotationId}`
+}
+
+/**
+ * @summary Delete Quotation
+ */
+export const deleteQuotationApiV1QuotationsQuotationIdDelete = async (quotationId: string, options?: Parameters<typeof request>[1]): Promise<deleteQuotationApiV1QuotationsQuotationIdDeleteResponse> => {
+
+  return request<deleteQuotationApiV1QuotationsQuotationIdDeleteResponse>(getDeleteQuotationApiV1QuotationsQuotationIdDeleteUrl(quotationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteQuotationApiV1QuotationsQuotationIdDeleteMutationKey = () => ['deleteQuotationApiV1QuotationsQuotationIdDelete'] as const;
+
+export const getDeleteQuotationApiV1QuotationsQuotationIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>, TError,DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>, TError,DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteQuotationApiV1QuotationsQuotationIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>, DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables> = (props) => {
+          const {quotationId} = props ?? {};
+
+          return  deleteQuotationApiV1QuotationsQuotationIdDelete(quotationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>>
+
+    export type DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables = {quotationId: string}
+
+    /** @summary Delete Quotation */
+export const useDeleteQuotationApiV1QuotationsQuotationIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>, TError,DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteQuotationApiV1QuotationsQuotationIdDelete>>,
+        TError,
+        DeleteQuotationApiV1QuotationsQuotationIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteQuotationApiV1QuotationsQuotationIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type reviseQuotationApiV1QuotationsQuotationIdRevisionsPostResponse201 = {
   data: QuotationOut
   status: 201
@@ -2769,6 +3135,97 @@ export const useExpireQuotationApiV1QuotationsQuotationIdStatusPatch = <TError =
       return useMutation(getExpireQuotationApiV1QuotationsQuotationIdStatusPatchMutationOptions(options), queryClient);
     }
 
+export type restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse200 = {
+  data: QuotationOut
+  status: 200
+}
+
+export type restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreQuotationApiV1QuotationsQuotationIdRestorePostResponseSuccess = (restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreQuotationApiV1QuotationsQuotationIdRestorePostResponseError = (restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse = (restoreQuotationApiV1QuotationsQuotationIdRestorePostResponseSuccess | restoreQuotationApiV1QuotationsQuotationIdRestorePostResponseError)
+
+export const getRestoreQuotationApiV1QuotationsQuotationIdRestorePostUrl = (quotationId: string,) => {
+
+
+
+
+  return `/api/v1/quotations/${quotationId}/restore`
+}
+
+/**
+ * @summary Restore Quotation
+ */
+export const restoreQuotationApiV1QuotationsQuotationIdRestorePost = async (quotationId: string, options?: Parameters<typeof request>[1]): Promise<restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse> => {
+
+  return request<restoreQuotationApiV1QuotationsQuotationIdRestorePostResponse>(getRestoreQuotationApiV1QuotationsQuotationIdRestorePostUrl(quotationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationKey = () => ['restoreQuotationApiV1QuotationsQuotationIdRestorePost'] as const;
+
+export const getRestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>, TError,RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>, TError,RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>, RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables> = (props) => {
+          const {quotationId} = props ?? {};
+
+          return  restoreQuotationApiV1QuotationsQuotationIdRestorePost(quotationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>>
+
+    export type RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables = {quotationId: string}
+
+    /** @summary Restore Quotation */
+export const useRestoreQuotationApiV1QuotationsQuotationIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>, TError,RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreQuotationApiV1QuotationsQuotationIdRestorePost>>,
+        TError,
+        RestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreQuotationApiV1QuotationsQuotationIdRestorePostMutationOptions(options), queryClient);
+    }
+
 export type listBomsApiV1BomsGetResponse200 = {
   data: BomOut[]
   status: 200
@@ -3107,6 +3564,97 @@ export function useGetBomApiV1BomsBomIdGet<TData = Awaited<ReturnType<typeof get
 
 
 
+export type deleteBomApiV1BomsBomIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBomApiV1BomsBomIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteBomApiV1BomsBomIdDeleteResponseSuccess = (deleteBomApiV1BomsBomIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteBomApiV1BomsBomIdDeleteResponseError = (deleteBomApiV1BomsBomIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteBomApiV1BomsBomIdDeleteResponse = (deleteBomApiV1BomsBomIdDeleteResponseSuccess | deleteBomApiV1BomsBomIdDeleteResponseError)
+
+export const getDeleteBomApiV1BomsBomIdDeleteUrl = (bomId: string,) => {
+
+
+
+
+  return `/api/v1/boms/${bomId}`
+}
+
+/**
+ * @summary Delete Bom
+ */
+export const deleteBomApiV1BomsBomIdDelete = async (bomId: string, options?: Parameters<typeof request>[1]): Promise<deleteBomApiV1BomsBomIdDeleteResponse> => {
+
+  return request<deleteBomApiV1BomsBomIdDeleteResponse>(getDeleteBomApiV1BomsBomIdDeleteUrl(bomId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBomApiV1BomsBomIdDeleteMutationKey = () => ['deleteBomApiV1BomsBomIdDelete'] as const;
+
+export const getDeleteBomApiV1BomsBomIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>, TError,DeleteBomApiV1BomsBomIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>, TError,DeleteBomApiV1BomsBomIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBomApiV1BomsBomIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>, DeleteBomApiV1BomsBomIdDeleteMutationVariables> = (props) => {
+          const {bomId} = props ?? {};
+
+          return  deleteBomApiV1BomsBomIdDelete(bomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBomApiV1BomsBomIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>>
+
+    export type DeleteBomApiV1BomsBomIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteBomApiV1BomsBomIdDeleteMutationVariables = {bomId: string}
+
+    /** @summary Delete Bom */
+export const useDeleteBomApiV1BomsBomIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>, TError,DeleteBomApiV1BomsBomIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBomApiV1BomsBomIdDelete>>,
+        TError,
+        DeleteBomApiV1BomsBomIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteBomApiV1BomsBomIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type replaceBomItemsApiV1BomsBomIdItemsPutResponse200 = {
   data: BomOut
   status: 200
@@ -3289,6 +3837,97 @@ export const useChangeBomStatusApiV1BomsBomIdStatusPatch = <TError = ErrorType<H
         TContext
       > => {
       return useMutation(getChangeBomStatusApiV1BomsBomIdStatusPatchMutationOptions(options), queryClient);
+    }
+
+export type restoreBomApiV1BomsBomIdRestorePostResponse200 = {
+  data: BomOut
+  status: 200
+}
+
+export type restoreBomApiV1BomsBomIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreBomApiV1BomsBomIdRestorePostResponseSuccess = (restoreBomApiV1BomsBomIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreBomApiV1BomsBomIdRestorePostResponseError = (restoreBomApiV1BomsBomIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreBomApiV1BomsBomIdRestorePostResponse = (restoreBomApiV1BomsBomIdRestorePostResponseSuccess | restoreBomApiV1BomsBomIdRestorePostResponseError)
+
+export const getRestoreBomApiV1BomsBomIdRestorePostUrl = (bomId: string,) => {
+
+
+
+
+  return `/api/v1/boms/${bomId}/restore`
+}
+
+/**
+ * @summary Restore Bom
+ */
+export const restoreBomApiV1BomsBomIdRestorePost = async (bomId: string, options?: Parameters<typeof request>[1]): Promise<restoreBomApiV1BomsBomIdRestorePostResponse> => {
+
+  return request<restoreBomApiV1BomsBomIdRestorePostResponse>(getRestoreBomApiV1BomsBomIdRestorePostUrl(bomId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreBomApiV1BomsBomIdRestorePostMutationKey = () => ['restoreBomApiV1BomsBomIdRestorePost'] as const;
+
+export const getRestoreBomApiV1BomsBomIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>, TError,RestoreBomApiV1BomsBomIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>, TError,RestoreBomApiV1BomsBomIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreBomApiV1BomsBomIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>, RestoreBomApiV1BomsBomIdRestorePostMutationVariables> = (props) => {
+          const {bomId} = props ?? {};
+
+          return  restoreBomApiV1BomsBomIdRestorePost(bomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreBomApiV1BomsBomIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>>
+
+    export type RestoreBomApiV1BomsBomIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreBomApiV1BomsBomIdRestorePostMutationVariables = {bomId: string}
+
+    /** @summary Restore Bom */
+export const useRestoreBomApiV1BomsBomIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>, TError,RestoreBomApiV1BomsBomIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreBomApiV1BomsBomIdRestorePost>>,
+        TError,
+        RestoreBomApiV1BomsBomIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreBomApiV1BomsBomIdRestorePostMutationOptions(options), queryClient);
     }
 
 export type listBillingsApiV1BillingsGetResponse200 = {
@@ -3847,6 +4486,97 @@ export const useUpdateHeaderApiV1BillingsBillingIdPatch = <TError = ErrorType<HT
       return useMutation(getUpdateHeaderApiV1BillingsBillingIdPatchMutationOptions(options), queryClient);
     }
 
+export type deleteBillingApiV1BillingsBillingIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteBillingApiV1BillingsBillingIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteBillingApiV1BillingsBillingIdDeleteResponseSuccess = (deleteBillingApiV1BillingsBillingIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteBillingApiV1BillingsBillingIdDeleteResponseError = (deleteBillingApiV1BillingsBillingIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteBillingApiV1BillingsBillingIdDeleteResponse = (deleteBillingApiV1BillingsBillingIdDeleteResponseSuccess | deleteBillingApiV1BillingsBillingIdDeleteResponseError)
+
+export const getDeleteBillingApiV1BillingsBillingIdDeleteUrl = (billingId: string,) => {
+
+
+
+
+  return `/api/v1/billings/${billingId}`
+}
+
+/**
+ * @summary Delete Billing
+ */
+export const deleteBillingApiV1BillingsBillingIdDelete = async (billingId: string, options?: Parameters<typeof request>[1]): Promise<deleteBillingApiV1BillingsBillingIdDeleteResponse> => {
+
+  return request<deleteBillingApiV1BillingsBillingIdDeleteResponse>(getDeleteBillingApiV1BillingsBillingIdDeleteUrl(billingId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteBillingApiV1BillingsBillingIdDeleteMutationKey = () => ['deleteBillingApiV1BillingsBillingIdDelete'] as const;
+
+export const getDeleteBillingApiV1BillingsBillingIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>, TError,DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>, TError,DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteBillingApiV1BillingsBillingIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>, DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables> = (props) => {
+          const {billingId} = props ?? {};
+
+          return  deleteBillingApiV1BillingsBillingIdDelete(billingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteBillingApiV1BillingsBillingIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>>
+
+    export type DeleteBillingApiV1BillingsBillingIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables = {billingId: string}
+
+    /** @summary Delete Billing */
+export const useDeleteBillingApiV1BillingsBillingIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>, TError,DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteBillingApiV1BillingsBillingIdDelete>>,
+        TError,
+        DeleteBillingApiV1BillingsBillingIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteBillingApiV1BillingsBillingIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type updateItemsApiV1BillingsBillingIdItemsPutResponse200 = {
   data: BillingOut
   status: 200
@@ -4215,6 +4945,97 @@ export const useVoidBillingApiV1BillingsBillingIdVoidPost = <TError = ErrorType<
         TContext
       > => {
       return useMutation(getVoidBillingApiV1BillingsBillingIdVoidPostMutationOptions(options), queryClient);
+    }
+
+export type restoreBillingApiV1BillingsBillingIdRestorePostResponse200 = {
+  data: BillingOut
+  status: 200
+}
+
+export type restoreBillingApiV1BillingsBillingIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreBillingApiV1BillingsBillingIdRestorePostResponseSuccess = (restoreBillingApiV1BillingsBillingIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreBillingApiV1BillingsBillingIdRestorePostResponseError = (restoreBillingApiV1BillingsBillingIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreBillingApiV1BillingsBillingIdRestorePostResponse = (restoreBillingApiV1BillingsBillingIdRestorePostResponseSuccess | restoreBillingApiV1BillingsBillingIdRestorePostResponseError)
+
+export const getRestoreBillingApiV1BillingsBillingIdRestorePostUrl = (billingId: string,) => {
+
+
+
+
+  return `/api/v1/billings/${billingId}/restore`
+}
+
+/**
+ * @summary Restore Billing
+ */
+export const restoreBillingApiV1BillingsBillingIdRestorePost = async (billingId: string, options?: Parameters<typeof request>[1]): Promise<restoreBillingApiV1BillingsBillingIdRestorePostResponse> => {
+
+  return request<restoreBillingApiV1BillingsBillingIdRestorePostResponse>(getRestoreBillingApiV1BillingsBillingIdRestorePostUrl(billingId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreBillingApiV1BillingsBillingIdRestorePostMutationKey = () => ['restoreBillingApiV1BillingsBillingIdRestorePost'] as const;
+
+export const getRestoreBillingApiV1BillingsBillingIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>, TError,RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>, TError,RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreBillingApiV1BillingsBillingIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>, RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables> = (props) => {
+          const {billingId} = props ?? {};
+
+          return  restoreBillingApiV1BillingsBillingIdRestorePost(billingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreBillingApiV1BillingsBillingIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>>
+
+    export type RestoreBillingApiV1BillingsBillingIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables = {billingId: string}
+
+    /** @summary Restore Billing */
+export const useRestoreBillingApiV1BillingsBillingIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>, TError,RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreBillingApiV1BillingsBillingIdRestorePost>>,
+        TError,
+        RestoreBillingApiV1BillingsBillingIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreBillingApiV1BillingsBillingIdRestorePostMutationOptions(options), queryClient);
     }
 
 export type recordPaymentApiV1BillingsBillingIdPaymentsPostResponse201 = {
@@ -4872,6 +5693,97 @@ export const useUpdateCocApiV1CertificatesCocCocIdPut = <TError = ErrorType<HTTP
       return useMutation(getUpdateCocApiV1CertificatesCocCocIdPutMutationOptions(options), queryClient);
     }
 
+export type deleteCocApiV1CertificatesCocCocIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCocApiV1CertificatesCocCocIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteCocApiV1CertificatesCocCocIdDeleteResponseSuccess = (deleteCocApiV1CertificatesCocCocIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteCocApiV1CertificatesCocCocIdDeleteResponseError = (deleteCocApiV1CertificatesCocCocIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteCocApiV1CertificatesCocCocIdDeleteResponse = (deleteCocApiV1CertificatesCocCocIdDeleteResponseSuccess | deleteCocApiV1CertificatesCocCocIdDeleteResponseError)
+
+export const getDeleteCocApiV1CertificatesCocCocIdDeleteUrl = (cocId: string,) => {
+
+
+
+
+  return `/api/v1/certificates/coc/${cocId}`
+}
+
+/**
+ * @summary Delete Coc
+ */
+export const deleteCocApiV1CertificatesCocCocIdDelete = async (cocId: string, options?: Parameters<typeof request>[1]): Promise<deleteCocApiV1CertificatesCocCocIdDeleteResponse> => {
+
+  return request<deleteCocApiV1CertificatesCocCocIdDeleteResponse>(getDeleteCocApiV1CertificatesCocCocIdDeleteUrl(cocId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCocApiV1CertificatesCocCocIdDeleteMutationKey = () => ['deleteCocApiV1CertificatesCocCocIdDelete'] as const;
+
+export const getDeleteCocApiV1CertificatesCocCocIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>, TError,DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>, TError,DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCocApiV1CertificatesCocCocIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>, DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables> = (props) => {
+          const {cocId} = props ?? {};
+
+          return  deleteCocApiV1CertificatesCocCocIdDelete(cocId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCocApiV1CertificatesCocCocIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>>
+
+    export type DeleteCocApiV1CertificatesCocCocIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables = {cocId: string}
+
+    /** @summary Delete Coc */
+export const useDeleteCocApiV1CertificatesCocCocIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>, TError,DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCocApiV1CertificatesCocCocIdDelete>>,
+        TError,
+        DeleteCocApiV1CertificatesCocCocIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCocApiV1CertificatesCocCocIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type issueCocApiV1CertificatesCocCocIdIssuePostResponse200 = {
   data: CocOut
   status: 200
@@ -5146,6 +6058,97 @@ export const useVoidCocApiV1CertificatesCocCocIdVoidPost = <TError = ErrorType<H
         TContext
       > => {
       return useMutation(getVoidCocApiV1CertificatesCocCocIdVoidPostMutationOptions(options), queryClient);
+    }
+
+export type restoreCocApiV1CertificatesCocCocIdRestorePostResponse200 = {
+  data: CocOut
+  status: 200
+}
+
+export type restoreCocApiV1CertificatesCocCocIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreCocApiV1CertificatesCocCocIdRestorePostResponseSuccess = (restoreCocApiV1CertificatesCocCocIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreCocApiV1CertificatesCocCocIdRestorePostResponseError = (restoreCocApiV1CertificatesCocCocIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreCocApiV1CertificatesCocCocIdRestorePostResponse = (restoreCocApiV1CertificatesCocCocIdRestorePostResponseSuccess | restoreCocApiV1CertificatesCocCocIdRestorePostResponseError)
+
+export const getRestoreCocApiV1CertificatesCocCocIdRestorePostUrl = (cocId: string,) => {
+
+
+
+
+  return `/api/v1/certificates/coc/${cocId}/restore`
+}
+
+/**
+ * @summary Restore Coc
+ */
+export const restoreCocApiV1CertificatesCocCocIdRestorePost = async (cocId: string, options?: Parameters<typeof request>[1]): Promise<restoreCocApiV1CertificatesCocCocIdRestorePostResponse> => {
+
+  return request<restoreCocApiV1CertificatesCocCocIdRestorePostResponse>(getRestoreCocApiV1CertificatesCocCocIdRestorePostUrl(cocId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreCocApiV1CertificatesCocCocIdRestorePostMutationKey = () => ['restoreCocApiV1CertificatesCocCocIdRestorePost'] as const;
+
+export const getRestoreCocApiV1CertificatesCocCocIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>, TError,RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>, TError,RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreCocApiV1CertificatesCocCocIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>, RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables> = (props) => {
+          const {cocId} = props ?? {};
+
+          return  restoreCocApiV1CertificatesCocCocIdRestorePost(cocId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreCocApiV1CertificatesCocCocIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>>
+
+    export type RestoreCocApiV1CertificatesCocCocIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables = {cocId: string}
+
+    /** @summary Restore Coc */
+export const useRestoreCocApiV1CertificatesCocCocIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>, TError,RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreCocApiV1CertificatesCocCocIdRestorePost>>,
+        TError,
+        RestoreCocApiV1CertificatesCocCocIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreCocApiV1CertificatesCocCocIdRestorePostMutationOptions(options), queryClient);
     }
 
 export type cocPdfApiV1CertificatesCocCocIdPdfGetResponse200 = {
@@ -5711,6 +6714,97 @@ export const useUpdateWacApiV1CertificatesWacWacIdPut = <TError = ErrorType<HTTP
       return useMutation(getUpdateWacApiV1CertificatesWacWacIdPutMutationOptions(options), queryClient);
     }
 
+export type deleteWacApiV1CertificatesWacWacIdDeleteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteWacApiV1CertificatesWacWacIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteWacApiV1CertificatesWacWacIdDeleteResponseSuccess = (deleteWacApiV1CertificatesWacWacIdDeleteResponse204) & {
+  headers: Headers;
+};
+export type deleteWacApiV1CertificatesWacWacIdDeleteResponseError = (deleteWacApiV1CertificatesWacWacIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type deleteWacApiV1CertificatesWacWacIdDeleteResponse = (deleteWacApiV1CertificatesWacWacIdDeleteResponseSuccess | deleteWacApiV1CertificatesWacWacIdDeleteResponseError)
+
+export const getDeleteWacApiV1CertificatesWacWacIdDeleteUrl = (wacId: string,) => {
+
+
+
+
+  return `/api/v1/certificates/wac/${wacId}`
+}
+
+/**
+ * @summary Delete Wac
+ */
+export const deleteWacApiV1CertificatesWacWacIdDelete = async (wacId: string, options?: Parameters<typeof request>[1]): Promise<deleteWacApiV1CertificatesWacWacIdDeleteResponse> => {
+
+  return request<deleteWacApiV1CertificatesWacWacIdDeleteResponse>(getDeleteWacApiV1CertificatesWacWacIdDeleteUrl(wacId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteWacApiV1CertificatesWacWacIdDeleteMutationKey = () => ['deleteWacApiV1CertificatesWacWacIdDelete'] as const;
+
+export const getDeleteWacApiV1CertificatesWacWacIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>, TError,DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>, TError,DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getDeleteWacApiV1CertificatesWacWacIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>, DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables> = (props) => {
+          const {wacId} = props ?? {};
+
+          return  deleteWacApiV1CertificatesWacWacIdDelete(wacId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteWacApiV1CertificatesWacWacIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>>
+
+    export type DeleteWacApiV1CertificatesWacWacIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables = {wacId: string}
+
+    /** @summary Delete Wac */
+export const useDeleteWacApiV1CertificatesWacWacIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>, TError,DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteWacApiV1CertificatesWacWacIdDelete>>,
+        TError,
+        DeleteWacApiV1CertificatesWacWacIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteWacApiV1CertificatesWacWacIdDeleteMutationOptions(options), queryClient);
+    }
+
 export type issueWacApiV1CertificatesWacWacIdIssuePostResponse200 = {
   data: WacOut
   status: 200
@@ -5985,6 +7079,97 @@ export const useVoidWacApiV1CertificatesWacWacIdVoidPost = <TError = ErrorType<H
         TContext
       > => {
       return useMutation(getVoidWacApiV1CertificatesWacWacIdVoidPostMutationOptions(options), queryClient);
+    }
+
+export type restoreWacApiV1CertificatesWacWacIdRestorePostResponse200 = {
+  data: WacOut
+  status: 200
+}
+
+export type restoreWacApiV1CertificatesWacWacIdRestorePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type restoreWacApiV1CertificatesWacWacIdRestorePostResponseSuccess = (restoreWacApiV1CertificatesWacWacIdRestorePostResponse200) & {
+  headers: Headers;
+};
+export type restoreWacApiV1CertificatesWacWacIdRestorePostResponseError = (restoreWacApiV1CertificatesWacWacIdRestorePostResponse422) & {
+  headers: Headers;
+};
+
+export type restoreWacApiV1CertificatesWacWacIdRestorePostResponse = (restoreWacApiV1CertificatesWacWacIdRestorePostResponseSuccess | restoreWacApiV1CertificatesWacWacIdRestorePostResponseError)
+
+export const getRestoreWacApiV1CertificatesWacWacIdRestorePostUrl = (wacId: string,) => {
+
+
+
+
+  return `/api/v1/certificates/wac/${wacId}/restore`
+}
+
+/**
+ * @summary Restore Wac
+ */
+export const restoreWacApiV1CertificatesWacWacIdRestorePost = async (wacId: string, options?: Parameters<typeof request>[1]): Promise<restoreWacApiV1CertificatesWacWacIdRestorePostResponse> => {
+
+  return request<restoreWacApiV1CertificatesWacWacIdRestorePostResponse>(getRestoreWacApiV1CertificatesWacWacIdRestorePostUrl(wacId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreWacApiV1CertificatesWacWacIdRestorePostMutationKey = () => ['restoreWacApiV1CertificatesWacWacIdRestorePost'] as const;
+
+export const getRestoreWacApiV1CertificatesWacWacIdRestorePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>, TError,RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>, TError,RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables, TContext> => {
+
+const mutationKey = getRestoreWacApiV1CertificatesWacWacIdRestorePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>, RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables> = (props) => {
+          const {wacId} = props ?? {};
+
+          return  restoreWacApiV1CertificatesWacWacIdRestorePost(wacId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreWacApiV1CertificatesWacWacIdRestorePostMutationResult = NonNullable<Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>>
+
+    export type RestoreWacApiV1CertificatesWacWacIdRestorePostMutationError = ErrorType<HTTPValidationError>
+    export type RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables = {wacId: string}
+
+    /** @summary Restore Wac */
+export const useRestoreWacApiV1CertificatesWacWacIdRestorePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>, TError,RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreWacApiV1CertificatesWacWacIdRestorePost>>,
+        TError,
+        RestoreWacApiV1CertificatesWacWacIdRestorePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreWacApiV1CertificatesWacWacIdRestorePostMutationOptions(options), queryClient);
     }
 
 export type wacPdfApiV1CertificatesWacWacIdPdfGetResponse200 = {
@@ -8171,6 +9356,146 @@ export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typ
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAuditLogsApiV1AuditLogsGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type listBinApiV1BinGetResponse200 = {
+  data: BinOut
+  status: 200
+}
+
+export type listBinApiV1BinGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listBinApiV1BinGetResponseSuccess = (listBinApiV1BinGetResponse200) & {
+  headers: Headers;
+};
+export type listBinApiV1BinGetResponseError = (listBinApiV1BinGetResponse422) & {
+  headers: Headers;
+};
+
+export type listBinApiV1BinGetResponse = (listBinApiV1BinGetResponseSuccess | listBinApiV1BinGetResponseError)
+
+export const getListBinApiV1BinGetUrl = (params?: ListBinApiV1BinGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/bin?${stringifiedParams}` : `/api/v1/bin`
+}
+
+/**
+ * Merged bin listing (D6: filtered by per-entity read permission).
+ * @summary List Bin
+ */
+export const listBinApiV1BinGet = async (params?: ListBinApiV1BinGetParams, options?: Parameters<typeof request>[1]): Promise<listBinApiV1BinGetResponse> => {
+
+  return request<listBinApiV1BinGetResponse>(getListBinApiV1BinGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBinApiV1BinGetQueryKey = (params?: ListBinApiV1BinGetParams,) => {
+    return [
+    `/api/v1/bin`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBinApiV1BinGetQueryOptions = <TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(params?: ListBinApiV1BinGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBinApiV1BinGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBinApiV1BinGet>>> = ({ signal }) => listBinApiV1BinGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBinApiV1BinGetQueryResult = NonNullable<Awaited<ReturnType<typeof listBinApiV1BinGet>>>
+export type ListBinApiV1BinGetQueryError = ErrorType<HTTPValidationError>
+
+
+/**
+ * Merged bin listing (D6: filtered by per-entity read permission).
+ * @summary List Bin
+ */
+export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ListBinApiV1BinGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBinApiV1BinGet>>,
+          TError,
+          Awaited<ReturnType<typeof listBinApiV1BinGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Merged bin listing (D6: filtered by per-entity read permission).
+ * @summary List Bin
+ */
+export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListBinApiV1BinGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBinApiV1BinGet>>,
+          TError,
+          Awaited<ReturnType<typeof listBinApiV1BinGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Merged bin listing (D6: filtered by per-entity read permission).
+ * @summary List Bin
+ */
+export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListBinApiV1BinGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Merged bin listing (D6: filtered by per-entity read permission).
+ * @summary List Bin
+ */
+export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ListBinApiV1BinGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBinApiV1BinGetQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

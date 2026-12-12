@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDeleteCocApiV1CertificatesCocCocIdDelete } from '../../shared/api/generated/endpoints'
 import { api, ApiError } from '../../shared/lib/api'
 import { formatDate } from '../../shared/lib/formatters'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
@@ -67,6 +69,20 @@ export function CocListPage() {
     },
   })
 
+  // Move to bin (soft delete) — drafts only; issued/signed/void stay locked
+  // to the void flow (D1/D2).
+  const [binTarget, setBinTarget] = useState<CocListItem | null>(null)
+  const binMutation = useDeleteCocApiV1CertificatesCocCocIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        void queryClient.invalidateQueries({ queryKey: ['cocs'] })
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        setBinTarget(null)
+      },
+    },
+  })
+
   /* counts from the full list — chips stay accurate while filtering */
   const counts = new Map<string, number>()
   for (const c of cocs) counts.set(c.status, (counts.get(c.status) ?? 0) + 1)
@@ -102,6 +118,48 @@ export function CocListPage() {
       render: (c) => <span className="text-steel">{formatDate(c.created_at)}</span>,
     },
   ]
+
+  // Row action — drafts move to the bin; locked states explain themselves (D2)
+  if (canWrite) {
+    columns.push({
+      key: 'actions',
+      header: '',
+      className: 'w-10',
+      render: (c) => {
+        const locked = c.status !== 'draft'
+        return (
+          <button
+            type="button"
+            disabled={locked}
+            title={
+              locked
+                ? 'Issued, signed, and void certificates are locked — use Void instead'
+                : 'Move to bin'
+            }
+            aria-label={`Move ${c.coc_no} to the bin`}
+            onClick={(e) => {
+              e.stopPropagation() // row click opens the certificate
+              setBinTarget(c)
+            }}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-steel transition hover:bg-brand-light hover:text-brand disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-steel"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            </svg>
+          </button>
+        )
+      },
+    })
+  }
 
   return (
     <div>
@@ -184,6 +242,33 @@ export function CocListPage() {
           />
         </div>
       </div>
+
+      {/* Move to bin — drafts only; locked states never reach this dialog */}
+      <ConfirmDialog
+        open={binTarget !== null}
+        title={`Move ${binTarget?.coc_no ?? 'this certificate'} to the bin?`}
+        message={
+          <>
+            The draft certificate leaves the register but nothing is destroyed — it stays in
+            the Bin with its audit record and can be restored at any time.
+            <br />
+            <br />
+            Issued, signed, and void certificates are permanent records and cannot enter the
+            bin; mistake-recovery for those stays on the{' '}
+            <span className="font-semibold text-ink">Void</span> flow.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={binMutation.isPending}
+        error={binMutation.error instanceof ApiError ? binMutation.error.message : null}
+        onConfirm={() => {
+          if (binTarget) binMutation.mutate({ cocId: binTarget.id })
+        }}
+        onCancel={() => {
+          setBinTarget(null)
+          binMutation.reset()
+        }}
+      />
     </div>
   )
 }

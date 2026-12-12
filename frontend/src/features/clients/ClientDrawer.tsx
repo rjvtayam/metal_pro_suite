@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useAddClientContactApiV1ClientsClientIdContactsPost,
+  useDeleteClientApiV1ClientsClientIdDelete,
   useGetClientApiV1ClientsClientIdGet,
   useListProjectsApiV1ProjectsGet,
   useUpdateClientApiV1ClientsClientIdPatch,
@@ -15,6 +16,7 @@ import type {
 } from '../../shared/api/generated/model'
 import { ApiError } from '../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { Chip, Icon } from '../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
@@ -55,6 +57,7 @@ export function ClientDrawer({
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [addingContact, setAddingContact] = useState(false)
+  const [confirmingBin, setConfirmingBin] = useState(false)
 
   useEffect(() => {
     if (!clientId) return
@@ -100,6 +103,20 @@ export function ClientDrawer({
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: ['clients'] })
         setAddingContact(false)
+      },
+    },
+  })
+
+  // Move to bin (soft delete) — the row leaves every list and can be restored
+  // from the Bin. Blocked with a 409 while the client still has live projects.
+  const binMutation = useDeleteClientApiV1ClientsClientIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        void queryClient.invalidateQueries({ queryKey: ['clients'] })
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        setConfirmingBin(false)
+        onClose()
       },
     },
   })
@@ -217,6 +234,13 @@ export function ClientDrawer({
                       }
                     >
                       {detail.is_active ? 'Archive client' : 'Restore client'}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => setConfirmingBin(true)}
+                      title="Archive hides the client from active work; the bin removes it from every list — still restorable"
+                    >
+                      Move to bin
                     </Button>
                   </div>
                   {canCreateProject && (
@@ -396,6 +420,36 @@ export function ClientDrawer({
             </>
           )}
         </div>
+
+        {/* Move to bin — soft delete; restorable from the Bin */}
+        <ConfirmDialog
+          open={confirmingBin}
+          title={`Move ${detail?.name ?? 'this client'} to the bin?`}
+          message={
+            <>
+              <span className="font-mono font-semibold text-ink">{detail?.client_code}</span>{' '}
+              leaves every list but nothing is destroyed — it stays in the Bin with its
+              audit record and can be restored at any time. Clients with live projects are
+              locked (the server answers 409).
+              <br />
+              <br />
+              <span className="font-semibold text-ink">Archive</span> only hides the client
+              from active work while keeping it listed; the{' '}
+              <span className="font-semibold text-ink">bin</span> removes it from view
+              entirely.
+            </>
+          }
+          confirmLabel="Move to bin"
+          busy={binMutation.isPending}
+          error={binMutation.error instanceof ApiError ? binMutation.error.message : null}
+          onConfirm={() => {
+            if (detail) binMutation.mutate({ clientId: detail.id })
+          }}
+          onCancel={() => {
+            setConfirmingBin(false)
+            binMutation.reset()
+          }}
+        />
       </div>
     </div>
   )
