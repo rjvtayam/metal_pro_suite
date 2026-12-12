@@ -15,8 +15,10 @@ import uuid
 
 from fastapi import APIRouter, Depends, Query, Request, status
 
+from app.core import ratelimit
 from app.core.db import SessionDep
 from app.core.deps import get_client_ip
+from app.core.exceptions import DomainError
 from app.core.rbac import require
 from app.modules.users import service
 from app.modules.users.schemas import (
@@ -40,12 +42,22 @@ router = APIRouter()
 
 @auth_router.post("/auth/login", response_model=LoginResponse, tags=["auth"])
 async def login(payload: LoginRequest, request: Request, session: SessionDep):
-    access, refresh, user = await service.authenticate(
-        session,
-        email=payload.email,
-        password=payload.password,
-        ip=get_client_ip(request),
-    )
+    ip = get_client_ip(request)
+    # Request budget per IP, then the account's failure budget: a locked
+    # account is refused before the password hash is even verified.
+    ratelimit.throttle_login_attempt(ip)
+    ratelimit.throttle_login_account(payload.email)
+    try:
+        access, refresh, user = await service.authenticate(
+            session,
+            email=payload.email,
+            password=payload.password,
+            ip=ip,
+        )
+    except DomainError:
+        ratelimit.record_login_failure(payload.email)
+        raise
+    ratelimit.clear_login_failures(payload.email)
     return LoginResponse(
         access_token=access,
         refresh_token=refresh,
@@ -86,8 +98,10 @@ async def me(request: Request, session: SessionDep):
 async def forgot_password(
     payload: ForgotPasswordRequest, request: Request, session: SessionDep
 ):
+    ip = get_client_ip(request)
+    ratelimit.throttle_forgot_password(ip, payload.email)
     msg = await service.request_password_reset(
-        session, email=payload.email, ip=get_client_ip(request)
+        session, email=payload.email, ip=ip
     )
     return ForgotPasswordResponse(message=msg)
 
@@ -96,11 +110,13 @@ async def forgot_password(
 async def reset_password(
     payload: ResetPasswordRequest, request: Request, session: SessionDep
 ):
+    ip = get_client_ip(request)
+    ratelimit.throttle_reset_password(ip)
     await service.reset_password_with_token(
         session,
         token=payload.token,
         new_password=payload.new_password,
-        ip=get_client_ip(request),
+        ip=ip,
     )
     return ResetPasswordResponse(message="Password updated. You can now sign in.")
 

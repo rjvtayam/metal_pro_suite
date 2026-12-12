@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.auth import AuthMiddleware
 from app.core.config import settings
 from app.core.db import dispose_engine
 from app.core.exceptions import register_exception_handlers
 from app.middleware.request_id import RequestIDMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.middleware.upload_guard import BodySizeLimitMiddleware
 from app.modules.billing.router import router as billing_router
 from app.modules.bom.router import router as bom_router
@@ -68,6 +70,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         expose_headers=["X-Total-Count", "X-Request-ID"],
     )
+    # Outermost last: reject unknown Host headers, then stamp every response —
+    # including CORS preflights and rejections — with security headers.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+    app.add_middleware(SecurityHeadersMiddleware)
     register_exception_handlers(app)
 
     prefix = settings.api_prefix

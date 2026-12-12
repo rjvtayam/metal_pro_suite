@@ -61,6 +61,21 @@ class PayloadTooLargeError(DomainError):
     status = 413
 
 
+class RateLimitedError(DomainError):
+    """Too many attempts — answered with 429 + Retry-After."""
+
+    code = "rate_limited"
+    status = 429
+
+    def __init__(
+        self,
+        message: str = "Too many attempts. Try again shortly.",
+        retry_after: int = 60,
+    ):
+        super().__init__(message, {"retry_after": max(int(retry_after), 1)})
+        self.retry_after = max(int(retry_after), 1)
+
+
 class UnsupportedMediaError(DomainError):
     """File content is not one of the accepted types (magic-byte checked)."""
 
@@ -85,9 +100,11 @@ def error_payload(code: str, message: str, details=None, request_id: str | None 
     return {"error": body}
 
 
-def error_response(status: int, code: str, message: str, details=None, request_id=None):
+def error_response(
+    status: int, code: str, message: str, details=None, request_id=None, headers=None
+):
     payload = error_payload(code, message, details, request_id)
-    return JSONResponse(status_code=status, content=payload)
+    return JSONResponse(status_code=status, content=payload, headers=headers)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -107,7 +124,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def _domain(request: Request, exc: DomainError):
         rid = getattr(request.state, "request_id", None)
-        return error_response(exc.status, exc.code, exc.message, exc.details, rid)
+        headers = None
+        if isinstance(exc, RateLimitedError):
+            headers = {"Retry-After": str(exc.retry_after)}
+        return error_response(exc.status, exc.code, exc.message, exc.details, rid, headers)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):

@@ -545,7 +545,7 @@ async def _has_payments(session: AsyncSession, billing_id: UUID) -> bool:
 async def void_billing(
     session: AsyncSession, billing_id: UUID, reason: str, *, actor_id=None
 ) -> Billing:
-    billing = await get_billing(session, billing_id)
+    billing = await get_billing(session, billing_id, for_update=True)
     if billing.status not in LIVE_STATUSES:
         raise ConflictError("Only issued/approved billings can be voided.")
     if await _has_payments(session, billing.id):
@@ -575,7 +575,9 @@ async def void_billing(
 async def record_payment(
     session: AsyncSession, billing_id: UUID, payload: PaymentCreate, *, actor_id=None
 ) -> Payment:
-    billing = await get_billing(session, billing_id)
+    # Lock the billing row first: the outstanding check below is a
+    # read-then-write, and two concurrent payments must not both pass it.
+    billing = await get_billing(session, billing_id, for_update=True)
     if billing.status not in LIVE_STATUSES:
         raise ConflictError("Payments can only be recorded on issued/approved billings.")
     paid = await _paid_total(session, billing.id)
@@ -614,16 +616,29 @@ async def record_payment(
     return payment
 
 
-async def get_billing(session: AsyncSession, billing_id: UUID) -> Billing:
+async def get_billing(
+    session: AsyncSession, billing_id: UUID, *, for_update: bool = False
+) -> Billing:
+    billing = (
+        await session.execute(_billing_query(billing_id, for_update=for_update))
+    ).scalar_one_or_none()
+    if billing is None:
+        raise NotFoundError(f"Billing {billing_id} not found")
+    return billing
+
+
+def _billing_query(billing_id: UUID, *, for_update: bool = False):
+    """Load one live billing with its lines and payments.
+
+    ``for_update`` serializes money mutations on the row: two concurrent
+    payments can no longer both read the same outstanding total (D1).
+    """
     stmt = (
         select(Billing)
         .where(Billing.id == billing_id, Billing.deleted_at.is_(None))
         .options(selectinload(Billing.items), selectinload(Billing.payments))
     )
-    billing = (await session.execute(stmt)).scalar_one_or_none()
-    if billing is None:
-        raise NotFoundError(f"Billing {billing_id} not found")
-    return billing
+    return stmt.with_for_update() if for_update else stmt
 
 
 async def list_billings(

@@ -2,8 +2,18 @@
 
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Values shipped in .env.example / committed defaults. Startup refuses them in
+# production (see Settings._guard_production).
+_PLACEHOLDER_SECRETS = {
+    "dev-only-secret-change-me",
+    "change-me-in-production",
+    "changeme",
+    "secret",
+    "your-secret-here",
+}
 
 
 class Settings(BaseSettings):
@@ -14,7 +24,7 @@ class Settings(BaseSettings):
     app_name: str = "metal-pro-suite"
     version: str = "0.1.0"
     env: str = "dev"
-    debug: bool = True
+    debug: bool = False
     # Echo every SQL statement to the log. Off by default: it floods the console
     # on each request (Windows terminals render those writes slowly) and adds
     # per-query latency. Set DB_ECHO=true when debugging a query.
@@ -22,6 +32,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_prefix: str = "/api/v1"
     allowed_origins: list[str] = ["http://localhost:5173"]
+    # Host header allowlist. "*" is dev-only; production must name its hosts
+    # (TrustedHostMiddleware rejects anything else with 400).
+    allowed_hosts: list[str] = ["*"]
+    # Trust cf-connecting-ip / x-real-ip only when a reverse proxy sets them.
+    trust_proxy_headers: bool = False
 
     database_url: str = "postgresql+asyncpg://metalpro:metalpro@localhost:5432/metalpro_suite"
     redis_url: str = "redis://localhost:6379/0"
@@ -45,6 +60,14 @@ class Settings(BaseSettings):
     internal_base_url: str = "http://127.0.0.1:8000"
     upload_max_bytes: int = 20 * 1024 * 1024  # 20 MB per uploaded file
 
+    # Auth throttling (per-process memory buckets; switch to Redis when running
+    # more than one worker — Phase 2).
+    rate_limit_enabled: bool = True
+    login_ip_per_min: int = 20
+    login_failures_per_account: int = 10  # per 15-minute window
+    forgot_password_per_hour: int = 5
+    reset_password_per_hour: int = 10
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"
@@ -60,6 +83,48 @@ class Settings(BaseSettings):
             except (ValueError, TypeError):
                 return [o.strip() for o in v.split(",") if o.strip()]
         return v
+
+    @field_validator("allowed_hosts", mode="before")
+    @classmethod
+    def _parse_hosts(cls, v):
+        return cls._parse_origins(v)
+
+    @model_validator(mode="after")
+    def _guard_production(self) -> "Settings":
+        """Refuse to start in production with development defaults.
+
+        A placeholder JWT secret or a localhost-only origin list turns a
+        deployment mistake into a security incident; failing fast is cheaper.
+        """
+        if not self.is_production:
+            return self
+
+        problems: list[str] = []
+        if self.jwt_secret.strip().lower() in _PLACEHOLDER_SECRETS or len(self.jwt_secret) < 32:
+            problems.append(
+                "JWT_SECRET must be a random value of at least 32 characters (openssl rand -hex 32)"
+            )
+        if self.debug:
+            problems.append("DEBUG must be false")
+        if self._is_dev_origin(self.allowed_origins):
+            problems.append("ALLOWED_ORIGINS must list the real SPA origins, not localhost")
+        if any(h in ("*", "localhost", "127.0.0.1") for h in self.allowed_hosts):
+            problems.append("ALLOWED_HOSTS must name the public hosts (no '*' or localhost)")
+        if "metalpro:metalpro@" in self.database_url:
+            problems.append("DATABASE_URL must not use the bundled development credentials")
+        if self.storage_bucket and not (self.storage_access_key and self.storage_secret_key):
+            problems.append(
+                "STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY are required when STORAGE_BUCKET is set"
+            )
+        if problems:
+            raise ValueError(
+                "Refusing to start with env=production:\n  - " + "\n  - ".join(problems)
+            )
+        return self
+
+    @staticmethod
+    def _is_dev_origin(origins: list[str]) -> bool:
+        return any("localhost" in o or "127.0.0.1" in o or o.strip() == "*" for o in origins)
 
 
 @lru_cache
