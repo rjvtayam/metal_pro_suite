@@ -56,6 +56,9 @@ const UsersPage = lazy(() =>
 const AuditLogsPage = lazy(() =>
   import('../features/audit/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })),
 )
+const BinPage = lazy(() =>
+  import('../features/bin/BinPage').then((m) => ({ default: m.BinPage })),
+)
 
 function PageFallback() {
   return (
@@ -120,4 +123,7 @@ export function UsersRoute() {
 }
 export function AuditLogsRoute() {
   return <Lazy><AuditLogsPage /></Lazy>
+}
+export function BinRoute() {
+  return <Lazy><BinPage /></Lazy>
 }

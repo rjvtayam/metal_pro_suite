@@ -271,4 +271,5 @@ async def restore_bom(session: AsyncSession, bom_id: uuid.UUID, *, actor_id=None
         project_id=bom.project_id,
         diff={"version": bom.version, "bom_type": str(bom.bom_type)},
     )
-    return bom
+    # Re-fetch so `items` is eager-loaded — see restore_quotation.
+    return await get_bom(session, bom.id)

@@ -550,4 +550,7 @@ async def restore_quotation(
         project_id=quotation.project_id,
         diff={"quotation_no": quotation.quotation_no, "status": str(quotation.status)},
     )
-    return quotation
+    # Re-fetch so `items` is eager-loaded (selectinload): returning the flushed
+    # object leaves the collection uninitialized -> MissingGreenlet during
+    # response serialization (same rule as the create path).
+    return await get_quotation(session, quotation.id)

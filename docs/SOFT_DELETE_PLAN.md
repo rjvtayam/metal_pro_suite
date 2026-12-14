@@ -1,6 +1,6 @@
 # PLAN — Soft Delete & Retrieve (Bin) across all modules + Header Icons
 
-Status: **CONFIRMED — D1/D2 answered by user (12 Dec 2026): "working documents only" — issued/signed/approved records stay locked to the bin and keep using the void flow. Cleared to build Phase 1.**
+Status: **COMPLETE (14 Dec 2026) — all 6 phases built, gated and E2E-verified. D1/D2 answered by user (12 Dec 2026): "working documents only" — issued/signed/approved records stay locked to the bin and keep using the void flow.**
 Date: 12 Dec 2026
 Scope: every record page — Clients, Projects, Quotations, BOM, COC, WAC, Billing — plus a global **Bin** in the app header. Notifications icon is rendered but inert until a later project (per user direction).
 

@@ -786,7 +786,8 @@ async def restore_billing(
         project_id=billing.project_id,
         diff={"billing_no": billing.billing_no, "status": str(billing.status)},
     )
-    return billing
+    # Re-fetch so items + payments are eager-loaded — see restore_quotation.
+    return await get_billing(session, billing.id)
 
 
 _TITLE_BY_TYPE = {

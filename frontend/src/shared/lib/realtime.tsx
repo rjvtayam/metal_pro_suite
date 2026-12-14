@@ -22,7 +22,14 @@ function invalidateForEvent(queryClient: QueryClient, evt: DomainEvent): void {
   void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
 
-  const { entity, entity_id: entityId, project_id: projectId } = evt
+  const { entity, action, entity_id: entityId, project_id: projectId } = evt
+
+  // Soft delete / restore reshapes the Bin listing AND its header badge —
+  // refresh it for every module (docs/SOFT_DELETE_PLAN Phase 5).
+  if (action === 'deleted' || action === 'restored') {
+    void queryClient.invalidateQueries({ queryKey: ['bin'] })
+  }
+
   switch (entity) {
     case 'client':
       void queryClient.invalidateQueries({ queryKey: ['clients'] })

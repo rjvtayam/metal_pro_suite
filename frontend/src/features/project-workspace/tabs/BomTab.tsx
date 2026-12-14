@@ -550,7 +550,7 @@ function BomDetail({
           )}
           {isDraft && canWrite && !editing && (
             <Button
-              variant="secondary"
+              variant="danger"
               onClick={() => setConfirmingBin(true)}
               disabled={pending}
               title="Move to bin — restorable at any time"

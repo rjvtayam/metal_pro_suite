@@ -492,4 +492,6 @@ async def restore_coc(
         project_id=coc.project_id,
         diff={"coc_no": coc.coc_no, "status": str(coc.status)},
     )
-    return coc
+    # Re-fetch so scope_rows + annex_photos are eager-loaded — see
+    # restore_quotation.
+    return await get_coc(session, coc.id)

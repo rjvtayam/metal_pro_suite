@@ -1,0 +1,248 @@
+/**
+ * Bin page (/bin) — every soft-deleted record across the seven modules.
+ *
+ * Plan: docs/SOFT_DELETE_PLAN.md §4.4
+ * - Tabs with count chips come from `GET /bin` `counts` (D6: the server only
+ *   returns entities the role may read, so hidden tabs never appear).
+ * - One-click **Restore** per row; D4-blocked rows show the server-computed
+ *   `block_reason` instead of a button ("restore the parent first").
+ * - `limit: 500` — the zero-truncation rule for every list in the suite.
+ * - Restore keeps the row's number (D5) and re-invalidates the entity list
+ *   plus the global `['bin']` key the header badge reads.
+ */
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useListBinApiV1BinGet } from '../../shared/api/generated/endpoints'
+import type { BinItemOut } from '../../shared/api/generated/model'
+import { api, ApiError } from '../../shared/lib/api'
+import { formatDate } from '../../shared/lib/formatters'
+import { DataTable, type Column } from '../../shared/ui/DataTable'
+import { PageBanner } from '../../shared/ui/PageBanner'
+import { Chip, FilterChip, PanelHead } from '../../shared/ui/Panel'
+import { StatusBadge } from '../../shared/ui/StatusBadge'
+import { Button } from '../../shared/ui/form-controls'
+import { useAuth } from '../auth/auth'
+import { can } from '../auth/permissions'
+
+interface EntityMeta {
+  label: string
+  /** REST module prefix used by POST /{module}/{id}/restore */
+  path: string
+  /** permission required to press Restore (D6 write side) */
+  permission: string
+}
+
+const ENTITIES: Record<string, EntityMeta> = {
+  client: { label: 'Clients', path: 'clients', permission: 'client.write' },
+  project: { label: 'Projects', path: 'projects', permission: 'project.write' },
+  quotation: { label: 'Quotations', path: 'quotations', permission: 'quotation.write' },
+  bom: { label: 'BOM', path: 'boms', permission: 'bom.write' },
+  coc: { label: 'COC', path: 'certificates/coc', permission: 'certificate.write' },
+  wac: { label: 'WAC', path: 'certificates/wac', permission: 'certificate.write' },
+  billing: { label: 'Billing', path: 'billings', permission: 'billing.write' },
+}
+
+/** Tab order — 'all' first, then the seven modules. */
+const TABS = ['all', ...Object.keys(ENTITIES)] as const
+
+/** Query key that holds each entity's live list (restores must refresh it). */
+const ENTITY_QUERY_KEY: Record<string, string> = {
+  client: 'clients',
+  project: 'projects',
+  quotation: 'quotations',
+  bom: 'boms',
+  coc: 'cocs',
+  wac: 'wacs',
+  billing: 'billings',
+}
+
+const ICON_BIN = (
+  <>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+  </>
+)
+
+function msg(err: unknown): string | null {
+  if (err instanceof ApiError) return err.message
+  if (err instanceof Error) return err.message
+  return null
+}
+
+export function BinPage() {
+  const { user } = useAuth()
+  const role = user?.role ?? null
+  const queryClient = useQueryClient()
+  const [tab, setTab] = useState<(typeof TABS)[number]>('all')
+
+  const { data: res, isLoading, error: loadError } = useListBinApiV1BinGet(
+    { limit: 500 },
+    { query: { queryKey: ['bin'], staleTime: 60_000 } },
+  )
+  const bin = res?.status === 200 ? res.data : undefined
+  const items = bin?.items ?? []
+  const counts = bin?.counts ?? {}
+
+  const rows = tab === 'all' ? items : items.filter((i) => i.entity === tab)
+  const totalCount = Object.values(counts).reduce((s, n) => s + n, 0)
+
+  // Restore: one endpoint shape for all seven modules (see ENTITIES.path).
+  const restore = useMutation({
+    mutationFn: (item: BinItemOut) =>
+      api.post<unknown>(`/${ENTITIES[item.entity].path}/${item.id}/restore`, {}),
+    onSuccess: (_r, item) => {
+      void queryClient.invalidateQueries({ queryKey: ['bin'] })
+      void queryClient.invalidateQueries({ queryKey: [ENTITY_QUERY_KEY[item.entity]] })
+    },
+  })
+  const restoreError = msg(restore.error)
+  const restoringId = restore.isPending ? restore.variables?.id : undefined
+
+  const columns: Column<BinItemOut>[] = [
+    {
+      key: 'code',
+      header: 'Record',
+      sortValue: (i) => i.code,
+      render: (i) => (
+        <span className="min-w-0">
+          <span className="block font-mono text-xs font-bold text-brand">{i.code}</span>
+          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-wider text-steel">
+            {ENTITIES[i.entity]?.label ?? i.entity}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Title',
+      sortValue: (i) => i.title ?? '',
+      render: (i) => <span className="font-medium text-ink">{i.title ?? '—'}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      sortValue: (i) => i.status ?? '',
+      render: (i) => (i.status ? <StatusBadge status={i.status} /> : <span className="text-steel">—</span>),
+    },
+    {
+      key: 'project',
+      header: 'Project',
+      sortValue: (i) => i.project_code ?? '',
+      render: (i) => (
+        <span className="font-mono text-xs text-steel">{i.project_code ?? '—'}</span>
+      ),
+    },
+    {
+      key: 'deleted',
+      header: 'Deleted',
+      sortValue: (i) => i.deleted_at,
+      render: (i) => <span className="text-steel">{formatDate(i.deleted_at)}</span>,
+    },
+    {
+      key: 'actor',
+      header: 'Deleted by',
+      sortValue: (i) => i.deleted_by ?? '',
+      render: (i) => <span className="text-steel">{i.deleted_by ?? '—'}</span>,
+    },
+    {
+      key: 'actions',
+      header: '',
+      className: 'w-44',
+      render: (i) => {
+        const meta = ENTITIES[i.entity]
+        const allowed = meta ? can(role, meta.permission) : false
+        if (i.restorable === false) {
+          // D4: parent still in the bin — show the server's reason instead
+          return (
+            <span
+              className="block text-[11px] leading-snug text-steel"
+              title={i.block_reason ?? 'Restore is currently blocked'}
+            >
+              {i.block_reason ?? 'Restore blocked'}
+            </span>
+          )
+        }
+        if (!allowed) return null // D6: no {module}.write → no button
+        const busy = restoringId === i.id
+        return (
+          <Button
+            onClick={() => restore.mutate(i)}
+            disabled={restore.isPending}
+            title="Put this record back where it belongs"
+          >
+            {busy ? 'Restoring…' : 'Restore'}
+          </Button>
+        )
+      },
+    },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <PageBanner
+        icon={ICON_BIN}
+        title="Bin"
+        subtitle="Soft-deleted records from every module — nothing is ever destroyed. Restore a record, or leave it here; its number is never reused."
+        stats={[
+          { label: 'In the bin', value: isLoading ? '—' : totalCount },
+          {
+            label: 'Restorable',
+            value: isLoading ? '—' : items.filter((i) => i.restorable !== false).length,
+          },
+          {
+            label: 'Blocked',
+            value: isLoading ? '—' : items.filter((i) => i.restorable === false).length,
+          },
+          { label: 'Modules', value: isLoading ? '—' : Object.keys(counts).length },
+        ]}
+      />
+
+      <div className="tech-card anim-fade-up delay-2 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <PanelHead
+          icon={ICON_BIN}
+          title="Deleted records"
+          subtitle="Blocked rows explain which parent must be restored first"
+          right={
+            <Chip>
+              {rows.length} of {items.length} shown
+            </Chip>
+          }
+        />
+
+        <div className="mt-3.5 flex flex-wrap gap-1.5">
+          {TABS.map((t) => {
+            const count = t === 'all' ? totalCount : (counts[t] ?? 0)
+            // D6: never show a tab for an entity the server didn't return
+            if (t !== 'all' && counts[t] === undefined) return null
+            return (
+              <FilterChip key={t} active={tab === t} count={count} onClick={() => setTab(t)}>
+                {t === 'all' ? 'all' : (ENTITIES[t]?.label ?? t)}
+              </FilterChip>
+            )
+          })}
+        </div>
+
+        <div className="mt-3.5">
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(i) => `${i.entity}:${i.id}`}
+            loading={isLoading}
+            emptyMessage={
+              loadError
+                ? `Could not load the bin — ${msg(loadError) ?? 'please try again.'}`
+                : tab === 'all'
+                  ? 'The bin is empty — nothing has been deleted.'
+                  : `No binned ${ENTITIES[tab]?.label ?? tab} yet.`
+            }
+          />
+        </div>
+
+        {restoreError && (
+          <p className="mt-3 rounded-xl border border-brand/30 bg-brand-light px-3.5 py-2 text-xs font-medium text-brand">
+            {restoreError}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

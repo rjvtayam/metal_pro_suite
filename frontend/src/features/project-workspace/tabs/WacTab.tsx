@@ -5,7 +5,8 @@
  * backend: create draft (WAC-{YYYY}-{NNNN}) → draft edits (full replacement)
  * → issue (snapshots the customer, freezes dates + warranty period, defaults
  * warranty_end to start + 1 year) → sign (customer's Accepted By block) →
- * void with reason. Never deleted.
+ * void with reason. Drafts may enter the bin (soft delete, restorable);
+ * issued/signed/void are never deleted.
  *
  * The sample has no warranty field — we ADDED warranty_start/end (spec gap
  * flagged in docs/DATA_MODEL.md).
@@ -18,12 +19,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatDate } from '../../../shared/lib/formatters'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, Icon, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
   useCreateWacApiV1CertificatesWacPost,
+  useDeleteWacApiV1CertificatesWacWacIdDelete,
   useGetWacApiV1CertificatesWacWacIdGet,
   useIssueWacApiV1CertificatesWacWacIdIssuePost,
   useListWacsApiV1CertificatesWacGet,
@@ -237,6 +240,7 @@ export function WacTab() {
           project={project}
           editing={editing}
           onEditingChange={setEditing}
+          onBinned={() => setSelectedId(null)}
           canWrite={canWrite}
           canIssue={canIssue}
         />
@@ -264,6 +268,7 @@ function WacDetail({
   project,
   editing,
   onEditingChange,
+  onBinned,
   canWrite,
   canIssue,
 }: {
@@ -271,11 +276,13 @@ function WacDetail({
   project: Project
   editing: boolean
   onEditingChange: (v: boolean) => void
+  onBinned: () => void
   canWrite: boolean
   canIssue: boolean
 }) {
   const queryClient = useQueryClient()
   const [dialog, setDialog] = useState<'issue' | 'sign' | 'void' | null>(null)
+  const [confirmingBin, setConfirmingBin] = useState(false)
   const [downloading, setDownloading] = useState(false)
 
   const refresh = () => {
@@ -313,7 +320,19 @@ function WacDetail({
       },
     },
   })
-  const actions = [issue, sign, voidWac]
+  // Move to bin (soft delete) — drafts only; issued/signed/void certificates
+  // are permanent records that keep using the void flow (docs/SOFT_DELETE_PLAN D1).
+  const bin = useDeleteWacApiV1CertificatesWacWacIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        refresh()
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        onBinned()
+      },
+    },
+  })
+  const actions = [issue, sign, voidWac, bin]
   const pending = actions.some((a) => a.isPending)
   const failure = actions.map((a) => msg(a.error)).find((m) => m) ?? null
 
@@ -370,6 +389,16 @@ function WacDetail({
           {canVoid && canWrite && (
             <Button variant="danger" onClick={() => setDialog('void')} disabled={pending}>
               Void
+            </Button>
+          )}
+          {isDraft && canWrite && !editing && (
+            <Button
+              variant="danger"
+              onClick={() => setConfirmingBin(true)}
+              disabled={pending}
+              title="Move to bin — restorable at any time"
+            >
+              Move to bin
             </Button>
           )}
           <Button variant="secondary" onClick={downloadPdf} disabled={downloading}>
@@ -466,6 +495,32 @@ function WacDetail({
           </Info>
         </dl>
       )}
+
+      {/* Move to bin — confirmed, then the certificate leaves the register */}
+      <ConfirmDialog
+        open={confirmingBin}
+        title={`Move ${wac.wac_no} to the bin?`}
+        message={
+          <>
+            The draft certificate leaves this project&rsquo;s register but nothing is
+            destroyed — it stays in the Bin with its audit record and can be restored at any
+            time. Its number is never reused.
+            <br />
+            <br />
+            Issued, signed, and void certificates are permanent records and cannot enter the
+            bin; mistake-recovery for those stays on the{' '}
+            <span className="font-semibold text-ink">Void</span> flow.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={bin.isPending}
+        error={msg(bin.error)}
+        onConfirm={() => bin.mutate({ wacId: wac.id })}
+        onCancel={() => {
+          setConfirmingBin(false)
+          bin.reset()
+        }}
+      />
     </div>
   )
 }

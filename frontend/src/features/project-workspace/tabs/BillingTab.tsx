@@ -15,6 +15,7 @@ import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../../shared/lib/formatters'
 import { centsToString, pctOfCents, toCents } from '../../../shared/lib/money'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
@@ -22,6 +23,7 @@ import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
   useApproveBillingApiV1BillingsBillingIdApprovePost,
   useCreateBillingApiV1BillingsPost,
+  useDeleteBillingApiV1BillingsBillingIdDelete,
   useGetBillingApiV1BillingsBillingIdGet,
   useIssueBillingApiV1BillingsBillingIdIssuePost,
   useListBillingsApiV1BillingsGet,
@@ -305,6 +307,7 @@ export function BillingTab() {
           key={detail.id}
           billing={detail}
           project={project}
+          onBinned={() => setSelectedId(null)}
           canWrite={canWrite}
           canIssue={can(user?.role, 'billing.issue')}
           canApprove={can(user?.role, 'billing.approve')}
@@ -473,6 +476,7 @@ function BillingCreateForm({
 function BillingDetail({
   billing,
   project,
+  onBinned,
   canWrite,
   canIssue,
   canApprove,
@@ -480,12 +484,14 @@ function BillingDetail({
 }: {
   billing: BillingOut
   project: Project
+  onBinned: () => void
   canWrite: boolean
   canIssue: boolean
   canApprove: boolean
   canPay: boolean
 }) {
   const queryClient = useQueryClient()
+  const [confirmingBin, setConfirmingBin] = useState(false)
   const id = billing.id
   const isDraft = billing.status === 'draft'
   const isLive = billing.status === 'issued' || billing.status === 'approved'
@@ -506,7 +512,19 @@ function BillingDetail({
   const voidBilling = useVoidBillingApiV1BillingsBillingIdVoidPost({
     mutation: { onSuccess: refresh },
   })
-  const actions = [issue, approve, voidBilling]
+  // Move to bin (soft delete) — drafts only; issued/approved/void billings
+  // are financial records that stay out of the bin (docs/SOFT_DELETE_PLAN D1/D2).
+  const bin = useDeleteBillingApiV1BillingsBillingIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        refresh()
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        onBinned()
+      },
+    },
+  })
+  const actions = [issue, approve, voidBilling, bin]
   const pending = actions.some((a) => a.isPending)
   const failure = actions.map((a) => msg(a.error)).find((m) => m) ?? null
 
@@ -640,6 +658,16 @@ function BillingDetail({
             Void
           </Button>
         )}
+        {isDraft && canWrite && (
+          <Button
+            variant="danger"
+            onClick={() => setConfirmingBin(true)}
+            disabled={pending}
+            title="Move to bin — restorable at any time"
+          >
+            Move to bin
+          </Button>
+        )}
         <Button variant="secondary" onClick={downloadPdf} disabled={downloading}>
           {downloading ? 'Preparing…' : 'Download PDF'}
         </Button>
@@ -650,6 +678,32 @@ function BillingDetail({
         Collected {formatCurrency(collected.toFixed(2))} against this billing · numbers reuse only
         after void.
       </p>
+
+      {/* Move to bin — confirmed, then the billing leaves the register */}
+      <ConfirmDialog
+        open={confirmingBin}
+        title={`Move ${billing.billing_no} to the bin?`}
+        message={
+          <>
+            The draft billing leaves this project&rsquo;s register but nothing is destroyed —
+            it stays in the Bin with its audit record and can be restored at any time. Its
+            number is never reused.
+            <br />
+            <br />
+            Issued, approved, and void billings are financial records and cannot enter the
+            bin; mistake-recovery for those stays on the{' '}
+            <span className="font-semibold text-ink">Void</span> flow.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={bin.isPending}
+        error={msg(bin.error)}
+        onConfirm={() => bin.mutate({ billingId: id })}
+        onCancel={() => {
+          setConfirmingBin(false)
+          bin.reset()
+        }}
+      />
     </div>
   )
 }

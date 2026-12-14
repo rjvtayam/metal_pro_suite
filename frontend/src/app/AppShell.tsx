@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth'
 import { can } from '../features/auth/permissions'
+import { useListBinApiV1BinGet } from '../shared/api/generated/endpoints'
 import { RealtimeProvider } from '../shared/lib/realtime'
 import { useRealtimeStatus } from '../shared/lib/realtimeContext'
 import { LogoMark } from '../shared/ui/Logo'
@@ -114,6 +115,74 @@ function LiveBadge() {
   )
 }
 
+/**
+ * Header utilities: the Bin shortcut with its live count badge (the badge
+ * reads the same `['bin']` query the Bin page invalidates, so deletes and
+ * restores anywhere update it instantly) plus an inert bell placeholder for
+ * the notifications feature (coming later — it deliberately does nothing).
+ */
+function HeaderUtilities() {
+  const { data: res } = useListBinApiV1BinGet(
+    { limit: 500 },
+    { query: { queryKey: ['bin'], staleTime: 60_000 } },
+  )
+  const bin = res?.status === 200 ? res.data : undefined
+  const count = bin ? Object.values(bin.counts).reduce((s, n) => s + n, 0) : 0
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <NavLink
+        to="/bin"
+        title={count > 0 ? `${count} record(s) in the bin` : 'Bin — nothing deleted yet'}
+        className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-steel transition hover:border-line hover:bg-label hover:text-brand"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+        </svg>
+        <span className="sr-only">Bin</span>
+        {count > 0 && (
+          <span
+            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-mono text-[9px] font-bold leading-none text-white"
+          >
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+      </NavLink>
+
+      {/* Notifications — placeholder until the notifications feature ships */}
+      <span
+        title="Notifications — coming soon"
+        aria-label="Notifications (coming soon)"
+        className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-transparent text-steel/50"
+        role="button"
+        tabIndex={-1}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />
+        </svg>
+      </span>
+    </div>
+  )
+}
+
 function AppShellLayout() {
   const { user, logout } = useAuth()
   const role = user?.role ?? null
@@ -219,6 +288,7 @@ function AppShellLayout() {
             <LiveBadge />
           </div>
           <div className="flex items-center gap-3">
+            <HeaderUtilities />
             <span className="text-right text-xs leading-tight text-steel">
               <span className="block font-semibold text-ink">{user?.full_name}</span>
               <span className="block capitalize">

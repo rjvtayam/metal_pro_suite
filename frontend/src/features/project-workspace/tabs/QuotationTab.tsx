@@ -335,7 +335,7 @@ export function QuotationTab() {
           canIssue={can(user?.role, 'quotation.issue')}
           onEdit={() => setEditor({ mode: 'edit', id: detail.id })}
           onSelect={setSelectedId}
-          onDeleted={() => setSelectedId(null)}
+          onBinned={() => setSelectedId(null)}
         />
       )}
     </div>
@@ -350,14 +350,14 @@ function QuotationDetail({
   canIssue,
   onEdit,
   onSelect,
-  onDeleted,
+  onBinned,
 }: {
   quotation: QuotationOut
   canWrite: boolean
   canIssue: boolean
   onEdit: () => void
   onSelect: (id: string) => void
-  onDeleted: () => void
+  onBinned: () => void
 }) {
   const { project } = useOutletContext<{ project: Project }>()
   const queryClient = useQueryClient()
@@ -398,7 +398,7 @@ function QuotationDetail({
         if (r.status !== 204) return
         idInvalidate()
         void queryClient.invalidateQueries({ queryKey: ['bin'] })
-        onDeleted()
+        onBinned()
       },
     },
   })

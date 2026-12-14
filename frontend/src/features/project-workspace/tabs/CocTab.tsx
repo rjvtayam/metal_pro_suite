@@ -9,19 +9,22 @@
  *
  * State machine mirrors the backend: draft is editable (full replacement via
  * PUT), issue freezes the client + dates, sign records the verifier block,
- * void (with reason) is the only post-issue mutation. Nothing is ever deleted.
+ * void (with reason) is the only post-issue mutation. Drafts may enter the bin
+ * (soft delete, restorable); issued/signed/void are never deleted.
  */
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatDate } from '../../../shared/lib/formatters'
+import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
 import { Badge, StatusBadge } from '../../../shared/ui/StatusBadge'
 import { Button, Field, inputClass } from '../../../shared/ui/form-controls'
 import {
   useCreateCocApiV1CertificatesCocPost,
+  useDeleteCocApiV1CertificatesCocCocIdDelete,
   useGetCocApiV1CertificatesCocCocIdGet,
   useIssueCocApiV1CertificatesCocCocIdIssuePost,
   useListCocsApiV1CertificatesCocGet,
@@ -221,6 +224,7 @@ export function CocTab() {
           coc={detail}
           editing={editing}
           onEditingChange={setEditing}
+          onBinned={() => setSelectedId(null)}
           canWrite={canWrite}
           canIssue={canIssue}
         />
@@ -235,17 +239,20 @@ function CocDetail({
   coc,
   editing,
   onEditingChange,
+  onBinned,
   canWrite,
   canIssue,
 }: {
   coc: CocOut
   editing: boolean
   onEditingChange: (v: boolean) => void
+  onBinned: () => void
   canWrite: boolean
   canIssue: boolean
 }) {
   const queryClient = useQueryClient()
   const [dialog, setDialog] = useState<'issue' | 'sign' | 'void' | null>(null)
+  const [confirmingBin, setConfirmingBin] = useState(false)
   const [downloading, setDownloading] = useState(false)
 
   const refresh = () => {
@@ -283,7 +290,19 @@ function CocDetail({
       },
     },
   })
-  const actions = [issue, sign, voidCoc]
+  // Move to bin (soft delete) — drafts only; issued/signed/void certificates
+  // are permanent records that keep using the void flow (docs/SOFT_DELETE_PLAN D1).
+  const bin = useDeleteCocApiV1CertificatesCocCocIdDelete({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status !== 204) return
+        refresh()
+        void queryClient.invalidateQueries({ queryKey: ['bin'] })
+        onBinned()
+      },
+    },
+  })
+  const actions = [issue, sign, voidCoc, bin]
   const pending = actions.some((a) => a.isPending)
   const failure = actions.map((a) => msg(a.error)).find((m) => m) ?? null
 
@@ -341,6 +360,16 @@ function CocDetail({
               Void
             </Button>
           )}
+          {isDraft && canWrite && !editing && (
+            <Button
+              variant="danger"
+              onClick={() => setConfirmingBin(true)}
+              disabled={pending}
+              title="Move to bin — restorable at any time"
+            >
+              Move to bin
+            </Button>
+          )}
           <Button variant="secondary" onClick={downloadPdf} disabled={downloading}>
             {downloading ? 'Preparing…' : 'Download PDF'}
           </Button>
@@ -390,6 +419,32 @@ function CocDetail({
           <CocDocument coc={coc} />
         </div>
       )}
+
+      {/* Move to bin — confirmed, then the certificate leaves the register */}
+      <ConfirmDialog
+        open={confirmingBin}
+        title={`Move ${coc.coc_no} to the bin?`}
+        message={
+          <>
+            The draft certificate leaves this project&rsquo;s register but nothing is
+            destroyed — it stays in the Bin with its audit record and can be restored at any
+            time. Its number is never reused.
+            <br />
+            <br />
+            Issued, signed, and void certificates are permanent records and cannot enter the
+            bin; mistake-recovery for those stays on the{' '}
+            <span className="font-semibold text-ink">Void</span> flow.
+          </>
+        }
+        confirmLabel="Move to bin"
+        busy={bin.isPending}
+        error={msg(bin.error)}
+        onConfirm={() => bin.mutate({ cocId: coc.id })}
+        onCancel={() => {
+          setConfirmingBin(false)
+          bin.reset()
+        }}
+      />
     </div>
   )
 }

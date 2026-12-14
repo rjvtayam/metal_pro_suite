@@ -6,6 +6,7 @@ import { LoginPage } from '../features/auth/LoginPage'
 import {
   AuditLogsRoute,
   BillingTabRoute,
+  BinRoute,
   BomTabRoute,
   ClientsRoute,
   CocCreateRoute,
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
       { path: '/billing/ledger', element: <LedgerRoute /> },
       { path: '/users', element: <UsersRoute /> },
       { path: '/audit', element: <AuditLogsRoute /> },
+      { path: '/bin', element: <BinRoute /> },
       {
         path: '/certificates/coc',
         children: [
