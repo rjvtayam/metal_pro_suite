@@ -7,7 +7,7 @@
  * generated Error branches never materialize at runtime. 401 -> silent refresh
  * if possible, otherwise clear tokens + bounce to /login.
  */
-import { ApiError, redirectToLogin, refreshAccessToken } from './api'
+import { ApiError, apiUrl, redirectToLogin, refreshAccessToken } from './api'
 
 /** Body wrapper orval expects from the mutator module (identity = JSON as-is). */
 export type BodyType<TBodyData> = TBodyData
@@ -49,7 +49,9 @@ export async function request<T>(url: string, config: RequestConfig): Promise<T>
   const isBlob = typeof Blob !== 'undefined' && body instanceof Blob
   const isSerialized = typeof body === 'string'
   const needsJson = body !== undefined && !isFormData && !isBlob && !isSerialized
-  const targetUrl = buildUrl(url, params)
+  // apiUrl() prefixes VITE_API_BASE (plan D4-A) — covers /api/v1/* and the
+  // relative /media/* URLs the generated media endpoints build.
+  const targetUrl = buildUrl(apiUrl(url), params)
   const isAuthRoute = url.startsWith('/api/v1/auth/')
 
   const send = (token: string | null) =>

@@ -1,0 +1,49 @@
+# METAL PRO SUITE — production stack on the Oracle Always Free VM
+# (docs/DEPLOYMENT_PLAN.md §5 P0-8, §7 Phase 2).
+#
+#   cp .env.example .env    # fill in, chmod 600 — never committed
+#   docker compose up -d
+#
+# Secrets come from .env; Caddy owns TLS; media lives in R2 (plan D5), so
+# nothing on this disk is irreplaceable — the VM is disposable by design (§10).
+
+services:
+  app:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8000"
+      # Caddy is the reverse proxy in front of this container (F5 / P0-4).
+      TRUST_PROXY_HEADERS: "true"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Bring-up: VM hostname or nip.io alias; production: api.metalpro.ph.
+      # docker compose reads it from .env (project-dir interpolation).
+      API_DOMAIN: "${API_DOMAIN:?set API_DOMAIN in deploy/.env — plan D7}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

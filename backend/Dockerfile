@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# METAL PRO SUITE backend — production image (docs/DEPLOYMENT_PLAN.md P0-2).
+#
+# Multi-arch: python:3.12-slim ships amd64 + arm64, so the same image runs on
+# the Oracle Always Free ARM VM and on any amd64 host. Phase 2 step 4 proves
+# the arm64 Chromium bundle renders a real PDF before this ships.
+
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    # Browsers install to a shared, chown-able path instead of /root (the
+    # container runs as a non-root user).
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+WORKDIR /app
+
+# curl -> image HEALTHCHECK; ca-certificates -> Playwright + outbound TLS.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+# Install the app (PDF extra pulls Playwright) and Chromium with its system
+# dependencies. Run as root so --with-deps can apt-get; runtime keeps the libs.
+RUN pip install ".[pdf]" \
+    && playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+
+# Non-root runtime user; owns the app and the browser cache.
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin mps \
+    && chown -R mps:mps /app /ms-playwright
+
+USER mps
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/healthz" || exit 1
+
+# Migrations first (plan §8): a failed `alembic upgrade head` fails the
+# container start, so the previous container keeps serving. --proxy-headers +
+# --forwarded-allow-ips make uvicorn trust Caddy's X-Forwarded-* (the app's
+# own client-IP logic reads them too, deps.py P0-4).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

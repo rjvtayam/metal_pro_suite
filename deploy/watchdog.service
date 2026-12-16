@@ -1,0 +1,11 @@
+[Unit]
+Description=METAL PRO SUITE idle-reclamation watchdog (deploy plan §12)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 120 min > the ~1.2 h/day the OCI 7-day idle test needs (see watchdog.sh).
+Environment=WATCHDOG_MINUTES=120
+# Invoked via sh so the runbook never depends on the exec bit surviving git.
+ExecStart=/bin/sh /opt/metalpro/deploy/watchdog.sh

@@ -20,6 +20,19 @@ export class ApiError extends Error {
 const ACCESS_KEY = 'mps.access_token'
 const REFRESH_KEY = 'mps.refresh_token'
 
+/**
+ * Base URL for every API and media call. Set `VITE_API_BASE` at build time for
+ * the deployed SPA (e.g. `https://api.metalpro.ph`); when it is unset — local
+ * dev behind the vite proxy — this is `''`, so every request stays relative
+ * and behavior is byte-for-byte identical to before (plan D4-A / P0-3).
+ */
+const API_BASE: string = import.meta.env.VITE_API_BASE ?? ''
+
+/** Prefix an app path (`/api/v1/...`, `/media/...`) with the API base. */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`
+}
+
 let refreshInFlight: Promise<string | null> | null = null
 
 export function clearSessionTokens(): void {
@@ -45,7 +58,7 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   refreshInFlight = (async () => {
     try {
-      const res = await fetch('/api/v1/auth/refresh', {
+      const res = await fetch(apiUrl('/api/v1/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: refreshToken }),
@@ -109,7 +122,7 @@ async function fetchWithRefresh(
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isAuthRoute = path.startsWith('/auth/')
   const res = await fetchWithRefresh(
-    `/api/v1${path}`,
+    apiUrl(`/api/v1${path}`),
     {
       ...init,
       headers: {
@@ -156,7 +169,7 @@ export const api = {
    */
   download: async (path: string, filename: string): Promise<void> => {
     const isAuthRoute = path.startsWith('/auth/')
-    const res = await fetchWithRefresh(`/api/v1${path}`, undefined, skipRefreshFor(path))
+    const res = await fetchWithRefresh(apiUrl(`/api/v1${path}`), undefined, skipRefreshFor(path))
     if (res.status === 401 && !isAuthRoute) {
       redirectToLogin()
       throw new ApiError('unauthorized', 'Session expired — please sign in again.', 401)

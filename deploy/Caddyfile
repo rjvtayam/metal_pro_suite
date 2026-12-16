@@ -1,0 +1,20 @@
+# METAL PRO SUITE API — reverse proxy + automatic TLS (plan §4-D7, P0-8).
+#
+# API_DOMAIN is provided by compose from deploy/.env. Bring-up: the VM
+# hostname or an nip.io alias; production: api.metalpro.ph. Caddy provisions
+# and renews the Let's Encrypt certificate itself — no cert operations.
+
+{$API_DOMAIN} {
+	encode gzip
+
+	reverse_proxy app:8000 {
+		# Overwrite (never append) the proxy headers with the peer Caddy
+		# actually saw, so a client-supplied X-Real-IP / X-Forwarded-For can
+		# never spoof the IP that deps.py records for audits and throttling
+		# (plan F5 / P0-4).
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		# SSE must flush immediately, never buffer (plan F1).
+		flush_interval -1
+	}
+}

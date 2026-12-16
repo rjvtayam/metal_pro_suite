@@ -1,0 +1,23 @@
+# Never bake secrets or host state into the image (plan P0-2).
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# VCS / CI / dev tooling — not needed at runtime.
+.git/
+.github/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+*.log
+
+# Tests run in CI, not in the container.
+tests/
+
+# Host-uploaded media never enters the image: production stores files in
+# Cloudflare R2 (plan D5); the local dir is dev-only.
+storage/

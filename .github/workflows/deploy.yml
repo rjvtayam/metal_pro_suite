@@ -1,0 +1,55 @@
+name: Deploy
+
+# Ship the backend when CI goes green on main (docs/DEPLOYMENT_PLAN.md P0-9,
+# §8). Triggered by the CI workflow's completion — not a bare push — so a red
+# suite never reaches the VM. The container CMD runs `alembic upgrade head`
+# first: a failed migration fails the deploy and the previous container keeps
+# serving. The frontend deploys itself through Vercel on the same push.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  # Never interrupt a half-finished deploy.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: deploy backend → Oracle VM
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Check out the commit CI just verified
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Deploy over SSH (git pull + docker compose rebuild)
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          # Secrets are added in plan Phase 4; until then this is a no-op so
+          # main keeps deploying the frontend while the VM is being provisioned.
+          if [ -z "${VM_HOST:-}" ] || [ -z "${VM_SSH_KEY:-}" ]; then
+            echo "VM deploy secrets not configured yet — skipping backend deploy." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            "${VM_USER:-ubuntu}@${VM_HOST}" \
+            'set -eu; cd /opt/metalpro; git fetch origin; git checkout main; git pull --ff-only; docker compose -f deploy/docker-compose.yml build; docker compose -f deploy/docker-compose.yml up -d --remove-orphans'
