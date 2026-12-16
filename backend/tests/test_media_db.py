@@ -237,12 +237,12 @@ def test_upload_endpoint_enforces_auth():
         assert res.status_code == 401
         assert res.json()["error"]["code"] == "unauthorized"
 
-        # viewer has media.read but not media.upload -> 403
-        viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
+        # fabricator has media.read but not media.upload -> 403
+        fabricator = create_access_token(user_id=uuid.uuid4(), role="fabricator")
         res = client.post(
             "/api/v1/media",
             files=files,
-            headers={"Authorization": f"Bearer {viewer}"},
+            headers={"Authorization": f"Bearer {fabricator}"},
         )
         assert res.status_code == 403
         assert res.json()["error"]["code"] == "permission_denied"

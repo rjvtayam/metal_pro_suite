@@ -20,6 +20,7 @@ import {
   ProjectsRoute,
   ProjectWorkspaceRoute,
   QuotationTabRoute,
+  SettingsRoute,
   UsersRoute,
   WacTabRoute,
 } from './routeElements'
@@ -43,6 +44,7 @@ export const router = createBrowserRouter([
       { path: '/users', element: <UsersRoute /> },
       { path: '/audit', element: <AuditLogsRoute /> },
       { path: '/bin', element: <BinRoute /> },
+      { path: '/settings', element: <SettingsRoute /> },
       {
         path: '/certificates/coc',
         children: [

@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useOutletContext } from 'react-router-dom'
 import { api, ApiError } from '../../../shared/lib/api'
 import { formatDate } from '../../../shared/lib/formatters'
+import { getPreferences } from '../../../shared/lib/preferences'
 import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
 import { Chip, FilterChip, PanelHead, StatTile } from '../../../shared/ui/Panel'
@@ -36,6 +37,9 @@ import type { CocListOut, CocOut, CocUpdate } from '../../../shared/api/generate
 import { useAuth } from '../../auth/auth'
 import { can } from '../../auth/permissions'
 import { CocDocument } from '../../coc/CocDocument'
+import { CocOrientationControl } from '../../coc/CocOrientationControl'
+import { cocPdfDownloadArgs } from '../../coc/coc-layout'
+import type { CocOrientation } from '../../coc/types'
 import { AnnexSectionEditor, PhotoCell } from '../../coc/PhotoFields'
 import { nextKey, usePhotoUpload, type AnnexDraft } from '../../coc/photo-upload'
 import type { Project } from '../ProjectWorkspacePage'
@@ -250,10 +254,14 @@ function CocDetail({
   canWrite: boolean
   canIssue: boolean
 }) {
+  const { user } = useAuth()
   const queryClient = useQueryClient()
   const [dialog, setDialog] = useState<'issue' | 'sign' | 'void' | null>(null)
   const [confirmingBin, setConfirmingBin] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [orientation, setOrientation] = useState<CocOrientation>(
+    () => getPreferences(user?.id).defaultCocOrientation,
+  )
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cocs'] })
@@ -313,7 +321,8 @@ function CocDetail({
   const downloadPdf = async () => {
     setDownloading(true)
     try {
-      await api.download(`/certificates/coc/${coc.id}/pdf`, `${coc.coc_no}.pdf`)
+      const [path, filename] = cocPdfDownloadArgs(coc.id, coc.coc_no, orientation)
+      await api.download(path, filename)
     } catch (e) {
       window.alert(msg(e) ?? 'PDF download failed.')
     } finally {
@@ -339,7 +348,10 @@ function CocDetail({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={coc.status} />
+          <CocOrientationControl value={orientation} onChange={setOrientation} />
+          <Button variant="secondary" onClick={() => window.print()}>
+            Print
+          </Button>
           {isDraft && canWrite && !editing && (
             <Button variant="secondary" onClick={() => onEditingChange(true)}>
               Edit draft
@@ -416,7 +428,7 @@ function CocDetail({
         <CocEditor coc={coc} onCancel={() => onEditingChange(false)} onSaved={refresh} />
       ) : (
         <div className="mt-4 overflow-x-auto">
-          <CocDocument coc={coc} />
+          <CocDocument coc={coc} orientation={orientation} />
         </div>
       )}
 

@@ -53,12 +53,12 @@ describe('can', () => {
     expect(can('finance', 'bom.write')).toBe(false)
   })
 
-  it('restricts viewers to reads', () => {
-    expect(can('viewer', 'client.read')).toBe(true)
-    expect(can('viewer', 'dashboard.read')).toBe(true)
-    expect(can('viewer', 'bom.read')).toBe(true)
-    expect(can('viewer', 'media.upload')).toBe(false)
-    expect(can('viewer', 'client.write')).toBe(false)
-    expect(can('viewer', 'project.write')).toBe(false)
+  it('restricts fabricators to reads', () => {
+    expect(can('fabricator', 'client.read')).toBe(true)
+    expect(can('fabricator', 'dashboard.read')).toBe(true)
+    expect(can('fabricator', 'bom.read')).toBe(true)
+    expect(can('fabricator', 'media.upload')).toBe(false)
+    expect(can('fabricator', 'client.write')).toBe(false)
+    expect(can('fabricator', 'project.write')).toBe(false)
   })
 })

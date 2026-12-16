@@ -18,6 +18,11 @@ class AnnexSection(StrEnum):
     INSTALLATION = "installation"
 
 
+class CocOrientation(StrEnum):
+    PORTRAIT = "portrait"
+    LANDSCAPE = "landscape"
+
+
 class CocScopeRowIn(BaseSchema):
     """Work Description | Before photo | After photo | Remarks."""
 

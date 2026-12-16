@@ -6,6 +6,7 @@
 import type {
   CocAnnexPhotoOut,
   CocListOut,
+  CocOrientation,
   CocOut,
   CocScopeRowOut,
 } from '../../shared/api/generated/model'
@@ -15,6 +16,7 @@ export type CocScopeRow = CocScopeRowOut
 export type CocAnnexPhoto = CocAnnexPhotoOut
 export type Coc = CocOut
 export type CocListItem = CocListOut
+export type { CocOrientation }
 
 /** Form values (create/edit). */
 export interface CocFormValues {

@@ -1,14 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useDashboardSummaryApiV1DashboardSummaryGet } from '../../shared/api/generated/endpoints'
-import type { DashboardSummaryOut } from '../../shared/api/generated/model'
+import {
+  useDashboardComparisonApiV1DashboardComparisonGet,
+  useDashboardSummaryApiV1DashboardSummaryGet,
+} from '../../shared/api/generated/endpoints'
+import type { DashboardComparisonOut, DashboardSummaryOut } from '../../shared/api/generated/model'
 import { formatCurrency } from '../../shared/lib/formatters'
 import { centsToString, pctOfCents, toCents } from '../../shared/lib/money'
 import { Reveal } from '../../shared/lib/motion'
+import { getPreferences, type ComparisonGrain } from '../../shared/lib/preferences'
 import { useRealtimeStatus } from '../../shared/lib/realtimeContext'
 import { PanelHead, StatTile } from '../../shared/ui/Panel'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
+import { DashboardComparison } from './DashboardComparison'
+import {
+  formatPctBadge,
+  getLocalTodayIso,
+  grainShortLabel,
+  type ComparisonMatchMode,
+} from './comparisonUtils'
 import {
   ActionQueueCard,
   CertificatesWatchCard,
@@ -170,7 +181,13 @@ export function DashboardPage() {
   const { user } = useAuth()
   const role = user?.role ?? null
   const realtimeStatus = useRealtimeStatus()
-  const [rangeDays, setRangeDays] = useState<RangeDays>(14)
+  const [rangeDays, setRangeDays] = useState<RangeDays>(() => getPreferences(user?.id).defaultRangeDays)
+  const [compGrain, setCompGrain] = useState<ComparisonGrain>(
+    () => getPreferences(user?.id).defaultComparisonGrain,
+  )
+  const [compMode, setCompMode] = useState<ComparisonMatchMode>('ptd')
+  const todayIso = getLocalTodayIso()
+  const [compAnchor, setCompAnchor] = useState<string>(todayIso)
   const [flowMode, setFlowMode] = useState<FlowViewMode>('cumulative')
   const [radarMode, setRadarMode] = useState<RadarViewMode>('rate')
   const [cashflowMode, setCashflowMode] = useState<CashflowViewMode>('cumulative')
@@ -190,7 +207,25 @@ export function DashboardPage() {
     },
   )
 
+  const { data: compRes, isLoading: compLoading } = useDashboardComparisonApiV1DashboardComparisonGet(
+    {
+      grain: compGrain,
+      mode: compMode,
+      anchor_date: compAnchor,
+      tz_offset_min: TZ_OFFSET_MIN,
+    },
+    {
+      query: {
+        queryKey: ['dashboard', 'comparison', compGrain, compMode, compAnchor, TZ_OFFSET_MIN],
+        refetchInterval: realtimeStatus === 'live' ? false : 60_000,
+      },
+    },
+  )
+
   const summary: DashboardSummaryOut | undefined = res?.status === 200 ? res.data : undefined
+  const comparison: DashboardComparisonOut | undefined =
+    compRes?.status === 200 ? compRes.data : undefined
+  const grainTag = grainShortLabel(compGrain)
 
   const contractCents = toCents(summary?.contract_total)
   const billedCents = toCents(summary?.billed_total)
@@ -284,6 +319,15 @@ export function DashboardPage() {
           badge={`${activeProjects} active`}
           progressPct={billedPct}
           sublabel={`${billedPct}% billed · ${money(unbilledCents)} unbilled`}
+          comparisonChip={
+            comparison
+              ? formatPctBadge(
+                  comparison.kpis.contracted_value.pct_change,
+                  Number(comparison.kpis.contracted_value.delta) > 0,
+                  grainTag,
+                )
+              : undefined
+          }
         />
         <StatTile
           label="Billed (Net)"
@@ -298,6 +342,15 @@ export function DashboardPage() {
             contractCents > 0n
               ? `${billedPct}% of contract portfolio`
               : 'No contract portfolio recorded'
+          }
+          comparisonChip={
+            comparison
+              ? formatPctBadge(
+                  comparison.kpis.billed_net.pct_change,
+                  Number(comparison.kpis.billed_net.delta) > 0,
+                  grainTag,
+                )
+              : undefined
           }
         />
         <StatTile
@@ -314,6 +367,15 @@ export function DashboardPage() {
               ? `${collectedPct}% of ${money(billedCents)} billed`
               : 'No billings issued yet'
           }
+          comparisonChip={
+            comparison
+              ? formatPctBadge(
+                  comparison.kpis.collected.pct_change,
+                  Number(comparison.kpis.collected.delta) > 0,
+                  grainTag,
+                )
+              : undefined
+          }
         />
         <StatTile
           label="Outstanding AR"
@@ -328,6 +390,15 @@ export function DashboardPage() {
             openArCount > 0
               ? `${issuedBillings} awaiting approval · ${outstandingPct}% open`
               : 'All issued billings settled'
+          }
+          comparisonChip={
+            comparison
+              ? formatPctBadge(
+                  comparison.kpis.documents_total.pct_change,
+                  comparison.kpis.documents_total.delta > 0,
+                  `docs ${grainTag}`,
+                )
+              : undefined
           }
         />
       </section>
@@ -482,6 +553,25 @@ export function DashboardPage() {
           </DarkCard>
         </Reveal>
       </section>
+
+      {/* ------------ row 2c — weekly, monthly & yearly period comparisons */}
+      <Reveal>
+        <DashboardComparison
+          grain={compGrain}
+          mode={compMode}
+          anchorDate={compAnchor}
+          todayIso={todayIso}
+          data={comparison}
+          loading={compLoading}
+          canReadBilling={canReadBilling}
+          onGrainChange={(next) => {
+            setCompGrain(next)
+            setCompAnchor(todayIso)
+          }}
+          onModeChange={setCompMode}
+          onAnchorChange={setCompAnchor}
+        />
+      </Reveal>
 
       {/* ------------------------- row 3 — needs action + project pipeline */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">

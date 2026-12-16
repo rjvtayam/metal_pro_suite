@@ -7,7 +7,9 @@
 import type { UserRole } from './userRole';
 
 export interface UserUpdate {
+  email?: string | null;
   full_name?: string | null;
   role?: UserRole | null;
   is_active?: boolean | null;
+  avatar_media_id?: string | null;
 }

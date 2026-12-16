@@ -534,7 +534,7 @@ async def test_bin_viewer_sees_every_readable_entity(db_session):
     quotation = await _quotation(db_session, project.id)
     await quotations_service.soft_delete_quotation(db_session, quotation.id)
 
-    result = await _bin(db_session, role=Role.VIEWER)
+    result = await _bin(db_session, role=Role.FABRICATOR)
     assert set(result.counts) == {s.entity for s in _SPECS}
     assert any(i.id == quotation.id for i in result.items)
 
@@ -568,7 +568,7 @@ def test_bin_specs_match_module_read_permissions():
         "billing.read",
     }
     # roles that can open every list page see every bin tab
-    for role in (Role.ADMIN, Role.VIEWER, Role.SALES_ESTIMATOR, Role.ENGINEER):
+    for role in (Role.ADMIN, Role.FABRICATOR, Role.SALES_ESTIMATOR, Role.ENGINEER):
         assert all(has_permission(role, s.permission) for s in _SPECS), role
     # finance follows the module boundary: no bom.read -> no BOM bin tab
     finance_tabs = {s.entity for s in _SPECS if has_permission(Role.FINANCE, s.permission)}

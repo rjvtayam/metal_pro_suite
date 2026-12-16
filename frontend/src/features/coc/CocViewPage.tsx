@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useState } from 'react'
 import { api, ApiError } from '../../shared/lib/api'
 import { formatDate } from '../../shared/lib/formatters'
+import { getPreferences } from '../../shared/lib/preferences'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { StatusBadge } from '../../shared/ui/StatusBadge'
@@ -10,7 +11,9 @@ import { Button, Field, inputClass } from '../../shared/ui/form-controls'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
 import { CocDocument } from './CocDocument'
-import type { Coc } from './types'
+import { CocOrientationControl } from './CocOrientationControl'
+import { cocPdfDownloadArgs } from './coc-layout'
+import type { Coc, CocOrientation } from './types'
 
 const ICON_AWARD = (
   <>
@@ -34,6 +37,9 @@ export function CocViewPage() {
   const canWrite = can(user?.role, 'certificate.write')
   const canIssue = can(user?.role, 'certificate.issue')
   const [downloading, setDownloading] = useState(false)
+  const [orientation, setOrientation] = useState<CocOrientation>(
+    () => getPreferences(user?.id).defaultCocOrientation,
+  )
 
   const { data: coc, isLoading } = useQuery({
     queryKey: ['coc', id],
@@ -117,13 +123,21 @@ export function CocViewPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={coc.status} />
+            <CocOrientationControl value={orientation} onChange={setOrientation} />
+            <Button
+              variant="secondary"
+              onClick={() => window.print()}
+            >
+              Print
+            </Button>
             <Button
               variant="secondary"
               disabled={downloading}
               onClick={async () => {
                 setDownloading(true)
                 try {
-                  await api.download(`/certificates/coc/${coc.id}/pdf`, `${coc.coc_no}.pdf`)
+                  const [path, filename] = cocPdfDownloadArgs(coc.id, coc.coc_no, orientation)
+                  await api.download(path, filename)
                 } finally {
                   setDownloading(false)
                 }
@@ -239,8 +253,8 @@ export function CocViewPage() {
         </div>
       )}
 
-      <div className="anim-fade-up delay-2 mt-4">
-        <CocDocument coc={coc} />
+      <div className="anim-fade-up delay-2 mt-4 overflow-x-auto">
+        <CocDocument coc={coc} orientation={orientation} />
       </div>
     </div>
   )

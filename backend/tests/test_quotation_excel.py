@@ -619,12 +619,12 @@ def test_import_endpoint_enforces_authentication_and_rbac():
         assert res.status_code == 401
         assert res.json()["error"]["code"] == "unauthorized"
 
-        viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
+        fabricator = create_access_token(user_id=uuid.uuid4(), role="fabricator")
         res = client.post(
             "/api/v1/quotations/import",
             params=params,
             files=files,
-            headers={"Authorization": f"Bearer {viewer}"},
+            headers={"Authorization": f"Bearer {fabricator}"},
         )
         assert res.status_code == 403
         assert res.json()["error"]["code"] == "permission_denied"

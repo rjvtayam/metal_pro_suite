@@ -14,5 +14,5 @@ export const UserRole = {
   engineer: 'engineer',
   project_manager: 'project_manager',
   finance: 'finance',
-  viewer: 'viewer',
+  fabricator: 'fabricator',
 } as const;

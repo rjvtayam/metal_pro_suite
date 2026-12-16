@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from app.schemas.base import BaseSchema
@@ -164,3 +165,69 @@ class DashboardSummaryOut(BaseSchema):
     commercial_breakdown: CommercialBreakdownOut
     team_analytics: TeamAnalyticsOut
     top_clients: list[TopClientItemOut]
+
+
+ComparisonGrain = Literal["week", "month", "year"]
+ComparisonMode = Literal["ptd", "full"]
+
+
+class ComparisonDeltaDecimal(BaseSchema):
+    current: Decimal
+    previous: Decimal
+    delta: Decimal
+    pct_change: Decimal | None = None
+
+
+class ComparisonDeltaInt(BaseSchema):
+    current: int
+    previous: int
+    delta: int
+    pct_change: Decimal | None = None
+
+
+class ComparisonKpiGridOut(BaseSchema):
+    billed_net: ComparisonDeltaDecimal
+    collected: ComparisonDeltaDecimal
+    contracted_value: ComparisonDeltaDecimal
+    collection_rate_cur: Decimal
+    collection_rate_prev: Decimal
+    projects_created: ComparisonDeltaInt
+    quotations_count: ComparisonDeltaInt
+    certificates_count: ComparisonDeltaInt
+    documents_total: ComparisonDeltaInt
+
+
+class ComparisonBucketPointOut(BaseSchema):
+    label: str
+    current_billed: Decimal
+    previous_billed: Decimal
+    current_collected: Decimal
+    previous_collected: Decimal
+    current_contracted: Decimal
+    previous_contracted: Decimal
+    current_docs: int
+    previous_docs: int
+
+
+class AnnualBenchmarkOut(BaseSchema):
+    year: int
+    billed_net: Decimal
+    collected: Decimal
+    contracted_value: Decimal
+    projects_count: int
+    documents_count: int
+
+
+class DashboardComparisonOut(BaseSchema):
+    grain: ComparisonGrain
+    mode: ComparisonMode
+    anchor_date: date
+    current_start: date
+    current_end: date
+    previous_start: date
+    previous_end: date
+    current_label: str
+    previous_label: str
+    kpis: ComparisonKpiGridOut
+    buckets: list[ComparisonBucketPointOut]
+    annual_trend: list[AnnualBenchmarkOut]

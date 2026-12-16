@@ -43,7 +43,7 @@ const ROLE_PERMISSIONS: Record<string, ReadonlySet<string>> = {
     'media.read', 'media.upload',
     'dashboard.read',
   ]),
-  viewer: new Set([
+  fabricator: new Set([
     'client.read', 'project.read', 'quotation.read', 'bom.read',
     'certificate.read', 'billing.read',
     'media.read',

@@ -4,6 +4,8 @@ from app.modules.billing.models import Billing, BillingItem, Payment  # noqa: F4
 from app.modules.bom.models import Bom, BomItem  # noqa: F401
 from app.modules.clients.models import Client, ClientContact  # noqa: F401
 from app.modules.coc.models import CocAnnexPhoto, CocCertificate, CocScopeRow  # noqa: F401
+from app.modules.mail_settings.models import SmtpSettings  # noqa: F401
+from app.modules.notifications.models import NotificationRead, NotificationWatermark  # noqa: F401
 from app.modules.projects.models import Project  # noqa: F401
 from app.modules.quotations.models import Quotation, QuotationItem  # noqa: F401
 from app.modules.users.models import User  # noqa: F401
@@ -26,10 +28,13 @@ __all__ = [
     "CocScopeRow",
     "DocumentSequence",
     "Media",
+    "NotificationRead",
+    "NotificationWatermark",
     "Payment",
     "Project",
     "Quotation",
     "QuotationItem",
+    "SmtpSettings",
     "User",
     "WacCertificate",
 ]

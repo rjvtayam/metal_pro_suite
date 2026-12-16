@@ -260,9 +260,11 @@ def test_admin_audit_logs_and_dashboard_routes_rbac():
     import uuid
 
     with TestClient(create_app()) as client:
-        viewer_tok = create_access_token(user_id=uuid.uuid4(), role="viewer")
-        # viewer cannot read audit logs
-        res = client.get("/api/v1/audit-logs", headers={"Authorization": f"Bearer {viewer_tok}"})
+        fabricator_tok = create_access_token(user_id=uuid.uuid4(), role="fabricator")
+        # fabricator cannot read audit logs
+        res = client.get(
+            "/api/v1/audit-logs", headers={"Authorization": f"Bearer {fabricator_tok}"}
+        )
         assert res.status_code == 403
         # queue_event helper sanity
         assert callable(queue_event)

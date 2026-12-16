@@ -97,22 +97,22 @@ async def test_read_only_routes_require_authentication(read_only_paths):
             assert res.status_code == 401, f"{path} answered {res.status_code} unauthenticated"
 
 
-async def test_read_only_routes_enforce_viewer_permissions(read_only_paths):
-    """A viewer must get 200 or 403 — never a 500 or an admin-only 200 leak."""
+async def test_read_only_routes_enforce_fabricator_permissions(read_only_paths):
+    """A fabricator must get 200 or 403 — never a 500 or an admin-only 200 leak."""
     if not _postgres_listening():
         pytest.skip("PostgreSQL not reachable")
 
-    viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
+    fabricator = create_access_token(user_id=uuid.uuid4(), role="fabricator")
     with TestClient(create_app()) as client:
         for path in read_only_paths:
-            res = client.get(path, headers={"Authorization": f"Bearer {viewer}"})
+            res = client.get(path, headers={"Authorization": f"Bearer {fabricator}"})
             assert res.status_code in (200, 204, 403), f"{path} answered {res.status_code}"
 
 
 def test_users_list_is_admin_only():
     with TestClient(create_app()) as client:
-        viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
-        res = client.get("/api/v1/users", headers={"Authorization": f"Bearer {viewer}"})
+        fabricator = create_access_token(user_id=uuid.uuid4(), role="fabricator")
+        res = client.get("/api/v1/users", headers={"Authorization": f"Bearer {fabricator}"})
         assert res.status_code == 403
         assert res.json()["error"]["code"] == "permission_denied"
 
@@ -123,7 +123,7 @@ async def test_user_patch_rejects_unknown_ids_with_404():
     with TestClient(create_app()) as client:
         res = client.patch(
             f"/api/v1/users/{uuid.uuid4()}",
-            json={"role": "viewer"},
+            json={"role": "fabricator"},
             headers=_admin_headers(),
         )
         assert res.status_code == 404

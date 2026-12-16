@@ -24,6 +24,7 @@ import { Bar, Line, Radar } from 'react-chartjs-2'
 import type { BorderOptions, ChartData, ChartOptions, Plugin } from 'chart.js'
 import type {
   ActorActivityItemOut,
+  ComparisonBucketPointOut,
   RoleUserCountOut,
   TopClientItemOut,
 } from '../../shared/api/generated/model'
@@ -83,18 +84,24 @@ const REDUCED_MOTION =
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Shared dark tooltip theme — lifted off #141519 panels with a brand edge. */
+/** Shared dark tooltip theme — lifted off #141519 panels with circular color dots. */
 const TOOLTIP_STYLE = {
-  backgroundColor: '#1b1d24',
+  backgroundColor: 'rgba(18, 20, 26, 0.96)',
   titleColor: '#ffffff',
   bodyColor: '#e4e4e7',
-  borderColor: 'rgba(239,59,63,0.55)',
+  borderColor: 'rgba(255, 255, 255, 0.14)',
   borderWidth: 1,
   cornerRadius: 10,
   padding: 10,
-  boxPadding: 4,
+  boxPadding: 5,
+  boxWidth: 7,
+  boxHeight: 7,
+  usePointStyle: true,
+  caretSize: 5,
+  caretPadding: 8,
+  titleMarginBottom: 6,
   titleFont: { family: MONO, size: 10, weight: 'bold' as const },
-  bodyFont: { family: SANS, size: 11 },
+  bodyFont: { family: SANS, size: 11.5 },
 }
 
 /** #rrggbb → rgba() so series hexes can drive transparent gradient fills. */
@@ -105,14 +112,51 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
 }
 
-/** Subtle vertical area gradient (capped at 0.13 alpha so overlapping fills stay crisp). */
-function areaGradient(chart: ChartJS, color: string): string | CanvasGradient {
+/** Vertical area gradient with configurable top opacity. */
+function areaGradient(chart: ChartJS, color: string, peakAlpha = 0.16): string | CanvasGradient {
   const { ctx, chartArea } = chart
   if (!chartArea) return 'transparent'
   const g = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top)
   g.addColorStop(0, withAlpha(color, 0))
-  g.addColorStop(1, withAlpha(color, 0.13))
+  g.addColorStop(1, withAlpha(color, peakAlpha))
   return g
+}
+
+/** Horizontal gradient for dark HUD bars. */
+function horizontalGradient(chart: ChartJS, from: string, to: string): string | CanvasGradient {
+  const { ctx, chartArea } = chart
+  if (!chartArea) return to
+  const g = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0)
+  g.addColorStop(0, from)
+  g.addColorStop(1, to)
+  return g
+}
+
+type RadarScaleLike = {
+  xCenter: number
+  yCenter: number
+  getPointPositionForValue: (index: number, value: number) => { x: number; y: number }
+}
+
+/** Soft vertical crosshair line that tracks the active tooltip index on line/bar charts. */
+const hoverCrosshair: Plugin<'line'> = {
+  id: 'hoverCrosshair',
+  beforeDatasetsDraw(chart) {
+    const active = chart.tooltip?.getActiveElements() ?? []
+    if (active.length === 0) return
+    const x = active[0].element.x
+    const { top, bottom } = chart.chartArea
+    const ctx = chart.ctx
+    ctx.save()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+    ctx.lineWidth = 1
+    ctx.setLineDash([3, 3])
+    ctx.beginPath()
+    ctx.moveTo(x, top)
+    ctx.lineTo(x, bottom)
+    ctx.stroke()
+    ctx.restore()
+  },
 }
 
 /** Neon glow on dataset strokes — balanced save/restore. */
@@ -134,20 +178,119 @@ const lineGlow: Plugin<'line'> = {
   },
 }
 
-const radarGlow: Plugin<'radar'> = {
-  id: 'datasetGlow',
-  beforeDatasetDraw(chart, args) {
-    const ctx = chart.ctx
-    ctx.save()
-    const border = chart.data.datasets[args.index]?.borderColor
-    if (typeof border === 'string') {
-      ctx.shadowColor = withAlpha(border, 0.4)
-      ctx.shadowBlur = 6
-    }
-  },
-  afterDatasetDraw(chart) {
-    chart.ctx.restore()
-  },
+function buildSpectralRadarPlugin(axes: RadarAxis[], scaleMax: number): Plugin<'radar'> {
+  return {
+    id: 'radarSpectralWeb',
+    beforeDatasetsDraw(chart) {
+      const rScale = chart.scales.r as unknown as RadarScaleLike | undefined
+      if (!rScale || axes.length === 0) return
+      const { ctx } = chart
+      const { xCenter: cx, yCenter: cy } = rScale
+      const n = axes.length
+
+      ctx.save()
+
+      // Concentric multi-color web rings (25%, 50%, 75%, 100%)
+      const ringSteps = [0.25, 0.5, 0.75, 1]
+      for (const ratio of ringSteps) {
+        const val = scaleMax * ratio
+        const isOuter = ratio === 1
+        ctx.lineWidth = isOuter ? 1.25 : 0.9
+        ctx.setLineDash(isOuter ? [4, 4] : [2, 4])
+        for (let i = 0; i < n; i++) {
+          const next = (i + 1) % n
+          const p1 = rScale.getPointPositionForValue(i, val)
+          const p2 = rScale.getPointPositionForValue(next, val)
+          const g = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y)
+          g.addColorStop(0, withAlpha(axes[i].color, isOuter ? 0.45 : 0.2))
+          g.addColorStop(1, withAlpha(axes[next].color, isOuter ? 0.45 : 0.2))
+          ctx.strokeStyle = g
+          ctx.beginPath()
+          ctx.moveTo(p1.x, p1.y)
+          ctx.lineTo(p2.x, p2.y)
+          ctx.stroke()
+        }
+      }
+
+      // Color-coded radial spokes per axis
+      ctx.lineWidth = 1.1
+      ctx.setLineDash([2, 4])
+      for (let i = 0; i < n; i++) {
+        const outer = rScale.getPointPositionForValue(i, scaleMax)
+        const g = ctx.createLinearGradient(cx, cy, outer.x, outer.y)
+        g.addColorStop(0, withAlpha(axes[i].color, 0.14))
+        g.addColorStop(1, withAlpha(axes[i].color, 0.72))
+        ctx.strokeStyle = g
+        ctx.beginPath()
+        ctx.moveTo(cx, cy)
+        ctx.lineTo(outer.x, outer.y)
+        ctx.stroke()
+      }
+
+      ctx.restore()
+    },
+    beforeDatasetDraw(chart, args) {
+      if (args.index !== 0) return
+      const rScale = chart.scales.r as unknown as RadarScaleLike | undefined
+      const meta = chart.getDatasetMeta(0)
+      if (!rScale || !meta?.data || meta.data.length !== axes.length) return
+      const { ctx } = chart
+      const { xCenter: cx, yCenter: cy } = rScale
+      const pts = meta.data
+      const n = pts.length
+
+      // Multi-color translucent sector fills radiating from center to each edge
+      ctx.save()
+      for (let i = 0; i < n; i++) {
+        const next = (i + 1) % n
+        const p1 = pts[i]
+        const p2 = pts[next]
+        const c1 = axes[i].color
+        const c2 = axes[next].color
+        const midX = (p1.x + p2.x) / 2
+        const midY = (p1.y + p2.y) / 2
+        const edgeGrad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y)
+        edgeGrad.addColorStop(0, withAlpha(c1, 0.34))
+        edgeGrad.addColorStop(1, withAlpha(c2, 0.34))
+
+        const radialFade = ctx.createLinearGradient(cx, cy, midX, midY)
+        radialFade.addColorStop(0, 'rgba(20, 21, 25, 0.04)')
+        radialFade.addColorStop(0.55, withAlpha(c1, 0.16))
+        radialFade.addColorStop(1, withAlpha(c2, 0.28))
+
+        ctx.beginPath()
+        ctx.moveTo(cx, cy)
+        ctx.lineTo(p1.x, p1.y)
+        ctx.lineTo(p2.x, p2.y)
+        ctx.closePath()
+        ctx.fillStyle = edgeGrad
+        ctx.fill()
+        ctx.fillStyle = radialFade
+        ctx.fill()
+      }
+
+      // Multi-color glowing perimeter edges connecting adjacent axes
+      ctx.lineWidth = 2.6
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      for (let i = 0; i < n; i++) {
+        const next = (i + 1) % n
+        const p1 = pts[i]
+        const p2 = pts[next]
+        const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y)
+        grad.addColorStop(0, axes[i].color)
+        grad.addColorStop(1, axes[next].color)
+        ctx.shadowColor = withAlpha(axes[i].color, 0.5)
+        ctx.shadowBlur = 7
+        ctx.strokeStyle = grad
+        ctx.beginPath()
+        ctx.moveTo(p1.x, p1.y)
+        ctx.lineTo(p2.x, p2.y)
+        ctx.stroke()
+      }
+      ctx.restore()
+    },
+  }
 }
 
 /* --------------------------------------------------------------- radar */
@@ -188,23 +331,22 @@ export function ModuleRadar({
             {
               label: 'Completion rate',
               data: rates,
-              borderColor: '#ef3b3f',
-              backgroundColor: 'rgba(239, 59, 63, 0.22)',
-              borderWidth: 2.3,
-              pointBackgroundColor: SURFACE,
-              pointBorderColor: axes.map((a) => a.color),
-              pointBorderWidth: 2.3,
-              pointRadius: 4.5,
-              pointHoverRadius: 6.5,
-              fill: true,
+              borderColor: 'transparent',
+              backgroundColor: 'transparent',
+              borderWidth: 0,
+              pointBackgroundColor: axes.map((a) => a.color),
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1.75,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              fill: false,
             },
             {
               label: '100% target',
               data: axes.map(() => 100),
-              borderColor: 'rgba(255, 255, 255, 0.22)',
+              borderColor: 'transparent',
               backgroundColor: 'transparent',
-              borderWidth: 1.2,
-              borderDash: [4, 4],
+              borderWidth: 0,
               pointRadius: 0,
               pointHoverRadius: 0,
               fill: false,
@@ -217,27 +359,28 @@ export function ModuleRadar({
             {
               label: 'All records',
               data: axes.map((a) => a.total),
-              borderColor: '#ef3b3f',
-              backgroundColor: 'rgba(239, 59, 63, 0.18)',
-              borderWidth: 2.2,
-              pointBackgroundColor: SURFACE,
-              pointBorderColor: axes.map((a) => a.color),
-              pointBorderWidth: 2.2,
-              pointRadius: 4,
-              pointHoverRadius: 6,
-              fill: true,
+              borderColor: 'transparent',
+              backgroundColor: 'transparent',
+              borderWidth: 0,
+              pointBackgroundColor: axes.map((a) => a.color),
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1.75,
+              pointRadius: 4.8,
+              pointHoverRadius: 7,
+              fill: false,
             },
             {
               label: 'Completed',
               data: axes.map((a) => a.done),
-              borderColor: '#f4f4f6',
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              borderColor: '#e4e4e7',
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
               borderWidth: 1.5,
               borderDash: [4, 4],
-              pointRadius: 2.5,
-              pointHoverRadius: 4.5,
-              pointBackgroundColor: '#f4f4f6',
-              pointBorderColor: '#f4f4f6',
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: '#e4e4e7',
+              pointBorderColor: SURFACE,
+              pointBorderWidth: 1.2,
               fill: false,
             },
           ],
@@ -255,20 +398,30 @@ export function ModuleRadar({
       legend: { display: false },
       tooltip: {
         ...TOOLTIP_STYLE,
+        filter: (item) => (mode === 'rate' ? item.datasetIndex === 0 : true),
         callbacks: {
           title: (items) => {
             const idx = items[0]?.dataIndex ?? 0
             return axes[idx]?.label ?? ''
+          },
+          labelColor: (ctx) => {
+            const color =
+              mode === 'counts' && ctx.datasetIndex === 1
+                ? '#e4e4e7'
+                : axes[ctx.dataIndex]?.color ?? '#ef3b3f'
+            return {
+              borderColor: color,
+              backgroundColor: color,
+              borderWidth: 0,
+              borderRadius: 4,
+            }
           },
           label: (ctx) => {
             const axis = axes[ctx.dataIndex]
             if (!axis) return ''
             const pct = axis.total > 0 ? Math.round((axis.done / axis.total) * 100) : 0
             if (mode === 'rate') {
-              if (ctx.datasetIndex === 0) {
-                return ` Completion: ${pct}% (${axis.done}/${axis.total} finalized)`
-              }
-              return ' Benchmark: 100% target'
+              return ` Completion: ${pct}% (${axis.done}/${axis.total} finalized)`
             }
             if (ctx.datasetIndex === 1) {
               return ` Completed: ${axis.done}/${axis.total} (${pct}%)`
@@ -287,15 +440,15 @@ export function ModuleRadar({
           stepSize: mode === 'rate' ? 25 : scaleMax / 4,
           backdropColor: 'transparent',
         },
-        border: { dash: [2, 4] },
-        grid: {
-          color: (ctx) =>
-            ctx.tick.value === scaleMax ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.12)',
-        },
-        angleLines: { color: 'rgba(255,255,255,0.14)', borderDash: [2, 4] },
+        border: { display: false },
+        grid: { display: false },
+        angleLines: { display: false },
         pointLabels: {
-          color: '#e8e8ec',
-          font: { family: SANS, size: 11, weight: 600 },
+          color: (ctx) => {
+            const c = axes[ctx.index]?.color
+            return c === '#64748b' ? '#cbd5e1' : (c ?? '#e8e8ec')
+          },
+          font: { family: SANS, size: 11, weight: 700 },
           padding: 10,
         },
       },
@@ -323,6 +476,8 @@ export function ModuleRadar({
   const aria = `Spider chart of module coverage: ${axes
     .map((a) => `${a.label} ${a.done} of ${a.total} completed`)
     .join('; ')}`
+
+  const spectralRadarPlugin = buildSpectralRadarPlugin(axes, scaleMax)
 
   return (
     <div className="flex h-full min-h-[300px] flex-col">
@@ -389,14 +544,14 @@ export function ModuleRadar({
           role="img"
           aria-label={aria}
         >
-          <Radar data={data} options={options} plugins={[radarGlow]} />
+          <Radar data={data} options={options} plugins={[spectralRadarPlugin]} />
         </div>
       </div>
 
       {/* footer strip: summary pills + live lowest-coverage insight */}
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3">
         <span className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60">
-          <span className="h-2.5 w-2.5 rounded-[3px] border-2 border-[#ef3b3f] bg-[#ef3b3f]/40" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[conic-gradient(from_0deg,#64748b,#ef3b3f,#3b82f6,#10b981,#8b5cf6,#f59e0b)]" />
           All records
           <span className="font-mono text-[11px] font-bold tabular-nums text-white">
             {sumTotal}
@@ -492,16 +647,18 @@ export function FlowChart({
         data: s.values,
         hidden: hiddenLabels.includes(s.label),
         borderColor: s.color,
-        backgroundColor: (ctx) => areaGradient(ctx.chart, s.color),
-        borderWidth: 2.2,
-        tension: 0.22,
+        backgroundColor: (ctx) => areaGradient(ctx.chart, s.color, 0.14),
+        borderWidth: 2.3,
+        tension: 0.28,
         cubicInterpolationMode: 'monotone',
         fill: true,
         pointRadius: (ctx) => (marked[ctx.dataIndex ?? -1] ? 3.5 : 0),
-        pointHoverRadius: 5.5,
-        pointBackgroundColor: SURFACE,
-        pointBorderColor: '#f4f4f6',
-        pointBorderWidth: 1.6,
+        pointHoverRadius: 6,
+        pointBackgroundColor: s.color,
+        pointBorderColor: SURFACE,
+        pointBorderWidth: 1.5,
+        pointHoverBackgroundColor: s.color,
+        pointHoverBorderColor: '#ffffff',
         pointHoverBorderWidth: 2,
       }
     }),
@@ -513,11 +670,11 @@ export function FlowChart({
       label: s.label,
       data: s.dailyValues ?? dayLabels.map(() => 0),
       hidden: hiddenLabels.includes(s.label),
-      backgroundColor: withAlpha(s.color, 0.85),
+      backgroundColor: withAlpha(s.color, 0.88),
       hoverBackgroundColor: s.color,
       borderColor: SURFACE,
       borderWidth: 1,
-      borderRadius: 3,
+      borderRadius: 4,
       maxBarThickness: 22,
     })),
   }
@@ -554,7 +711,7 @@ export function FlowChart({
     responsive: true,
     maintainAspectRatio: false,
     layout: {
-      padding: { top: 22, right: 8, bottom: 2, left: 2 },
+      padding: { top: 28, right: 10, bottom: 2, left: 2 },
     },
     interaction: { mode: 'index', intersect: false },
     animation: REDUCED_MOTION ? false : { duration: 650 },
@@ -563,6 +720,10 @@ export function FlowChart({
       tooltip: {
         ...TOOLTIP_STYLE,
         callbacks: {
+          labelColor: (ctx) => {
+            const c = series[ctx.datasetIndex]?.color ?? '#ef3b3f'
+            return { borderColor: c, backgroundColor: c, borderWidth: 0, borderRadius: 4 }
+          },
           label: (ctx) => {
             const item = series[ctx.datasetIndex]
             const daily = item?.dailyValues?.[ctx.dataIndex] ?? 0
@@ -580,7 +741,7 @@ export function FlowChart({
     responsive: true,
     maintainAspectRatio: false,
     layout: {
-      padding: { top: 22, right: 8, bottom: 2, left: 2 },
+      padding: { top: 28, right: 10, bottom: 2, left: 2 },
     },
     interaction: { mode: 'index', intersect: false },
     animation: REDUCED_MOTION ? false : { duration: 500 },
@@ -589,6 +750,10 @@ export function FlowChart({
       tooltip: {
         ...TOOLTIP_STYLE,
         callbacks: {
+          labelColor: (ctx) => {
+            const c = series[ctx.datasetIndex]?.color ?? '#ef3b3f'
+            return { borderColor: c, backgroundColor: c, borderWidth: 0, borderRadius: 4 }
+          },
           label: (ctx) => ` ${ctx.dataset.label}: +${ctx.parsed.y} created`,
         },
       },
@@ -711,7 +876,7 @@ export function FlowChart({
           aria-label={`${mode === 'cumulative' ? 'Cumulative' : 'Daily'} records over the last ${dayLabels.length} days: ${summary}`}
         >
           {mode === 'cumulative' ? (
-            <Line data={lineData} options={lineOptions} plugins={[todayMarker, lineGlow]} />
+            <Line data={lineData} options={lineOptions} plugins={[hoverCrosshair, todayMarker, lineGlow]} />
           ) : (
             <Bar data={barData} options={barOptions} />
           )}
@@ -807,31 +972,35 @@ export function CashflowChart({
         label: 'Billed (Net)',
         data: cumBilled,
         borderColor: '#3b82f6',
-        backgroundColor: (ctx) => areaGradient(ctx.chart, '#3b82f6'),
-        borderWidth: 2.2,
-        tension: 0.22,
+        backgroundColor: (ctx) => areaGradient(ctx.chart, '#3b82f6', 0.24),
+        borderWidth: 2.5,
+        tension: 0.28,
         cubicInterpolationMode: 'monotone',
         fill: true,
-        pointRadius: 2.5,
-        pointHoverRadius: 5,
-        pointBackgroundColor: SURFACE,
-        pointBorderColor: '#93c5fd',
-        pointBorderWidth: 1.6,
+        pointRadius: 3,
+        pointHoverRadius: 6,
+        pointBackgroundColor: '#3b82f6',
+        pointBorderColor: SURFACE,
+        pointBorderWidth: 1.5,
+        pointHoverBorderColor: '#ffffff',
+        pointHoverBorderWidth: 2,
       },
       {
         label: 'Collected',
         data: cumCollected,
         borderColor: '#10b981',
-        backgroundColor: (ctx) => areaGradient(ctx.chart, '#10b981'),
-        borderWidth: 2.2,
-        tension: 0.22,
+        backgroundColor: (ctx) => areaGradient(ctx.chart, '#10b981', 0.24),
+        borderWidth: 2.5,
+        tension: 0.28,
         cubicInterpolationMode: 'monotone',
         fill: true,
-        pointRadius: 2.5,
-        pointHoverRadius: 5,
-        pointBackgroundColor: SURFACE,
-        pointBorderColor: '#6ee7b7',
-        pointBorderWidth: 1.6,
+        pointRadius: 3,
+        pointHoverRadius: 6,
+        pointBackgroundColor: '#10b981',
+        pointBorderColor: SURFACE,
+        pointBorderWidth: 1.5,
+        pointHoverBorderColor: '#ffffff',
+        pointHoverBorderWidth: 2,
       },
     ],
   }
@@ -842,17 +1011,17 @@ export function CashflowChart({
       {
         label: 'Billed (Net)',
         data: dailyBilledNum,
-        backgroundColor: 'rgba(59, 130, 246, 0.85)',
+        backgroundColor: 'rgba(59, 130, 246, 0.88)',
         hoverBackgroundColor: '#3b82f6',
-        borderRadius: 3,
+        borderRadius: 4,
         maxBarThickness: 16,
       },
       {
         label: 'Collected',
         data: dailyCollectedNum,
-        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+        backgroundColor: 'rgba(16, 185, 129, 0.88)',
         hoverBackgroundColor: '#10b981',
-        borderRadius: 3,
+        borderRadius: 4,
         maxBarThickness: 16,
       },
     ],
@@ -889,6 +1058,10 @@ export function CashflowChart({
     tooltip: {
       ...TOOLTIP_STYLE,
       callbacks: {
+        labelColor: (ctx: { datasetIndex: number }) => {
+          const c = ctx.datasetIndex === 0 ? '#3b82f6' : '#10b981'
+          return { borderColor: c, backgroundColor: c, borderWidth: 0, borderRadius: 4 }
+        },
         label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
           ` ${ctx.dataset.label ?? ''}: ${formatCurrency((ctx.parsed.y ?? 0).toFixed(2))}`,
       },
@@ -958,7 +1131,7 @@ export function CashflowChart({
                 plugins: commonPlugins,
                 scales,
               }}
-              plugins={[lineGlow]}
+              plugins={[hoverCrosshair, lineGlow]}
             />
           ) : (
             <Bar
@@ -1002,7 +1175,8 @@ const ROLE_SHORT: Record<string, string> = {
   engineer: 'Engineer',
   project_manager: 'Project Mgr',
   finance: 'Finance',
-  viewer: 'Viewer',
+  fabricator: 'Fabricator',
+  viewer: 'Fabricator',
 }
 
 /**
@@ -1039,18 +1213,20 @@ export function TeamAndPortfolioChart({
       {
         label: 'Window actions',
         data: roleCounts.map((r) => r.actions_in_window),
-        backgroundColor: 'rgba(239, 59, 63, 0.85)',
+        backgroundColor: (ctx) => horizontalGradient(ctx.chart, '#b3141b', '#ff5a60'),
         hoverBackgroundColor: '#ef3b3f',
-        borderRadius: 4,
-        barThickness: 11,
+        borderRadius: 999,
+        borderSkipped: false,
+        barThickness: 9,
       },
       {
         label: 'Active staff',
         data: roleCounts.map((r) => r.active),
-        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+        backgroundColor: (ctx) => horizontalGradient(ctx.chart, '#2563eb', '#60a5fa'),
         hoverBackgroundColor: '#3b82f6',
-        borderRadius: 4,
-        barThickness: 11,
+        borderRadius: 999,
+        borderSkipped: false,
+        barThickness: 9,
       },
     ],
   }
@@ -1069,10 +1245,11 @@ export function TeamAndPortfolioChart({
           topClients.length > 0
             ? topClients.map((c) => Number(toCents(c.contract_amount)) / 100)
             : [0],
-        backgroundColor: 'rgba(239, 59, 63, 0.82)',
+        backgroundColor: (ctx) => horizontalGradient(ctx.chart, '#b3141b', '#ff5a60'),
         hoverBackgroundColor: '#ef3b3f',
-        borderRadius: 4,
-        barThickness: 11,
+        borderRadius: 999,
+        borderSkipped: false,
+        barThickness: 9,
       },
       {
         label: 'Collected',
@@ -1080,18 +1257,61 @@ export function TeamAndPortfolioChart({
           topClients.length > 0
             ? topClients.map((c) => Number(toCents(c.collected_amount)) / 100)
             : [0],
-        backgroundColor: 'rgba(16, 185, 129, 0.85)',
+        backgroundColor: (ctx) => horizontalGradient(ctx.chart, '#059669', '#34d399'),
         hoverBackgroundColor: '#10b981',
-        borderRadius: 4,
-        barThickness: 11,
+        borderRadius: 999,
+        borderSkipped: false,
+        barThickness: 9,
       },
     ],
+  }
+
+  const horizontalBarDecor: Plugin<'bar'> = {
+    id: 'horizontalBarDecor',
+    beforeDatasetsDraw(chart) {
+      const { ctx, chartArea } = chart
+      const meta = chart.getDatasetMeta(0)
+      if (!chartArea || !meta?.data) return
+      ctx.save()
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.035)'
+      for (const el of meta.data) {
+        const y = el.y
+        const h = 8
+        ctx.beginPath()
+        ctx.roundRect(chartArea.left, y - h / 2, chartArea.width, h, 4)
+        ctx.fill()
+      }
+      ctx.restore()
+    },
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea } = chart
+      if (!chartArea) return
+      ctx.save()
+      ctx.font = `600 9.5px ${MONO}`
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'left'
+      chart.data.datasets.forEach((ds, dIdx) => {
+        const meta = chart.getDatasetMeta(dIdx)
+        meta.data.forEach((el, idx) => {
+          const raw = Number(ds.data[idx] ?? 0)
+          if (!Number.isFinite(raw) || raw <= 0) return
+          const label = mode === 'clients' ? formatAxisPeso(raw) : String(raw)
+          const tx = Math.min(chartArea.right + 6, el.x + 6)
+          ctx.fillStyle = dIdx === 0 ? '#fca5a5' : mode === 'team' ? '#93c5fd' : '#6ee7b7'
+          ctx.fillText(label, tx, el.y)
+        })
+      })
+      ctx.restore()
+    },
   }
 
   const horizontalOptions: ChartOptions<'bar'> = {
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
+    layout: {
+      padding: { top: 4, right: 42, bottom: 2, left: 2 },
+    },
     interaction: { mode: 'index', intersect: false },
     animation: REDUCED_MOTION ? false : { duration: 550 },
     plugins: {
@@ -1099,6 +1319,11 @@ export function TeamAndPortfolioChart({
       tooltip: {
         ...TOOLTIP_STYLE,
         callbacks: {
+          labelColor: (ctx) => {
+            const c =
+              ctx.datasetIndex === 0 ? '#ef3b3f' : mode === 'team' ? '#3b82f6' : '#10b981'
+            return { borderColor: c, backgroundColor: c, borderWidth: 0, borderRadius: 4 }
+          },
           label: (ctx) => {
             if (mode === 'team') {
               return ` ${ctx.dataset.label ?? ''}: ${ctx.parsed.x ?? 0}`
@@ -1172,7 +1397,11 @@ export function TeamAndPortfolioChart({
               : 'Horizontal bar chart comparing contract value and collections by top client'
           }
         >
-          <Bar data={mode === 'team' ? teamData : clientData} options={horizontalOptions} />
+          <Bar
+            data={mode === 'team' ? teamData : clientData}
+            options={horizontalOptions}
+            plugins={[horizontalBarDecor]}
+          />
         </div>
       </div>
 
@@ -1193,7 +1422,7 @@ export function TeamAndPortfolioChart({
               {topActors.length > 0
                 ? `Top: ${topActors
                     .slice(0, 2)
-                    .map((a) => `${a.actor_name} (${a.actions})`)
+                    .map((a) => `${a.actor_name === 'Viewer' ? 'Fabricator' : a.actor_name} (${a.actions})`)
                     .join(' · ')}`
                 : 'No operator activity in window'}
             </span>
@@ -1213,6 +1442,166 @@ export function TeamAndPortfolioChart({
             <span className="text-white/60">{topClients.length} clients tracked</span>
           </>
         )}
+      </div>
+    </div>
+  )
+}
+
+export type ComparisonMetric = 'billed' | 'collected' | 'contracted' | 'documents'
+
+const METRIC_THEME: Record<
+  ComparisonMetric,
+  { label: string; color: string; isCurrency: boolean }
+> = {
+  billed: { label: 'Billed (Net)', color: '#3b82f6', isCurrency: true },
+  collected: { label: 'Payments Collected', color: '#10b981', isCurrency: true },
+  contracted: { label: 'Accepted Contracts', color: '#ef3b3f', isCurrency: true },
+  documents: { label: 'Operational Documents', color: '#8b5cf6', isCurrency: false },
+}
+
+/**
+ * Dual-period bar chart comparing aligned buckets (Mon-Sun, W1-W5, Jan-Dec)
+ * for Current vs Previous period across Week, Month, and Year granularities.
+ */
+export function PeriodComparisonChart({
+  buckets,
+  metric,
+  currentLabel,
+  previousLabel,
+  loading,
+}: {
+  buckets: ComparisonBucketPointOut[]
+  metric: ComparisonMetric
+  currentLabel: string
+  previousLabel: string
+  loading: boolean
+}) {
+  if (loading) {
+    return <div className="skeleton-dark h-[260px] w-full rounded-xl" />
+  }
+
+  const theme = METRIC_THEME[metric]
+  const labels = buckets.map((b) => b.label)
+
+  const curValues = buckets.map((b) => {
+    if (metric === 'billed') return Number(toCents(b.current_billed)) / 100
+    if (metric === 'collected') return Number(toCents(b.current_collected)) / 100
+    if (metric === 'contracted') return Number(toCents(b.current_contracted)) / 100
+    return b.current_docs
+  })
+
+  const prevValues = buckets.map((b) => {
+    if (metric === 'billed') return Number(toCents(b.previous_billed)) / 100
+    if (metric === 'collected') return Number(toCents(b.previous_collected)) / 100
+    if (metric === 'contracted') return Number(toCents(b.previous_contracted)) / 100
+    return b.previous_docs
+  })
+
+  const data: ChartData<'bar'> = {
+    labels,
+    datasets: [
+      {
+        label: `Current (${currentLabel})`,
+        data: curValues,
+        backgroundColor: withAlpha(theme.color, 0.9),
+        hoverBackgroundColor: theme.color,
+        borderColor: theme.color,
+        borderWidth: 1,
+        borderRadius: 5,
+        maxBarThickness: 22,
+      },
+      {
+        label: `Previous (${previousLabel})`,
+        data: prevValues,
+        backgroundColor: 'rgba(148, 163, 184, 0.30)',
+        hoverBackgroundColor: 'rgba(148, 163, 184, 0.48)',
+        borderColor: 'rgba(203, 213, 225, 0.55)',
+        borderWidth: 1,
+        borderRadius: 5,
+        maxBarThickness: 22,
+      },
+    ],
+  }
+
+  const options: ChartOptions<'bar'> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: REDUCED_MOTION ? false : { duration: 420 },
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...TOOLTIP_STYLE,
+        callbacks: {
+          label: (ctx) => {
+            const val = Number(ctx.parsed.y ?? 0)
+            const formatted = theme.isCurrency
+              ? formatCurrency(val.toFixed(2))
+              : String(Math.round(val))
+            return `${ctx.dataset.label}: ${formatted}`
+          },
+          afterBody: (items) => {
+            if (items.length < 2) return undefined
+            const idx = items[0].dataIndex
+            const cur = curValues[idx] ?? 0
+            const prev = prevValues[idx] ?? 0
+            const diff = cur - prev
+            const sign = diff > 0 ? '+' : ''
+            const diffLabel = theme.isCurrency
+              ? `${diff < 0 ? '-' : sign}${formatCurrency(Math.abs(diff).toFixed(2))}`
+              : `${sign}${Math.round(diff)}`
+            if (prev === 0) {
+              return cur > 0 ? `Delta: ${diffLabel} (NEW)` : 'Delta: 0 (flat)'
+            }
+            const pct = (((cur - prev) / prev) * 100).toFixed(1)
+            const pctSign = Number(pct) > 0 ? '+' : ''
+            return `Delta: ${diffLabel} (${pctSign}${pct}%)`
+          },
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        border: { color: 'rgba(255, 255, 255, 0.10)' },
+        ticks: {
+          color: 'rgba(255, 255, 255, 0.65)',
+          font: { family: MONO, size: 10 },
+          maxRotation: 0,
+        },
+      },
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(255, 255, 255, 0.06)' },
+        border: { display: false },
+        ticks: {
+          color: 'rgba(255, 255, 255, 0.55)',
+          font: { family: MONO, size: 10 },
+          precision: theme.isCurrency ? undefined : 0,
+          callback: (val) => (theme.isCurrency ? formatAxisPeso(val) : String(val)),
+        },
+      },
+    },
+  }
+
+  return (
+    <div className="flex flex-col">
+      <div className="relative h-[240px] w-full">
+        <Bar data={data} options={options} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-3 font-mono text-[10px] text-white/60">
+        <span className="inline-flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 text-white/85">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: theme.color }} />
+            Current · {currentLabel}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm border border-slate-300/60 bg-slate-400/35" />
+            Previous · {previousLabel}
+          </span>
+        </span>
+        <span className="text-white/45">{theme.label}</span>
       </div>
     </div>
   )

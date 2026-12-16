@@ -8,4 +8,5 @@
 export interface ResetLinkOut {
   reset_token: string;
   expires_in_min: number;
+  email_sent?: boolean;
 }

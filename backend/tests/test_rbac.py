@@ -7,13 +7,13 @@ def test_admin_has_wildcard():
     assert has_permission(Role.ADMIN, "anything.at_all")
 
 
-def test_viewer_is_read_only():
-    assert has_permission(Role.VIEWER, "project.read")
-    assert not has_permission(Role.VIEWER, "project.write")
-    assert not has_permission(Role.VIEWER, "billing.write")
-    assert not has_permission(Role.VIEWER, "quotation.write")
-    assert has_permission(Role.VIEWER, "media.read")
-    assert not has_permission(Role.VIEWER, "media.upload")
+def test_fabricator_is_read_only():
+    assert has_permission(Role.FABRICATOR, "project.read")
+    assert not has_permission(Role.FABRICATOR, "project.write")
+    assert not has_permission(Role.FABRICATOR, "billing.write")
+    assert not has_permission(Role.FABRICATOR, "quotation.write")
+    assert has_permission(Role.FABRICATOR, "media.read")
+    assert not has_permission(Role.FABRICATOR, "media.upload")
 
 
 def test_media_upload_is_for_working_roles_only():
@@ -25,7 +25,7 @@ def test_media_upload_is_for_working_roles_only():
         Role.ADMIN,
     ):
         assert has_permission(role, "media.upload"), role
-    assert not has_permission(Role.VIEWER, "media.upload")
+    assert not has_permission(Role.FABRICATOR, "media.upload")
 
 
 def test_finance_can_bill_but_not_quote():

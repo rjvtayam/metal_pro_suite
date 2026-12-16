@@ -516,8 +516,8 @@ export function LoginPage() {
                     Reset your password
                   </h2>
                   <p className="mt-1 text-sm text-steel">
-                    Enter your registered work email to log a recovery request or use a single-use
-                    reset token issued by your administrator.
+                    Enter your registered work email to receive a 15-minute password recovery link
+                    when SMTP is enabled, or paste a token issued by your administrator.
                   </p>
                 </div>
 

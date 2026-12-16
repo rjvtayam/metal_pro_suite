@@ -18,6 +18,7 @@ from app.modules.bom.router import router as bom_router
 from app.modules.clients.router import router as clients_router
 from app.modules.coc.router import router as coc_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.mail_settings.router import router as mail_settings_router
 from app.modules.media.router import (
     attachments_router,
     serve_router,
@@ -25,6 +26,7 @@ from app.modules.media.router import (
 from app.modules.media.router import (
     router as media_router,
 )
+from app.modules.notifications.router import router as notifications_router
 from app.modules.projects.router import router as projects_router
 from app.modules.quotations.router import router as quotations_router
 from app.modules.users.router import auth_router
@@ -90,6 +92,12 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=f"{prefix}", tags=["auth"])
     app.include_router(users_router, prefix=f"{prefix}/users", tags=["users"])
     app.include_router(dashboard_router, prefix=f"{prefix}/dashboard", tags=["dashboard"])
+    app.include_router(
+        notifications_router, prefix=f"{prefix}/notifications", tags=["notifications"]
+    )
+    app.include_router(
+        mail_settings_router, prefix=f"{prefix}/admin/mail-settings", tags=["mail-settings"]
+    )
     app.include_router(events_router, prefix=f"{prefix}/events", tags=["events"])
     app.include_router(audit_router, prefix=f"{prefix}/audit-logs", tags=["audit"])
     app.include_router(bin_router, prefix=f"{prefix}/bin", tags=["bin"])

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Certificate of Completion – {{ coc_no }}</title>
+<style>
+  :root { --red:#B3141B; --grey:#6D6E71; --line:#BFBFBF; --label:#F2F2F2; --ink:#262626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif; color:var(--ink); font-size:10.5pt; }
+  .page { width:210mm; min-height:297mm; background:#fff; padding:14mm 16mm 12mm; position:relative; display:flex; flex-direction:column; page-break-after:always; break-after:page; }
+  .page:last-child { page-break-after:auto; break-after:auto; }
+  .letterhead img { width:68mm; display:block; }
+  .rule { border-top:2.2px solid var(--red); margin:8px 0 6mm; }
+  h1 { font:700 17pt Arial,sans-serif; text-align:center; margin:6mm 0 2px; letter-spacing:.3px; }
+  .coc-no { text-align:center; font:700 10.5pt Arial,sans-serif; color:var(--grey); margin-bottom:8mm; }
+  table.details { width:100%; border-collapse:collapse; }
+  table.details th, table.details td { border:1px solid var(--line); padding:8px 11px; text-align:left; vertical-align:middle; }
+  table.details th { width:40mm; background:var(--label); font-size:10pt; color:#404040; }
+  .cert-box { margin:8mm 0 0; padding:12px 14px; border:1px solid var(--line); border-left:3.5px solid var(--red); background:#FAFAFA; line-height:1.6; text-align:justify; font-size:10.8pt; }
+  .summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:4mm; margin-top:8mm; }
+  .summary-card { border:1px solid var(--line); background:#fff; padding:8px 10px; }
+  .summary-card .k { font:700 8pt Arial,sans-serif; letter-spacing:.8px; color:var(--grey); text-transform:uppercase; }
+  .summary-card .v { font:700 11pt Arial,sans-serif; color:var(--ink); margin-top:3px; }
+  h2 { font:700 10.5pt Arial,sans-serif; color:var(--red); letter-spacing:1px; border-bottom:1.5px solid var(--red); padding-bottom:3px; margin:0 0 4mm; }
+  .mini-head { border-bottom:2.2px solid var(--red); padding-bottom:5px; margin-bottom:5mm; display:flex; align-items:flex-end; justify-content:space-between; }
+  .mini-head img { width:56mm; display:block; }
+  .mini-head span { font:700 9pt Arial,sans-serif; color:var(--grey); }
+  table.scope { width:100%; border-collapse:collapse; table-layout:fixed; }
+  table.scope th, table.scope td { border:1px solid var(--line); padding:6px 7px; vertical-align:middle; }
+  table.scope td.pic { padding:5px; text-align:center; }
+  table.scope th { background:var(--label); font-size:9.5pt; color:#404040; text-align:center; }
+  table.scope td.desc, table.scope td.rem { text-align:left; font-size:10pt; line-height:1.35; overflow-wrap:break-word; }
+  table.scope td.pic img { width:100%; height:32mm; object-fit:cover; display:block; }
+  .pic-box { border:1.5px dashed #B5B5B5; background:#FAFAFA; height:32mm; display:flex; align-items:center; justify-content:center; color:var(--grey); font:8pt Arial,sans-serif; }
+  .sigs { display:grid; grid-template-columns:1fr 1fr; gap:18mm; margin-top:10mm; }
+  .sigs .lbl { font-weight:700; color:var(--grey); margin-bottom:10mm; }
+  .sigs .line { border-top:1.3px solid #404040; padding-top:4px; }
+  .sigs small { display:block; color:var(--grey); font-style:italic; font-size:8.5pt; }
+  .cover-sigs { margin-top:14mm; }
+  footer { margin-top:auto; border-top:1px solid var(--line); padding-top:6px; display:flex; justify-content:space-between; font:7.5pt Arial,sans-serif; color:var(--grey); }
+  h3 { font:700 12.5pt Arial,sans-serif; margin:0 0 3px; }
+  .annex-sub { font-size:9.5pt; color:var(--grey); border-bottom:1.5px solid var(--red); padding-bottom:4px; margin-bottom:4mm; }
+  h4.sub { font:700 9.5pt Arial,sans-serif; color:var(--red); letter-spacing:1px; margin:0 0 3mm; padding-bottom:2px; border-bottom:1px solid var(--line); }
+  h4.sub:not(:first-of-type) { margin-top:5mm; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:3.5mm; align-items:end; }
+  .slot { border:1.5px dashed #B5B5B5; background:#FAFAFA; display:flex; align-items:flex-end; justify-content:center; color:var(--grey); font:8pt Arial,sans-serif; padding-bottom:4px; overflow:hidden; text-align:center; }
+  .slot.l { aspect-ratio:4/3; }
+  .slot.p { height:40mm; }
+  .slot img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph { color:#7A7A7A; font-style:italic; font-weight:400; }
+  .annex-sigs { margin-top:8mm; }
+  @page { size:A4 portrait; margin:0; }
+</style>
+</head>
+<body>
+{% macro scope_row(row) %}
+<tr>
+  <td class="desc">{{ row.description }}</td>
+  <td class="pic">{% if row.before_photo %}<img src="{{ row.before_photo }}" alt="">{% else %}<div class="pic-box">Before Photo</div>{% endif %}</td>
+  <td class="pic">{% if row.after_photo %}<img src="{{ row.after_photo }}" alt="">{% else %}<div class="pic-box">After Photo</div>{% endif %}</td>
+  <td class="rem">{{ row.remarks or "" }}</td>
+</tr>
+{% endmacro %}
+{% macro sigs_block(cls) %}
+<div class="sigs{{ " " + cls if cls }}">
+  <div><div class="lbl">Prepared By:</div><div class="line"><strong>{{ prepared_by_name or "—" }}</strong>{% if prepared_by_position %}<br>{{ prepared_by_position }}{% endif %}<small>Signature over printed name</small></div></div>
+  <div><div class="lbl">Verified By:</div><div class="line">{% if verified_by_name %}<strong>{{ verified_by_name }}</strong>{% if verified_by_position %}<br>{{ verified_by_position }}{% endif %}{% else %}<span class="ph">&nbsp;</span>{% endif %}<small>Signature over printed name / Date</small></div></div>
+</div>
+{% endmacro %}
+
+<!-- PAGE 1: cover & certification -->
+<section class="page">
+  <div class="letterhead"><img alt="Metal-Pro Industrial Products and Services" src="{{ letterhead_uri }}"></div>
+  <div class="rule"></div>
+  <h1>CERTIFICATE OF COMPLETION</h1>
+  <div class="coc-no">{{ coc_no }}</div>
+
+  <table class="details">
+    <tr><th>Customer</th><td><strong>{{ client_name }}</strong>{% if client_address %}<br>{{ client_address }}{% endif %}</td></tr>
+    <tr><th>COC No.</th><td><strong>{{ coc_no }}</strong></td></tr>
+    <tr><th>Date Issued</th><td>{{ issue_date or "—" }}</td></tr>
+    <tr><th>Completion Date</th><td>{{ completion_date or "—" }}</td></tr>
+    <tr><th>Subject</th><td><strong>{{ subject }}</strong></td></tr>
+    <tr><th>Ref. PO No.</th><td><strong>{{ po_number or "—" }}</strong></td></tr>
+  </table>
+
+  <div class="cert-box">{% if certification_text %}{{ certification_text }}{% else %}This is to certify that as of <strong>{{ completion_date or "__________" }}</strong>, <strong>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</strong> has satisfactorily completed the Project <strong>&ldquo;{{ subject }}&rdquo;</strong> in accordance with approved specifications and quality standards.{% endif %}</div>
+
+  <div class="summary-grid">
+    <div class="summary-card"><div class="k">Scope Items</div><div class="v">{{ scope_rows|length }}</div></div>
+    <div class="summary-card"><div class="k">Annex Photos</div><div class="v">{{ (facility_photos|length) + (installation_photos|length) }}</div></div>
+    <div class="summary-card"><div class="k">Prepared By</div><div class="v">{{ prepared_by_name or "—" }}</div></div>
+  </div>
+
+  {{ sigs_block("cover-sigs") }}
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page 1 of {{ total_pages }}</span></footer>
+</section>
+
+<!-- PAGE 2+: scope of work (<= 3 before/after photo rows + signature block) -->
+{% for sp in portrait_scope_pages %}
+<section class="page scope-page">
+  <div class="mini-head"><img alt="Metal-Pro" src="{{ letterhead_uri }}"><span>{{ coc_no }}</span></div>
+  <h2>SCOPE OF WORK{% if sp.is_continuation %} (CONTINUED){% endif %}</h2>
+  <table class="scope">
+    <colgroup><col style="width:28%"><col style="width:25%"><col style="width:25%"><col style="width:22%"></colgroup>
+    <thead><tr><th>Work Description</th><th>Before (Picture)</th><th>After (Picture)</th><th>Remarks</th></tr></thead>
+    <tbody>
+    {% for row in sp.rows %}{{ scope_row(row) }}{% else %}<tr><td class="desc"><span class="ph">[Work Description]</span></td><td class="pic"><div class="pic-box">Before Photo</div></td><td class="pic"><div class="pic-box">After Photo</div></td><td class="rem"></td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  {% if sp.show_sigs %}{{ sigs_block("") }}{% endif %}
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page {{ sp.page_no }} of {{ total_pages }}</span></footer>
+</section>
+{% endfor %}
+
+<!-- FINAL PAGE(S): Annex A photo documentation -->
+{% for ap in portrait_annex_pages %}
+<section class="page">
+  <div class="mini-head"><img alt="Metal-Pro" src="{{ letterhead_uri }}"><span>{{ coc_no }}</span></div>
+  <h3>ANNEX A &ndash; PHOTO DOCUMENTATION{% if ap.is_continuation %} (CONTINUED){% endif %}</h3>
+  <div class="annex-sub">{{ subject }} &nbsp;|&nbsp; {{ coc_no }}</div>
+
+  {% if ap.facility_slots %}
+  <h4 class="sub">FACILITY / AREA PHOTOS</h4>
+  <div class="grid">
+  {% for slot in ap.facility_slots %}
+    <div class="slot l">{% if slot.uri %}<img src="{{ slot.uri }}" alt="">{% else %}<span>{{ slot.label }}</span>{% endif %}</div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if ap.installation_slots %}
+  <h4 class="sub">INSTALLATION PHOTOS</h4>
+  <div class="grid">
+  {% for slot in ap.installation_slots %}
+    <div class="slot p">{% if slot.uri %}<img src="{{ slot.uri }}" alt="">{% else %}<span>{{ slot.label }}</span>{% endif %}</div>
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if ap.show_sigs %}{{ sigs_block("annex-sigs") }}{% endif %}
+  <footer><span>METAL-PRO INDUSTRIAL PRODUCTS AND SERVICES</span><span>{{ coc_no }} &nbsp;|&nbsp; Page {{ ap.page_no }} of {{ total_pages }}</span></footer>
+</section>
+{% endfor %}
+</body>
+</html>

@@ -1,7 +1,9 @@
 """dashboard service — exact SQL aggregations across all records."""
 
-from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+import calendar
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,10 +17,18 @@ from app.modules.dashboard.schemas import (
     ActionQueueItem,
     ActivityFeedItem,
     ActorActivityItemOut,
+    AnnualBenchmarkOut,
     CashflowBreakdownOut,
     CertificateBreakdownOut,
     CommercialBreakdownOut,
+    ComparisonBucketPointOut,
+    ComparisonDeltaDecimal,
+    ComparisonDeltaInt,
+    ComparisonGrain,
+    ComparisonKpiGridOut,
+    ComparisonMode,
     DailyModuleCounts,
+    DashboardComparisonOut,
     DashboardSummaryOut,
     ExpiringWarrantyItem,
     ModuleCoverageItem,
@@ -483,6 +493,7 @@ async def get_summary(
             select(Billing.billing_date, func.coalesce(func.sum(Billing.net_amount), 0))
             .where(
                 Billing.status.in_(live_bill_statuses),
+                Billing.deleted_at.is_(None),
                 Billing.billing_date >= window_start_date,
                 Billing.billing_date <= local_today,
             )
@@ -512,7 +523,7 @@ async def get_summary(
     bill_type_rows = (
         await session.execute(
             select(Billing.billing_type, func.coalesce(func.sum(Billing.net_amount), 0))
-            .where(Billing.status.in_(live_bill_statuses))
+            .where(Billing.status.in_(live_bill_statuses), Billing.deleted_at.is_(None))
             .group_by(Billing.billing_type)
         )
     ).all()
@@ -625,7 +636,7 @@ async def get_summary(
     actor_counts: list[ActorActivityItemOut] = []
     for actor_id, cnt in actor_action_rows:
         n = int(cnt or 0)
-        name, rkey = user_lookup.get(actor_id, ("Staff", UserRole.VIEWER))
+        name, rkey = user_lookup.get(actor_id, ("Staff", UserRole.FABRICATOR))
         actions_by_role[rkey] = actions_by_role.get(rkey, 0) + n
         if include_actor_names:
             actor_counts.append(ActorActivityItemOut(actor_name=name, role=rkey, actions=n))
@@ -755,4 +766,398 @@ async def get_summary(
         commercial_breakdown=commercial_breakdown,
         team_analytics=team_analytics,
         top_clients=top_clients,
+    )
+
+
+_WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+_MONTH_WEEK_LABELS = ["W1 (1–7)", "W2 (8–14)", "W3 (15–21)", "W4 (22–28)", "W5 (29+)"]
+_MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _month_end(year: int, month: int) -> int:
+    return calendar.monthrange(year, month)[1]
+
+
+def _shift_month(d: date, months: int) -> date:
+    zero_idx = d.year * 12 + (d.month - 1) + months
+    year, rem = divmod(zero_idx, 12)
+    month = rem + 1
+    return date(year, month, min(d.day, _month_end(year, month)))
+
+
+def _shift_year(d: date, years: int) -> date:
+    target_year = d.year + years
+    return date(target_year, d.month, min(d.day, _month_end(target_year, d.month)))
+
+
+def _fmt_range(start: date, end: date) -> str:
+    if start == end:
+        return start.strftime("%b %d, %Y")
+    if start.year == end.year and start.month == end.month:
+        return f"{start.strftime('%b %d')}–{end.day}, {end.year}"
+    if start.year == end.year:
+        return f"{start.strftime('%b %d')} – {end.strftime('%b %d, %Y')}"
+    return f"{start.strftime('%b %d, %Y')} – {end.strftime('%b %d, %Y')}"
+
+
+def _period_spec(
+    grain: ComparisonGrain,
+    mode: ComparisonMode,
+    anchor: date,
+) -> tuple[
+    date,
+    date,
+    date,
+    date,
+    str,
+    str,
+    list[str],
+    Callable[[date], int],
+]:
+    if grain == "week":
+        cur_start = anchor - timedelta(days=anchor.weekday())
+        cur_end = anchor if mode == "ptd" else cur_start + timedelta(days=6)
+        prev_start = cur_start - timedelta(days=7)
+        prev_end = anchor - timedelta(days=7) if mode == "ptd" else cur_start - timedelta(days=1)
+        return (
+            cur_start,
+            cur_end,
+            prev_start,
+            prev_end,
+            _fmt_range(cur_start, cur_end),
+            _fmt_range(prev_start, prev_end),
+            _WEEKDAY_LABELS,
+            lambda d: d.weekday(),
+        )
+
+    if grain == "month":
+        cur_start = anchor.replace(day=1)
+        cur_end = (
+            anchor
+            if mode == "ptd"
+            else date(anchor.year, anchor.month, _month_end(anchor.year, anchor.month))
+        )
+        prev_start = _shift_month(cur_start, -1)
+        prev_end = (
+            _shift_month(anchor, -1)
+            if mode == "ptd"
+            else date(
+                prev_start.year, prev_start.month, _month_end(prev_start.year, prev_start.month)
+            )
+        )
+        return (
+            cur_start,
+            cur_end,
+            prev_start,
+            prev_end,
+            _fmt_range(cur_start, cur_end),
+            _fmt_range(prev_start, prev_end),
+            _MONTH_WEEK_LABELS,
+            lambda d: min(4, (d.day - 1) // 7),
+        )
+
+    cur_start = date(anchor.year, 1, 1)
+    cur_end = anchor if mode == "ptd" else date(anchor.year, 12, 31)
+    prev_start = date(anchor.year - 1, 1, 1)
+    prev_end = _shift_year(anchor, -1) if mode == "ptd" else date(anchor.year - 1, 12, 31)
+    return (
+        cur_start,
+        cur_end,
+        prev_start,
+        prev_end,
+        _fmt_range(cur_start, cur_end),
+        _fmt_range(prev_start, prev_end),
+        _MONTH_NAMES,
+        lambda d: d.month - 1,
+    )
+
+
+def _pct_change(cur: Decimal, prev: Decimal) -> Decimal | None:
+    if prev == 0:
+        return Decimal("0.0") if cur == 0 else None
+    return ((cur - prev) / prev * Decimal("100")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _delta_decimal(cur: Decimal, prev: Decimal) -> ComparisonDeltaDecimal:
+    cur_q = _q2(cur)
+    prev_q = _q2(prev)
+    return ComparisonDeltaDecimal(
+        current=cur_q,
+        previous=prev_q,
+        delta=_q2(cur_q - prev_q),
+        pct_change=_pct_change(cur_q, prev_q),
+    )
+
+
+def _delta_int(cur: int, prev: int) -> ComparisonDeltaInt:
+    return ComparisonDeltaInt(
+        current=cur,
+        previous=prev,
+        delta=cur - prev,
+        pct_change=_pct_change(Decimal(cur), Decimal(prev)),
+    )
+
+
+def _collection_rate(collected: Decimal, billed: Decimal) -> Decimal:
+    if billed <= 0:
+        return Decimal("0.0")
+    return (collected / billed * Decimal("100")).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _to_local_date(dt: datetime, tz_delta: timedelta) -> date:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return (dt + tz_delta).date()
+
+
+async def get_comparison(
+    session: AsyncSession,
+    *,
+    grain: ComparisonGrain = "month",
+    mode: ComparisonMode = "ptd",
+    tz_offset_min: int = 0,
+    anchor_date: date | None = None,
+) -> DashboardComparisonOut:
+    """Server-side Weekly (WoW), Monthly (MoM), and Yearly (YoY) comparison analytics."""
+    tz_delta = timedelta(minutes=tz_offset_min)
+    anchor = anchor_date or (datetime.now(tz=UTC) + tz_delta).date()
+
+    (
+        cur_start,
+        cur_end,
+        prev_start,
+        prev_end,
+        cur_label,
+        prev_label,
+        bucket_labels,
+        bucket_index,
+    ) = _period_spec(grain, mode, anchor)
+
+    n_buckets = len(bucket_labels)
+    cur_billed_b = [Decimal("0.00")] * n_buckets
+    prev_billed_b = [Decimal("0.00")] * n_buckets
+    cur_collected_b = [Decimal("0.00")] * n_buckets
+    prev_collected_b = [Decimal("0.00")] * n_buckets
+    cur_contracted_b = [Decimal("0.00")] * n_buckets
+    prev_contracted_b = [Decimal("0.00")] * n_buckets
+    cur_docs_b = [0] * n_buckets
+    prev_docs_b = [0] * n_buckets
+
+    def _accumulate_money(
+        d: date,
+        amt: Decimal,
+        cur_arr: list[Decimal],
+        prev_arr: list[Decimal],
+    ) -> None:
+        idx = bucket_index(d)
+        if cur_start <= d <= cur_end:
+            cur_arr[idx] += amt
+        elif prev_start <= d <= prev_end:
+            prev_arr[idx] += amt
+
+    def _accumulate_count(d: date) -> tuple[int, int]:
+        idx = bucket_index(d)
+        if cur_start <= d <= cur_end:
+            cur_docs_b[idx] += 1
+            return 1, 0
+        if prev_start <= d <= prev_end:
+            prev_docs_b[idx] += 1
+            return 0, 1
+        return 0, 0
+
+    live_bill_statuses = [BillingStatus.ISSUED, BillingStatus.APPROVED]
+
+    # 1. All-year billing rollups (covers both period buckets and annual benchmark cleanly).
+    bill_rows = (
+        await session.execute(
+            select(Billing.billing_date, Billing.net_amount, Billing.created_at).where(
+                Billing.status.in_(live_bill_statuses),
+                Billing.deleted_at.is_(None),
+            )
+        )
+    ).all()
+
+    annual_map: dict[int, dict] = {}
+
+    def _annual_bucket(y: int) -> dict:
+        row = annual_map.get(y)
+        if row is None:
+            row = {
+                "billed": Decimal("0.00"),
+                "collected": Decimal("0.00"),
+                "contracted": Decimal("0.00"),
+                "projects": 0,
+                "docs": 0,
+            }
+            annual_map[y] = row
+        return row
+
+    cur_billed = Decimal("0.00")
+    prev_billed = Decimal("0.00")
+    for bdate, net_amt, _ in bill_rows:
+        amt = _q2(net_amt)
+        _annual_bucket(bdate.year)["billed"] += amt
+        _accumulate_money(bdate, amt, cur_billed_b, prev_billed_b)
+        if cur_start <= bdate <= cur_end:
+            cur_billed += amt
+        elif prev_start <= bdate <= prev_end:
+            prev_billed += amt
+
+    # All non-deleted billings for document throughput (matches get_summary's bill_days).
+    all_bill_ts = (
+        await session.execute(select(Billing.created_at).where(Billing.deleted_at.is_(None)))
+    ).scalars().all()
+    for dt in all_bill_ts:
+        ld = _to_local_date(dt, tz_delta)
+        _annual_bucket(ld.year)["docs"] += 1
+        _accumulate_count(ld)
+
+    # 2. Payments collected (joined to non-void, live Billing).
+    pay_rows = (
+        await session.execute(
+            select(Payment.payment_date, Payment.amount, Payment.created_at)
+            .join(Billing, Billing.id == Payment.billing_id)
+            .where(Billing.status != BillingStatus.VOID, Billing.deleted_at.is_(None))
+        )
+    ).all()
+    cur_collected = Decimal("0.00")
+    prev_collected = Decimal("0.00")
+    for pdate, pamt, p_created in pay_rows:
+        amt = _q2(pamt)
+        _annual_bucket(pdate.year)["collected"] += amt
+        _accumulate_money(pdate, amt, cur_collected_b, prev_collected_b)
+        if cur_start <= pdate <= cur_end:
+            cur_collected += amt
+        elif prev_start <= pdate <= prev_end:
+            prev_collected += amt
+        ld = _to_local_date(p_created, tz_delta)
+        _annual_bucket(ld.year)["docs"] += 1
+        _accumulate_count(ld)
+
+    # 3. Quotations (accepted contract value + total quotes created).
+    quot_rows = (
+        await session.execute(
+            select(Quotation.created_at, Quotation.status, Quotation.total_amount).where(
+                Quotation.deleted_at.is_(None)
+            )
+        )
+    ).all()
+    cur_contracted = Decimal("0.00")
+    prev_contracted = Decimal("0.00")
+    cur_quotes = 0
+    prev_quotes = 0
+    for q_created, q_status, q_total in quot_rows:
+        ld = _to_local_date(q_created, tz_delta)
+        _annual_bucket(ld.year)["docs"] += 1
+        c_inc, p_inc = _accumulate_count(ld)
+        cur_quotes += c_inc
+        prev_quotes += p_inc
+        if q_status == QuotationStatus.ACCEPTED:
+            amt = _q2(q_total)
+            _annual_bucket(ld.year)["contracted"] += amt
+            _accumulate_money(ld, amt, cur_contracted_b, prev_contracted_b)
+            if cur_start <= ld <= cur_end:
+                cur_contracted += amt
+            elif prev_start <= ld <= prev_end:
+                prev_contracted += amt
+
+    # 4. Projects created.
+    proj_ts = (
+        await session.execute(select(Project.created_at).where(Project.deleted_at.is_(None)))
+    ).scalars().all()
+    cur_projects = 0
+    prev_projects = 0
+    for dt in proj_ts:
+        ld = _to_local_date(dt, tz_delta)
+        ab = _annual_bucket(ld.year)
+        ab["projects"] += 1
+        ab["docs"] += 1
+        c_inc, p_inc = _accumulate_count(ld)
+        cur_projects += c_inc
+        prev_projects += p_inc
+
+    # 5. BOM, COC, and WAC document throughput.
+    bom_ts = (
+        await session.execute(select(Bom.created_at).where(Bom.deleted_at.is_(None)))
+    ).scalars().all()
+    for dt in bom_ts:
+        ld = _to_local_date(dt, tz_delta)
+        _annual_bucket(ld.year)["docs"] += 1
+        _accumulate_count(ld)
+
+    coc_ts = (
+        await session.execute(
+            select(CocCertificate.created_at).where(CocCertificate.deleted_at.is_(None))
+        )
+    ).scalars().all()
+    wac_ts = (
+        await session.execute(
+            select(WacCertificate.created_at).where(WacCertificate.deleted_at.is_(None))
+        )
+    ).scalars().all()
+    cur_certs = 0
+    prev_certs = 0
+    for dt in [*coc_ts, *wac_ts]:
+        ld = _to_local_date(dt, tz_delta)
+        _annual_bucket(ld.year)["docs"] += 1
+        c_inc, p_inc = _accumulate_count(ld)
+        cur_certs += c_inc
+        prev_certs += p_inc
+
+    cur_docs_total = sum(cur_docs_b)
+    prev_docs_total = sum(prev_docs_b)
+
+    buckets = [
+        ComparisonBucketPointOut(
+            label=bucket_labels[i],
+            current_billed=_q2(cur_billed_b[i]),
+            previous_billed=_q2(prev_billed_b[i]),
+            current_collected=_q2(cur_collected_b[i]),
+            previous_collected=_q2(prev_collected_b[i]),
+            current_contracted=_q2(cur_contracted_b[i]),
+            previous_contracted=_q2(prev_contracted_b[i]),
+            current_docs=cur_docs_b[i],
+            previous_docs=prev_docs_b[i],
+        )
+        for i in range(n_buckets)
+    ]
+
+    # Ensure current and previous year appear in annual benchmark even when empty.
+    _annual_bucket(anchor.year)
+    _annual_bucket(anchor.year - 1)
+    annual_trend = [
+        AnnualBenchmarkOut(
+            year=yr,
+            billed_net=_q2(data["billed"]),
+            collected=_q2(data["collected"]),
+            contracted_value=_q2(data["contracted"]),
+            projects_count=data["projects"],
+            documents_count=data["docs"],
+        )
+        for yr, data in sorted(annual_map.items())
+    ]
+
+    return DashboardComparisonOut(
+        grain=grain,
+        mode=mode,
+        anchor_date=anchor,
+        current_start=cur_start,
+        current_end=cur_end,
+        previous_start=prev_start,
+        previous_end=prev_end,
+        current_label=cur_label,
+        previous_label=prev_label,
+        kpis=ComparisonKpiGridOut(
+            billed_net=_delta_decimal(cur_billed, prev_billed),
+            collected=_delta_decimal(cur_collected, prev_collected),
+            contracted_value=_delta_decimal(cur_contracted, prev_contracted),
+            collection_rate_cur=_collection_rate(cur_collected, cur_billed),
+            collection_rate_prev=_collection_rate(prev_collected, prev_billed),
+            projects_created=_delta_int(cur_projects, prev_projects),
+            quotations_count=_delta_int(cur_quotes, prev_quotes),
+            certificates_count=_delta_int(cur_certs, prev_certs),
+            documents_total=_delta_int(cur_docs_total, prev_docs_total),
+        ),
+        buckets=buckets,
+        annual_trend=annual_trend,
     )

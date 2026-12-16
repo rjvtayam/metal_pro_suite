@@ -2,10 +2,12 @@ import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth'
 import { can } from '../features/auth/permissions'
+import { NotificationMenu } from '../features/notifications/NotificationMenu'
 import { useListBinApiV1BinGet } from '../shared/api/generated/endpoints'
 import { RealtimeProvider } from '../shared/lib/realtime'
 import { useRealtimeStatus } from '../shared/lib/realtimeContext'
 import { LogoMark } from '../shared/ui/Logo'
+import { UserAvatar } from '../shared/ui/UserAvatar'
 
 interface NavItem {
   to: string
@@ -116,10 +118,8 @@ function LiveBadge() {
 }
 
 /**
- * Header utilities: the Bin shortcut with its live count badge (the badge
- * reads the same `['bin']` query the Bin page invalidates, so deletes and
- * restores anywhere update it instantly) plus an inert bell placeholder for
- * the notifications feature (coming later — it deliberately does nothing).
+ * Header utilities: live Bin badge, interactive Notification Bell popover, and
+ * Workspace Settings shortcut.
  */
 function HeaderUtilities() {
   const { data: res } = useListBinApiV1BinGet(
@@ -134,7 +134,13 @@ function HeaderUtilities() {
       <NavLink
         to="/bin"
         title={count > 0 ? `${count} record(s) in the bin` : 'Bin — nothing deleted yet'}
-        className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-steel transition hover:border-line hover:bg-label hover:text-brand"
+        className={({ isActive }) =>
+          `relative flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+            isActive
+              ? 'border-brand/30 bg-brand-light text-brand'
+              : 'border-transparent text-steel hover:border-line hover:bg-label hover:text-brand'
+          }`
+        }
       >
         <svg
           viewBox="0 0 24 24"
@@ -150,21 +156,25 @@ function HeaderUtilities() {
         </svg>
         <span className="sr-only">Bin</span>
         {count > 0 && (
-          <span
-            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-mono text-[9px] font-bold leading-none text-white"
-          >
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-mono text-[9px] font-bold leading-none text-white">
             {count > 99 ? '99+' : count}
           </span>
         )}
       </NavLink>
 
-      {/* Notifications — placeholder until the notifications feature ships */}
-      <span
-        title="Notifications — coming soon"
-        aria-label="Notifications (coming soon)"
-        className="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg border border-transparent text-steel/50"
-        role="button"
-        tabIndex={-1}
+      <NotificationMenu />
+
+      <NavLink
+        to="/settings"
+        title="Workspace settings"
+        aria-label="Workspace settings"
+        className={({ isActive }) =>
+          `flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+            isActive
+              ? 'border-brand/30 bg-brand-light text-brand'
+              : 'border-transparent text-steel hover:border-line hover:bg-label hover:text-brand'
+          }`
+        }
       >
         <svg
           viewBox="0 0 24 24"
@@ -176,9 +186,10 @@ function HeaderUtilities() {
           strokeLinejoin="round"
           aria-hidden
         >
-          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 0 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 0 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 0 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 0 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.2a1.7 1.7 0 0 0-1.5 1Z" />
         </svg>
-      </span>
+      </NavLink>
     </div>
   )
 }
@@ -289,15 +300,19 @@ function AppShellLayout() {
           </div>
           <div className="flex items-center gap-3">
             <HeaderUtilities />
-            <span className="text-right text-xs leading-tight text-steel">
-              <span className="block font-semibold text-ink">{user?.full_name}</span>
-              <span className="block capitalize">
-                {(user?.role ?? '').replace('_', ' ')}
+            <NavLink
+              to="/settings"
+              title="Account & workspace settings"
+              className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 transition hover:bg-label/70"
+            >
+              <span className="text-right text-xs leading-tight text-steel">
+                <span className="block font-semibold text-ink">{user?.full_name}</span>
+                <span className="block capitalize">
+                  {(user?.role ?? '').replace('_', ' ')}
+                </span>
               </span>
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#141519] text-xs font-bold text-white">
-              {(user?.full_name ?? '?').slice(0, 1).toUpperCase()}
-            </span>
+              <UserAvatar name={user?.full_name} avatarUrl={user?.avatar_url} size="sm" />
+            </NavLink>
           </div>
         </header>
         <main className="flex-1 p-6">

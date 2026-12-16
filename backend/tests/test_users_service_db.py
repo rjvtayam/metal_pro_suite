@@ -63,7 +63,7 @@ async def test_create_user_normalizes_email_and_hashes_the_password(db_session):
         email="  Mixed.Case@MetalPro.PH ",
         password="InitialPass!2026",
         full_name="Mixed Case",
-        role="viewer",
+        role="fabricator",
     )
 
     assert user.email == "mixed.case@metalpro.ph"
@@ -79,7 +79,7 @@ async def test_duplicate_email_is_a_conflict(db_session):
 
 
 async def test_update_user_records_from_to_diffs(db_session):
-    user = await _user(db_session, "promote@metalpro.ph", role="viewer")
+    user = await _user(db_session, "promote@metalpro.ph", role="fabricator")
 
     updated = await users_service.update_user(
         db_session, user.id, role="engineer", full_name="Renamed Person"
@@ -104,12 +104,12 @@ async def test_update_user_records_from_to_diffs(db_session):
         )
     ).scalars().first()
     assert row is not None
-    assert row.diff["role"] == {"from": "viewer", "to": "engineer"}
+    assert row.diff["role"] == {"from": "fabricator", "to": "engineer"}
     assert row.diff["full_name"] == {"from": "Test Person", "to": "Renamed Person"}
 
 
 async def test_update_user_noop_writes_no_audit_row(db_session):
-    user = await _user(db_session, "steady@metalpro.ph", role="viewer")
+    user = await _user(db_session, "steady@metalpro.ph", role="fabricator")
 
     from sqlalchemy import func, select
 
@@ -127,7 +127,7 @@ async def test_update_user_noop_writes_no_audit_row(db_session):
         )
     ).scalar_one()
 
-    await users_service.update_user(db_session, user.id, role="viewer", full_name="Test Person")
+    await users_service.update_user(db_session, user.id, role="fabricator", full_name="Test Person")
 
     after = (
         await db_session.execute(
@@ -147,7 +147,7 @@ async def test_update_user_guards(db_session):
     user = await _user(db_session, "guard@metalpro.ph")
 
     with pytest.raises(NotFoundError):
-        await users_service.update_user(db_session, uuid4(), role="viewer")
+        await users_service.update_user(db_session, uuid4(), role="fabricator")
 
     with pytest.raises(ConflictError, match="cannot deactivate your own account"):
         await users_service.update_user(db_session, user.id, is_active=False, actor_id=user.id)

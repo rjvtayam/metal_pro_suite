@@ -138,16 +138,16 @@ async def test_every_module_survives_delete_and_restore_over_http():
             res = client.post(
                 "/api/v1/users",
                 json={
-                    "email": f"bin.viewer.{uuid.uuid4().hex[:8]}@metalpro.ph",
+                    "email": f"bin.fabricator.{uuid.uuid4().hex[:8]}@metalpro.ph",
                     "password": "StrongPassword123!",
-                    "full_name": "Bin Viewer Actor",
-                    "role": "viewer",
+                    "full_name": "Bin Fabricator Actor",
+                    "role": "fabricator",
                 },
                 headers=_headers(uuid.uuid4()),
             )
             assert res.status_code == 201, res.text
             ids["user"].append(uuid.UUID(res.json()["id"]))
-            viewer_headers = _headers(ids["user"][-1], role="viewer")
+            viewer_headers = _headers(ids["user"][-1], role="fabricator")
 
             res = client.post(
                 "/api/v1/clients", json={"name": "Bin API Round Trip"}, headers=headers

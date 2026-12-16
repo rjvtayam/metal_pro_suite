@@ -12,4 +12,10 @@ export interface UserOut {
   role: string;
   is_active: boolean;
   last_login?: string | null;
+  avatar_media_id?: string | null;
+  avatar_url?: string | null;
+  created_at?: string | null;
+  service_ended_at?: string | null;
+  service_end_reason?: string | null;
+  ended_by?: string | null;
 }

@@ -1,6 +1,8 @@
 """PDF generation via Playwright HTML→PDF (point 3 shared/pdf).
 
-Templates reproduce the three sample formats exactly:
+Templates reproduce the sample formats cleanly:
+  - coc_portrait.html     A4 portrait × 3+ pages (cover, max 3 scope rows + signatures
+                          per page, annex photos)
   - coc.html              A4 landscape × 3 pages (cover + scope + annex photos)
   - wac.html              A4 portrait × 1 page
   - billing.html          A4 landscape × 1 page (19-column matrix + summary)
@@ -34,7 +36,7 @@ ROLE_TITLES = {
     "engineer": "Engineer",
     "project_manager": "Project Manager",
     "finance": "Finance",
-    "viewer": "Staff",
+    "fabricator": "Fabricator",
 }
 
 
@@ -70,6 +72,114 @@ def _letterhead_uri() -> str:
     return f"data:{mime};base64," + base64.b64encode(_LETTERHEAD.read_bytes()).decode()
 
 
+def chunk_portrait_scope_rows(
+    rows: list, *, max_with_sigs: int = 3, max_mid: int = 4
+) -> list[tuple[list, bool]]:
+    """Partition COC scope rows for A4 Portrait pages.
+
+    At most `max_with_sigs` (3) before/after photo rows fit comfortably together
+    with the signature block on an A4 Portrait page without clipping. When there
+    are more rows, earlier continuation pages carry up to `max_mid` (4) rows and
+    the final split is balanced so the last page keeps 1..3 rows + signatures.
+    """
+    items = list(rows)
+    if len(items) <= max_with_sigs:
+        return [(items, True)]
+
+    chunks: list[tuple[list, bool]] = []
+    idx = 0
+    total = len(items)
+    while total - idx > max_with_sigs:
+        remaining = total - idx
+        if remaining <= max_with_sigs * 2:
+            # Split evenly across the final two pages (4->2+2, 5->2+3, 6->3+3).
+            take = remaining // 2
+            chunks.append((items[idx : idx + take], False))
+            idx += take
+            break
+        chunks.append((items[idx : idx + max_mid], False))
+        idx += max_mid
+
+    chunks.append((items[idx:], True))
+    return chunks
+
+
+def _build_coc_portrait_layout(context: dict) -> dict:
+    """Compute page slices and exact numbering for coc_portrait.html."""
+    scope_rows = list(context.get("scope_rows") or [])
+    facility = list(context.get("facility_photos") or [])
+    installation = list(context.get("installation_photos") or [])
+
+    raw_scope = chunk_portrait_scope_rows(scope_rows)
+
+    # First Annex page matches the 4 facility + 8 installation slots baseline;
+    # any overflow photos flow cleanly onto continuation pages.
+    first_facility = [
+        {
+            "uri": facility[i] if i < len(facility) else None,
+            "label": f"Facility / Area Photo {i + 1}",
+        }
+        for i in range(4)
+    ]
+    first_installation = [
+        {"uri": installation[i] if i < len(installation) else None, "label": f"Photo {i + 1}"}
+        for i in range(8)
+    ]
+    annex_pages: list[dict] = [
+        {
+            "facility_slots": first_facility,
+            "installation_slots": first_installation,
+            "is_continuation": False,
+        }
+    ]
+
+    extra_facility = facility[4:]
+    extra_installation = installation[8:]
+    f_idx = 0
+    i_idx = 0
+    while f_idx < len(extra_facility) or i_idx < len(extra_installation):
+        fac_batch = [
+            {"uri": u, "label": f"Facility / Area Photo {4 + f_idx + k + 1}"}
+            for k, u in enumerate(extra_facility[f_idx : f_idx + 4])
+        ]
+        f_idx += 4
+        inst_limit = 8 if fac_batch else 12
+        inst_batch = [
+            {"uri": u, "label": f"Photo {8 + i_idx + k + 1}"}
+            for k, u in enumerate(extra_installation[i_idx : i_idx + inst_limit])
+        ]
+        i_idx += inst_limit
+        annex_pages.append(
+            {
+                "facility_slots": fac_batch,
+                "installation_slots": inst_batch,
+                "is_continuation": True,
+            }
+        )
+
+    total_pages = 1 + len(raw_scope) + len(annex_pages)
+    scope_pages = [
+        {
+            "rows": chunk_rows,
+            "show_sigs": show_sigs,
+            "is_continuation": idx > 0,
+            "page_no": 2 + idx,
+        }
+        for idx, (chunk_rows, show_sigs) in enumerate(raw_scope)
+    ]
+
+    annex_start = 2 + len(scope_pages)
+    for idx, page in enumerate(annex_pages):
+        page["page_no"] = annex_start + idx
+        page["show_sigs"] = idx == len(annex_pages) - 1
+
+    return {
+        "portrait_scope_pages": scope_pages,
+        "portrait_annex_pages": annex_pages,
+        "total_pages": total_pages,
+    }
+
+
 def _render(template_name: str, context: dict) -> str:
     """Render a Jinja2 template from app/shared/templates/ to HTML."""
     from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -81,6 +191,8 @@ def _render(template_name: str, context: dict) -> str:
     )
     ctx = dict(context)
     ctx.setdefault("letterhead_uri", _letterhead_uri())
+    if template_name == "coc_portrait.html":
+        ctx.update(_build_coc_portrait_layout(ctx))
     return env.get_template(template_name).render(**ctx)
 
 

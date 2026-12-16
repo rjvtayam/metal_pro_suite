@@ -12,6 +12,7 @@ Thin; the lifecycle lives in service.py. Endpoints under
 """
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
@@ -22,6 +23,7 @@ from app.modules.coc.schemas import (
     CocCreate,
     CocIssue,
     CocListOut,
+    CocOrientation,
     CocOut,
     CocSign,
     CocUpdate,
@@ -145,11 +147,18 @@ async def restore_coc(
 async def coc_pdf(
     coc_id: uuid.UUID,
     session: SessionDep,
+    orientation: Annotated[CocOrientation, Query()] = CocOrientation.PORTRAIT,
     _: object = Depends(require("certificate.read")),
 ):
-    """Render the 3-page A4 landscape certificate (sample 1) as PDF."""
+    """Render the Certificate of Completion as A4 Portrait (default) or A4 Landscape PDF."""
     from app.shared.pdf import pdf_response, render_pdf
 
     context = await service.build_pdf_context(session, coc_id)
-    pdf = await render_pdf("coc.html", context)
-    return pdf_response(pdf, f"{context['coc_no']}.pdf")
+    template = (
+        "coc_portrait.html"
+        if orientation == CocOrientation.PORTRAIT
+        else "coc.html"
+    )
+    pdf = await render_pdf(template, context)
+    suffix = "-landscape" if orientation == CocOrientation.LANDSCAPE else ""
+    return pdf_response(pdf, f"{context['coc_no']}{suffix}.pdf")

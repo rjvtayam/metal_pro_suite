@@ -84,7 +84,7 @@ class FakeChromium:
         self.browsers = browsers
         self.launches = 0
 
-    async def launch(self):
+    async def launch(self, **kwargs):
         self.launches += 1
         browser = self.browsers.pop(0)
         if browser.launch_error:
@@ -238,9 +238,28 @@ async def test_close_browser_swallows_errors_from_a_broken_browser(monkeypatch):
 
 
 def test_is_landscape_matches_the_templates():
+    assert pdf.is_landscape("coc_portrait.html") is False
     assert pdf.is_landscape("coc.html") is True
     assert pdf.is_landscape("billing.html") is True
     assert pdf.is_landscape("wac.html") is False
+
+
+def test_chunk_portrait_scope_rows_caps_signature_page_at_three():
+    assert pdf.chunk_portrait_scope_rows([]) == [([], True)]
+    assert [(len(c), s) for c, s in pdf.chunk_portrait_scope_rows([1, 2, 3])] == [(3, True)]
+    assert [(len(c), s) for c, s in pdf.chunk_portrait_scope_rows([1, 2, 3, 4])] == [
+        (2, False),
+        (2, True),
+    ]
+    assert [(len(c), s) for c, s in pdf.chunk_portrait_scope_rows([1, 2, 3, 4, 5])] == [
+        (2, False),
+        (3, True),
+    ]
+    for count in range(1, 13):
+        chunks = pdf.chunk_portrait_scope_rows(list(range(count)))
+        assert sum(len(c) for c, _ in chunks) == count
+        assert [s for _, s in chunks] == [False] * (len(chunks) - 1) + [True]
+        assert len(chunks[-1][0]) <= 3
 
 
 def test_pdf_response_is_inline_with_a_safe_filename():
@@ -264,3 +283,39 @@ def test_letterhead_is_inlined_as_a_data_uri():
 
     assert uri.startswith("data:image/png;base64,")
     assert len(uri) > 1000
+
+
+async def test_coc_pdf_router_selects_portrait_by_default_and_landscape_option(monkeypatch):
+    import uuid
+
+    from app.modules.coc import router as coc_router
+    from app.modules.coc import service as coc_service
+    from app.modules.coc.schemas import CocOrientation
+
+    calls: list[str] = []
+
+    async def fake_context(_session, _coc_id):
+        return {"coc_no": "COC-2026-0009"}
+
+    async def fake_render(template_name: str, _context: dict) -> bytes:
+        calls.append(template_name)
+        return b"%PDF-1.7 test"
+
+    monkeypatch.setattr(coc_service, "build_pdf_context", fake_context)
+    monkeypatch.setattr(pdf, "render_pdf", fake_render)
+
+    coc_id = uuid.uuid4()
+    resp_default = await coc_router.coc_pdf(coc_id=coc_id, session=None)  # type: ignore[arg-type]
+    assert calls[-1] == "coc_portrait.html"
+    assert resp_default.headers["content-disposition"] == 'inline; filename="COC-2026-0009.pdf"'
+
+    resp_landscape = await coc_router.coc_pdf(
+        coc_id=coc_id,
+        session=None,  # type: ignore[arg-type]
+        orientation=CocOrientation.LANDSCAPE,
+    )
+    assert calls[-1] == "coc.html"
+    assert (
+        resp_landscape.headers["content-disposition"]
+        == 'inline; filename="COC-2026-0009-landscape.pdf"'
+    )

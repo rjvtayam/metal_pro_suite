@@ -19,4 +19,6 @@ export interface UserCreate {
      */
   full_name: string;
   role?: UserRole;
+  avatar_media_id?: string | null;
+  send_welcome_email?: boolean;
 }

@@ -234,10 +234,10 @@ async def test_summary_endpoint_http_contract():
             assert len(body["cashflow"]["daily_collected"]) == 7
 
             # RBAC: non-admin sees sanitized team metrics (no actor names)
-            viewer = create_access_token(user_id=uuid.uuid4(), role="viewer")
+            fabricator = create_access_token(user_id=uuid.uuid4(), role="fabricator")
             res = await client.get(
                 "/api/v1/dashboard/summary?days=7",
-                headers={"Authorization": f"Bearer {viewer}"},
+                headers={"Authorization": f"Bearer {fabricator}"},
             )
             assert res.status_code == 200, res.text
             assert all(

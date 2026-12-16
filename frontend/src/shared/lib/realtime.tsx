@@ -20,7 +20,10 @@ interface DomainEvent {
 
 function invalidateForEvent(queryClient: QueryClient, evt: DomainEvent): void {
   void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  void queryClient.invalidateQueries({ queryKey: ['/api/v1/dashboard/comparison'] })
   void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
+  void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+  void queryClient.invalidateQueries({ queryKey: ['/api/v1/notifications'] })
 
   const { entity, action, entity_id: entityId, project_id: projectId } = evt
 
@@ -83,6 +86,7 @@ function invalidateForEvent(queryClient: QueryClient, evt: DomainEvent): void {
       }
       break
     case 'user':
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
       void queryClient.invalidateQueries({ queryKey: ['users'] })
       void queryClient.invalidateQueries({ queryKey: ['/api/v1/users'] })
       break

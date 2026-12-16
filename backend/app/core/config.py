@@ -1,6 +1,7 @@
 """Application configuration — secrets from env, never the repo."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -68,6 +69,17 @@ class Settings(BaseSettings):
     forgot_password_per_hour: int = 5
     reset_password_per_hour: int = 10
 
+    # Outbound SMTP & SPA origin for emailed links
+    frontend_base_url: str = "http://localhost:5173"
+    smtp_enabled: bool = False
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@metalpro.ph"
+    smtp_from_name: str = "METAL-PRO Suite"
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"
@@ -116,6 +128,8 @@ class Settings(BaseSettings):
             problems.append(
                 "STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY are required when STORAGE_BUCKET is set"
             )
+        if self.smtp_enabled and not self.smtp_host.strip():
+            problems.append("SMTP_HOST is required when SMTP_ENABLED is true")
         if problems:
             raise ValueError(
                 "Refusing to start with env=production:\n  - " + "\n  - ".join(problems)

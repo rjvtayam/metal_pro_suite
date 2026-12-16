@@ -144,11 +144,63 @@ def _page_count(pdf: bytes) -> int:
     return max(counts) if counts else 0
 
 
+def _first_mediabox(pdf: bytes) -> tuple[float, float]:
+    import re
+
+    match = re.search(rb"/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]", pdf)
+    assert match is not None, "MediaBox not found in PDF"
+    return float(match.group(1)), float(match.group(2))
+
+
+@requires_browser
+def test_coc_portrait_renders_three_pages_with_three_scope_rows():
+    ctx_three = {
+        **COC_CTX,
+        "scope_rows": COC_CTX["scope_rows"]
+        + [
+            {
+                "description": "Final bolt torque and weld inspection",
+                "before_photo": None,
+                "after_photo": None,
+                "remarks": "Witnessed on site",
+            }
+        ],
+    }
+    pdf = render_pdf_sync("coc_portrait.html", ctx_three)
+    assert pdf.startswith(b"%PDF-")
+    assert _page_count(pdf) == 3
+    w, h = _first_mediabox(pdf)
+    assert w < h  # A4 portrait (width < height)
+
+
+@requires_browser
+def test_coc_portrait_paginates_above_three_scope_rows():
+    ctx_five = {
+        **COC_CTX,
+        "scope_rows": [
+            {
+                "description": f"Scope work package {i}",
+                "before_photo": None,
+                "after_photo": None,
+                "remarks": f"Item {i}",
+            }
+            for i in range(1, 6)
+        ],
+    }
+    pdf = render_pdf_sync("coc_portrait.html", ctx_five)
+    assert pdf.startswith(b"%PDF-")
+    assert _page_count(pdf) == 4  # 1 cover + 2 scope pages (2 + 3 w/ sigs) + 1 annex
+    w, h = _first_mediabox(pdf)
+    assert w < h
+
+
 @requires_browser
 def test_coc_renders_three_pages():
     pdf = render_pdf_sync("coc.html", COC_CTX)
     assert pdf.startswith(b"%PDF-")
     assert _page_count(pdf) == 3
+    w, h = _first_mediabox(pdf)
+    assert w > h  # A4 landscape (width > height)
 
 
 @requires_browser

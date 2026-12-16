@@ -10,4 +10,8 @@ export interface CurrentUser {
   email: string;
   full_name: string;
   role: string;
+  avatar_media_id?: string | null;
+  avatar_url?: string | null;
+  created_at?: string | null;
+  service_ended_at?: string | null;
 }

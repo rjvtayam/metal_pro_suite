@@ -1,16 +1,18 @@
 """Role-based access control (point 3).
 
-Roles: admin · sales_estimator · engineer · project_manager · finance · viewer
+Roles: admin · sales_estimator · engineer · project_manager · finance · fabricator
 Permissions are coarse action strings; modules declare what they need.
 """
 
 from enum import StrEnum
 
 from fastapi import Depends, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
 from app.core.exceptions import PermissionDeniedError, UnauthorizedError
+from app.modules.users.models import User
 
 
 class Role(StrEnum):
@@ -19,7 +21,7 @@ class Role(StrEnum):
     ENGINEER = "engineer"
     PROJECT_MANAGER = "project_manager"
     FINANCE = "finance"
-    VIEWER = "viewer"
+    FABRICATOR = "fabricator"
 
 
 # role -> allowed permissions
@@ -62,7 +64,7 @@ ROLE_PERMISSIONS: dict[Role, set[str]] = {
         "media.read", "media.upload",
         "dashboard.read",
     },
-    Role.VIEWER: {
+    Role.FABRICATOR: {
         "client.read", "project.read", "quotation.read", "bom.read",
         "certificate.read", "billing.read",
         "media.read",
@@ -94,6 +96,19 @@ def require(permission: str):
         role = getattr(request.state, "role", None)
         if role is None:
             raise UnauthorizedError("Authentication required.")
+        user_id = request.state.user.get("id") if isinstance(request.state.user, dict) else None
+        if user_id is not None:
+            row = (
+                await session.execute(
+                    select(User.is_active, User.service_ended_at, User.role).where(
+                        User.id == user_id
+                    )
+                )
+            ).one_or_none()
+            if row is not None:
+                if not row.is_active or row.service_ended_at is not None:
+                    raise UnauthorizedError("Account is inactive or its service has ended.")
+                role = row.role
         if not has_permission(role, permission):
             raise PermissionDeniedError(f"Missing permission: {permission}")
         return request.state.user
