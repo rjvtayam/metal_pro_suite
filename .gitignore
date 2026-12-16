@@ -71,6 +71,7 @@ lerna-debug.log*
 backend/storage/
 uploads/
 media/
+!backend/app/modules/media/
 *.pdf
 
 # ---------- Databases & dumps ----------
