@@ -2,8 +2,9 @@
 
 Status: **DIRECTION APPROVED — 15 Dec 2026. D1 backend = Oracle Cloud Always Free VM (owner pick,
 supersedes Render after the free-tier comparison in §4-D1) · D2 = Neon · D3 = Vercel Hobby for now ·
-D5 media = Cloudflare R2. D7 (domain) still open; Phase 0 code work can start once P0-1 (in-flight
-WIP) is settled.**
+D5 media = Cloudflare R2. Phase 0 COMPLETE — P0-1…P0-9 all landed (6299828, 74914c5, 7d3daa9, plus
+the media-tracking and jinja2 repo fixes), CI green end-to-end; D7 resolved to free hostnames
+(§4-D7, owner 16 Dec 2026). Next: Phase 1 (Neon).**
 Date: 15 Dec 2026
 Scope: take METAL PRO SUITE from the local Windows dev loop (uvicorn :8000 + vite :5173 + local
 Postgres) to a public HTTPS deployment with CI/CD, backups and a rollback path — at **$0/mo**.
@@ -170,17 +171,27 @@ Standard, Hetzner/DO VPS + Docker Compose (this plan *is* the VPS path — just 
 Add **Upstash/Redis** only when we scale to ≥2 containers or need cross-instance SSE fanout —
 listed in §13, not a launch blocker.
 
-### D7 — Domain (open — owner sign-off)
+### D7 — Domain (resolved 16 Dec 2026 — no owned domain; free hostnames at launch)
 
-`SMTP_FROM_EMAIL=noreply@metalpro.ph` implies **metalpro.ph** is owned. Proposed split:
+Owner owns no registered domain and prefers free, so launch runs entirely on free hostnames:
 
 | Name | Points to | Used for |
 |---|---|---|
-| `app.metalpro.ph` | CNAME → Vercel | SPA (`ALLOWED_ORIGINS`, `FRONTEND_BASE_URL`) |
-| `api.metalpro.ph` | A/AAAA → Oracle VM IP | API (`ALLOWED_HOSTS`, `INTERNAL_BASE_URL`, CORS) — Caddy provisions the cert |
+| `<project>.vercel.app` | Vercel-managed | SPA (`ALLOWED_ORIGINS`, `FRONTEND_BASE_URL`) |
+| `api.<VM-IP>.nip.io` | A record → Oracle VM IP (automatic) | API (`ALLOWED_HOSTS`, `INTERNAL_BASE_URL`, CORS) — Caddy provisions the LE cert |
 
-Until DNS exists, use `*.vercel.app` plus the VM's IP/`nip.io` hostname — both must be named in
-`ALLOWED_ORIGINS`/`ALLOWED_HOSTS` while in bring-up (F4 guard disallows wildcards).
+Verified 16 Dec 2026: nip.io/sslip.io have run 10+ years, their site documents HTTP-01 with
+Caddy, and Let's Encrypt raised their rate limit to 250k certs/week (no wildcard support — the
+per-hostname cert is exactly what Caddy requests). Oracle docs: an ephemeral public IP **survives
+stop/start** and only dies on instance termination, so the embedded-IP hostname is stable in normal
+ops; if the VM is ever recreated, update `API_DOMAIN` + `VITE_API_BASE` + `ALLOWED_*` (§9 runbook).
+
+Every `metalpro.ph` hostname elsewhere in this document reads as the free equivalent until a real
+domain is registered — recommended at commercial go-live; the swap is five values (`API_DOMAIN`,
+`VITE_API_BASE`, `ALLOWED_ORIGINS`, `ALLOWED_HOSTS`, `INTERNAL_BASE_URL`/`FRONTEND_BASE_URL`) and
+Caddy re-issues its cert automatically. **Email caveat:** with no domain of its own, SPF/DKIM can't
+be aligned to app-generated mail — configure SMTP so the From address belongs to the SMTP provider
+(e.g. a Gmail relay) until a domain exists; `SMTP_FROM_EMAIL` in `.env.example` is a placeholder.
 
 ---
 
@@ -188,7 +199,7 @@ Until DNS exists, use `*.vercel.app` plus the VM's IP/`nip.io` hostname — both
 
 | # | Item | Files | Notes |
 |---|------|-------|-------|
-| P0-1 | **Land or park the in-flight WIP** (notifications, mail, dashboard comparison, role rename — 93 files) | working tree | Deploy only from a `main` that is CI-green; do not ship a half-finished tree |
+| P0-1 | **Land or park the in-flight WIP** (notifications, mail, dashboard comparison, role rename — 93 files) | working tree | Deploy only from a `main` that is CI-green; do not ship a half-finished tree — ✅ **landed** as `74914c5` (115 files) after full gates, 16 Dec 2026 |
 | P0-2 | **Dockerfile + .dockerignore** for the backend | `backend/Dockerfile` (new) | `python:3.12-slim` (multi-arch: runs on the ARM VM) → `pip install ".[pdf]"` → `playwright install --with-deps chromium` → non-root user → `EXPOSE 8000` → `CMD sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"`. Note in a comment: fallback to distro Chromium via `executable_path` if the arm64 bundle fails (D1 caveat) |
 | P0-3 | **`VITE_API_BASE` support** (D4-A) | `shared/lib/api.ts` (refresh/request/download), `shared/lib/mutator.ts` (`buildUrl`), `shared/lib/realtime.tsx` (2 SSE fetches) | One helper `apiUrl(p) = import.meta.env.VITE_API_BASE + p`; unset → `''` → dev/proxy behavior byte-identical |
 | P0-4 | **Proxy-aware client IP** (F5) | `core/deps.py::get_client_ip` | When `TRUST_PROXY_HEADERS`, also honour `x-forwarded-for` (first hop) — Caddy sets that; keeps login throttling + audit IPs honest |
@@ -344,7 +355,7 @@ rollback never meets a schema it cannot run against.
 | Cloudflare R2 | Free tier (10 GB, zero egress) | $0 |
 | UptimeRobot pinger | free tier | $0 |
 | SMTP (Resend/Brevo) | free tier | $0 |
-| Domain `metalpro.ph` | yearly | ~$1 |
+| Domain (real, at commercial go-live — deferred, $0 at launch per D7) | yearly | ~$1–15 |
 | **Total** | | **≈ $1/mo** (domain only) · paid escape hatches: Railway $5–8 or Render Standard $25, Vercel Pro $20, Neon Launch $19 |
 
 ---
@@ -392,5 +403,5 @@ rollback never meets a schema it cannot run against.
 | D4 | SPA→API = **direct `VITE_API_BASE`** | ✅ engineering |
 | D5 | Media = **Cloudflare R2** | ✅ owner |
 | D6 | Redis | ⏸ not at launch |
-| D7 | Domain `app.` / `api.` on `metalpro.ph` | ❓ confirm ownership + approve subdomains |
-| — | Timeline for the in-flight WIP (P0-1): ship in this launch, or deploy from today's green state and land it next? | ❓ owner |
+| D7 | Launch hostnames: `<project>.vercel.app` + `api.<VM-IP>.nip.io` — owner owns no domain, free only | ✅ owner, 16 Dec 2026 — real domain deferred to commercial go-live (§4-D7) |
+| — | Timeline for the in-flight WIP (P0-1): ship in this launch, or deploy from today's green state and land it next? | ✅ ship in this launch — landed as `74914c5` (115 files, all gates green), 16 Dec 2026 |
