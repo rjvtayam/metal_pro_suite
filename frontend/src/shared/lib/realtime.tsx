@@ -8,7 +8,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { tokenStore } from '../../features/auth/auth'
-import { refreshAccessToken } from './api'
+import { apiUrl, refreshAccessToken } from './api'
 import { RealtimeContext, type RealtimeStatus } from './realtimeContext'
 
 interface DomainEvent {
@@ -133,7 +133,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       setStatus((prev) => (prev === 'live' ? 'live' : 'connecting'))
 
       try {
-        let res = await fetch('/api/v1/events/stream', {
+        let res = await fetch(apiUrl('/api/v1/events/stream'), {
           headers: {
             Accept: 'text/event-stream',
             Authorization: `Bearer ${token}`,
@@ -147,7 +147,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             setStatus('offline')
             return
           }
-          res = await fetch('/api/v1/events/stream', {
+          res = await fetch(apiUrl('/api/v1/events/stream'), {
             headers: {
               Accept: 'text/event-stream',
               Authorization: `Bearer ${token}`,

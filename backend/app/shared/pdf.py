@@ -196,13 +196,23 @@ def _render(template_name: str, context: dict) -> str:
     return env.get_template(template_name).render(**ctx)
 
 
+# Container-safe Chromium launch flags (plan P0-7): the production image runs
+# non-root with a small /dev/shm, where the default sandbox crashes. Applied
+# to both the sync and warm-pool paths so a render behaves identically.
+CHROMIUM_ARGS = [
+    "--disable-dev-shm-usage",
+    "--no-sandbox",
+    "--disable-gpu",
+]
+
+
 def render_pdf_sync(template_name: str, context: dict) -> bytes:
     """Render template → PDF (sync Playwright; run in a thread from async code)."""
     from playwright.sync_api import sync_playwright
 
     html = _render(template_name, context)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(args=CHROMIUM_ARGS)
         try:
             page = browser.new_page()
             page.set_content(html, wait_until="load")
@@ -235,7 +245,7 @@ async def _get_browser():
                     "&& playwright install chromium"
                 ) from exc
             _pw = await async_playwright().start()
-        _browser = await _pw.chromium.launch()
+        _browser = await _pw.chromium.launch(args=CHROMIUM_ARGS)
         return _browser
 
 
