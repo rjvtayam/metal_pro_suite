@@ -372,7 +372,7 @@ rollback never meets a schema it cannot run against.
 | Oracle Cloud VM (backend) | **Always Free** (2 OCPU / 12 GB) | **$0** |
 | Neon Postgres | Free (autosuspend) → Launch when real data arrives | $0 → $19 |
 | Vercel SPA | Hobby (owner: revisit Pro/CF-Pages before commercial go-live) | $0 |
-| Cloudflare R2 | Free tier (10 GB, zero egress) | $0 |
+| Neon Object Storage (D5, same Neon project) | bundled with the free plan | $0 |
 | UptimeRobot pinger | free tier | $0 |
 | SMTP (Resend/Brevo) | free tier | $0 |
 | Domain (real, at commercial go-live — deferred, $0 at launch per D7) | yearly | ~$1–15 |
