@@ -239,6 +239,14 @@ async def test_avatar_and_end_service_http_contract():
             assert end_res.status_code == 200, end_res.text
             assert end_res.json()["is_active"] is False
             assert end_res.json()["service_end_reason"] == "Contract completed"
+            assert end_res.json()["ended_by_name"] == "HTTP Admin Staff"
+
+            # Ended account cannot receive welcome onboarding email
+            ended_welcome = await client.post(
+                f"/api/v1/users/{created_id}/resend-welcome",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+            )
+            assert ended_welcome.status_code == 409
 
             revoked_hit = await client.get(
                 "/api/v1/dashboard/summary?days=7",
@@ -254,6 +262,14 @@ async def test_avatar_and_end_service_http_contract():
             assert reinstate_res.status_code == 200, reinstate_res.text
             assert reinstate_res.json()["is_active"] is True
             assert reinstate_res.json()["service_ended_at"] is None
+            assert reinstate_res.json()["ended_by_name"] is None
+
+            # Non-admin cannot invoke resend-welcome (403)
+            denied_welcome = await client.post(
+                f"/api/v1/users/{created_id}/resend-welcome",
+                headers={"Authorization": f"Bearer {viewer_tok}"},
+            )
+            assert denied_welcome.status_code == 403
     finally:
         async with SessionLocal() as clean_sess, clean_sess.begin():
             for eid in (created_id, admin_id):

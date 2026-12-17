@@ -8,6 +8,11 @@
 export type ListAuditLogsApiV1AuditLogsGetParams = {
   entity?: string | null;
   action?: string | null;
+  category?: string | null;
+  actor_id?: string | null;
+  date_from?: string | null;
+  date_to?: string | null;
+  q?: string | null;
   /**
    * @minimum 1
    * @maximum 100

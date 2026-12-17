@@ -95,6 +95,7 @@ class UserOut(BaseSchemaORM):
     service_ended_at: datetime | None = None
     service_end_reason: str | None = None
     ended_by: UUID | None = None
+    ended_by_name: str | None = None
 
 
 class ForgotPasswordRequest(BaseSchema):
@@ -118,6 +119,11 @@ class ResetLinkOut(BaseSchema):
     reset_token: str
     expires_in_min: int
     email_sent: bool = False
+
+
+class WelcomeEmailOut(BaseSchema):
+    email_sent: bool
+    message: str
 
 
 LoginResponse.model_rebuild()

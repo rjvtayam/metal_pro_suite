@@ -41,6 +41,7 @@ from app.modules.users.schemas import (
     UserCreate,
     UserOut,
     UserUpdate,
+    WelcomeEmailOut,
 )
 
 auth_router = APIRouter()
@@ -326,3 +327,23 @@ async def issue_reset_link(
         background_tasks=background_tasks,
     )
     return ResetLinkOut(reset_token=token, expires_in_min=15, email_sent=email_sent)
+
+
+@router.post("/{user_id}/resend-welcome", response_model=WelcomeEmailOut, tags=["users"])
+async def resend_welcome(
+    user_id: uuid.UUID,
+    session: SessionDep,
+    background_tasks: BackgroundTasks,
+    actor: object = Depends(require("*")),  # admin only
+):
+    actor_id = actor["id"] if isinstance(actor, dict) else None
+    sent = await service.resend_welcome_email(
+        session,
+        user_id,
+        actor_id=actor_id,
+        background_tasks=background_tasks,
+    )
+    return WelcomeEmailOut(
+        email_sent=sent,
+        message="Welcome onboarding email queued for delivery.",
+    )

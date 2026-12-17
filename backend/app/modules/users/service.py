@@ -86,6 +86,14 @@ async def to_current_user(session: AsyncSession, user: User) -> CurrentUser:
 
 async def to_user_outs(session: AsyncSession, users: list[User]) -> list[UserOut]:
     urls = await _resolve_avatar_urls(session, users)
+    ender_ids = {u.ended_by for u in users if u.ended_by is not None}
+    ender_names: dict[UUID, str] = {}
+    if ender_ids:
+        rows = (
+            await session.execute(select(User.id, User.full_name).where(User.id.in_(ender_ids)))
+        ).all()
+        ender_names = {uid: name for uid, name in rows}
+
     return [
         UserOut(
             id=u.id,
@@ -100,6 +108,7 @@ async def to_user_outs(session: AsyncSession, users: list[User]) -> list[UserOut
             service_ended_at=u.service_ended_at,
             service_end_reason=u.service_end_reason,
             ended_by=u.ended_by,
+            ended_by_name=ender_names.get(u.ended_by) if u.ended_by else None,
         )
         for u in users
     ]
@@ -760,3 +769,34 @@ async def create_admin_reset_token_and_email(
     )
     await session.flush()
     return token, email_sent
+
+
+async def resend_welcome_email(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    actor_id: UUID | None = None,
+    background_tasks: BackgroundTasks | None = None,
+) -> bool:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFoundError(f"User {user_id} not found")
+    if not user.is_active or user.service_ended_at is not None:
+        raise ConflictError("Only active accounts can receive a welcome onboarding email.")
+    cfg = await mail_settings_service.resolve_mail_config(session)
+    if not cfg.enabled or not cfg.host:
+        raise ConflictError("Configure and enable SMTP in Settings before sending welcome emails.")
+
+    sent = False
+    if background_tasks is not None:
+        sent = await schedule_welcome_email(session, user, background_tasks)
+    await audit.record(
+        session,
+        actor_id=actor_id,
+        action="user.welcome_resent",
+        entity="user",
+        entity_id=user.id,
+        diff={"email": user.email, "email_sent": sent},
+    )
+    await session.flush()
+    return sent

@@ -16,5 +16,6 @@ export interface AuditLogOut {
   entity_id?: string | null;
   ip?: string | null;
   diff?: AuditLogOutDiff;
+  target_path?: string | null;
   created_at: string;
 }

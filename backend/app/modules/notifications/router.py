@@ -6,6 +6,8 @@ from app.core.db import SessionDep
 from app.core.rbac import require
 from app.modules.notifications import service
 from app.modules.notifications.schemas import (
+    NotificationDismissAllIn,
+    NotificationKeysIn,
     NotificationListOut,
     NotificationMarkReadIn,
     NotificationReadAckOut,
@@ -56,3 +58,45 @@ async def mark_notification_read(
         notification_key=payload.key,
     )
     return NotificationReadAckOut(ok=True, unread_count=unread)
+
+
+@router.post("/mark-read-batch", response_model=NotificationReadAckOut)
+async def mark_notifications_read_batch(
+    payload: NotificationKeysIn,
+    session: SessionDep,
+    current_user: dict[str, object] = Depends(require("dashboard.read")),
+):
+    return await service.mark_many_read(
+        session,
+        user_id=current_user["id"],  # type: ignore[arg-type]
+        role=str(current_user["role"]),
+        notification_keys=payload.keys,
+    )
+
+
+@router.post("/delete", response_model=NotificationReadAckOut)
+async def delete_notifications(
+    payload: NotificationKeysIn,
+    session: SessionDep,
+    current_user: dict[str, object] = Depends(require("dashboard.read")),
+):
+    return await service.dismiss_notifications(
+        session,
+        user_id=current_user["id"],  # type: ignore[arg-type]
+        role=str(current_user["role"]),
+        notification_keys=payload.keys,
+    )
+
+
+@router.post("/clear-all", response_model=NotificationReadAckOut)
+async def clear_all_notifications(
+    session: SessionDep,
+    payload: NotificationDismissAllIn | None = None,
+    current_user: dict[str, object] = Depends(require("dashboard.read")),
+):
+    return await service.dismiss_all(
+        session,
+        user_id=current_user["id"],  # type: ignore[arg-type]
+        role=str(current_user["role"]),
+        read_only=payload.read_only if payload is not None else False,
+    )

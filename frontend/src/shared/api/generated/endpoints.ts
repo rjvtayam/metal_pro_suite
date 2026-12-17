@@ -27,6 +27,7 @@ import type {
   AcceptResult,
   AttachmentCreate,
   AttachmentOut,
+  AuditActorOut,
   AuditLogOut,
   BillingCreate,
   BillingHeaderUpdate,
@@ -62,6 +63,7 @@ import type {
   DashboardSummaryApiV1DashboardSummaryGetParams,
   DashboardSummaryOut,
   EndServiceRequest,
+  ExportAuditLogsApiV1AuditLogsExportGetParams,
   ExportQuotationApiV1QuotationsQuotationIdExportGetParams,
   ForgotPasswordRequest,
   ForgotPasswordResponse,
@@ -86,6 +88,8 @@ import type {
   LoginResponse,
   MeUpdateRequest,
   MediaOut,
+  NotificationDismissAllIn,
+  NotificationKeysIn,
   NotificationListOut,
   NotificationMarkReadIn,
   NotificationReadAckOut,
@@ -122,7 +126,8 @@ import type {
   WacListOut,
   WacOut,
   WacSign,
-  WacUpdate
+  WacUpdate,
+  WelcomeEmailOut
 } from './model';
 
 import { request } from '../../lib/mutator';
@@ -9664,6 +9669,97 @@ export const useIssueResetLinkApiV1UsersUserIdResetLinkPost = <TError = ErrorTyp
       return useMutation(getIssueResetLinkApiV1UsersUserIdResetLinkPostMutationOptions(options), queryClient);
     }
 
+export type resendWelcomeApiV1UsersUserIdResendWelcomePostResponse200 = {
+  data: WelcomeEmailOut
+  status: 200
+}
+
+export type resendWelcomeApiV1UsersUserIdResendWelcomePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type resendWelcomeApiV1UsersUserIdResendWelcomePostResponseSuccess = (resendWelcomeApiV1UsersUserIdResendWelcomePostResponse200) & {
+  headers: Headers;
+};
+export type resendWelcomeApiV1UsersUserIdResendWelcomePostResponseError = (resendWelcomeApiV1UsersUserIdResendWelcomePostResponse422) & {
+  headers: Headers;
+};
+
+export type resendWelcomeApiV1UsersUserIdResendWelcomePostResponse = (resendWelcomeApiV1UsersUserIdResendWelcomePostResponseSuccess | resendWelcomeApiV1UsersUserIdResendWelcomePostResponseError)
+
+export const getResendWelcomeApiV1UsersUserIdResendWelcomePostUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/users/${userId}/resend-welcome`
+}
+
+/**
+ * @summary Resend Welcome
+ */
+export const resendWelcomeApiV1UsersUserIdResendWelcomePost = async (userId: string, options?: Parameters<typeof request>[1]): Promise<resendWelcomeApiV1UsersUserIdResendWelcomePostResponse> => {
+
+  return request<resendWelcomeApiV1UsersUserIdResendWelcomePostResponse>(getResendWelcomeApiV1UsersUserIdResendWelcomePostUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendWelcomeApiV1UsersUserIdResendWelcomePostMutationKey = () => ['resendWelcomeApiV1UsersUserIdResendWelcomePost'] as const;
+
+export const getResendWelcomeApiV1UsersUserIdResendWelcomePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>, TError,ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>, TError,ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables, TContext> => {
+
+const mutationKey = getResendWelcomeApiV1UsersUserIdResendWelcomePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>, ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  resendWelcomeApiV1UsersUserIdResendWelcomePost(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationResult = NonNullable<Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>>
+
+    export type ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationError = ErrorType<HTTPValidationError>
+    export type ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables = {userId: string}
+
+    /** @summary Resend Welcome */
+export const useResendWelcomeApiV1UsersUserIdResendWelcomePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>, TError,ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resendWelcomeApiV1UsersUserIdResendWelcomePost>>,
+        TError,
+        ResendWelcomeApiV1UsersUserIdResendWelcomePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendWelcomeApiV1UsersUserIdResendWelcomePostMutationOptions(options), queryClient);
+    }
+
 export type dashboardSummaryApiV1DashboardSummaryGetResponse200 = {
   data: DashboardSummaryOut
   status: 200
@@ -10220,6 +10316,279 @@ export const useMarkNotificationReadApiV1NotificationsMarkReadPost = <TError = E
       return useMutation(getMarkNotificationReadApiV1NotificationsMarkReadPostMutationOptions(options), queryClient);
     }
 
+export type markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse200 = {
+  data: NotificationReadAckOut
+  status: 200
+}
+
+export type markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponseSuccess = (markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse200) & {
+  headers: Headers;
+};
+export type markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponseError = (markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse422) & {
+  headers: Headers;
+};
+
+export type markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse = (markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponseSuccess | markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponseError)
+
+export const getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/mark-read-batch`
+}
+
+/**
+ * @summary Mark Notifications Read Batch
+ */
+export const markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost = async (notificationKeysIn: NotificationKeysIn, options?: Parameters<typeof request>[1]): Promise<markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse> => {
+
+  return request<markNotificationsReadBatchApiV1NotificationsMarkReadBatchPostResponse>(getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationKeysIn)
+  }
+);}
+
+
+
+
+
+export const getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationKey = () => ['markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost'] as const;
+
+export const getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>, TError,MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>, TError,MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables, TContext> => {
+
+const mutationKey = getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>, MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>>
+    export type MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationBody = BodyType<NotificationKeysIn>
+    export type MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationError = ErrorType<HTTPValidationError>
+    export type MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables = {data: BodyType<NotificationKeysIn>}
+
+    /** @summary Mark Notifications Read Batch */
+export const useMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>, TError,MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markNotificationsReadBatchApiV1NotificationsMarkReadBatchPost>>,
+        TError,
+        MarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkNotificationsReadBatchApiV1NotificationsMarkReadBatchPostMutationOptions(options), queryClient);
+    }
+
+export type deleteNotificationsApiV1NotificationsDeletePostResponse200 = {
+  data: NotificationReadAckOut
+  status: 200
+}
+
+export type deleteNotificationsApiV1NotificationsDeletePostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type deleteNotificationsApiV1NotificationsDeletePostResponseSuccess = (deleteNotificationsApiV1NotificationsDeletePostResponse200) & {
+  headers: Headers;
+};
+export type deleteNotificationsApiV1NotificationsDeletePostResponseError = (deleteNotificationsApiV1NotificationsDeletePostResponse422) & {
+  headers: Headers;
+};
+
+export type deleteNotificationsApiV1NotificationsDeletePostResponse = (deleteNotificationsApiV1NotificationsDeletePostResponseSuccess | deleteNotificationsApiV1NotificationsDeletePostResponseError)
+
+export const getDeleteNotificationsApiV1NotificationsDeletePostUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/delete`
+}
+
+/**
+ * @summary Delete Notifications
+ */
+export const deleteNotificationsApiV1NotificationsDeletePost = async (notificationKeysIn: NotificationKeysIn, options?: Parameters<typeof request>[1]): Promise<deleteNotificationsApiV1NotificationsDeletePostResponse> => {
+
+  return request<deleteNotificationsApiV1NotificationsDeletePostResponse>(getDeleteNotificationsApiV1NotificationsDeletePostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationKeysIn)
+  }
+);}
+
+
+
+
+
+export const getDeleteNotificationsApiV1NotificationsDeletePostMutationKey = () => ['deleteNotificationsApiV1NotificationsDeletePost'] as const;
+
+export const getDeleteNotificationsApiV1NotificationsDeletePostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>, TError,DeleteNotificationsApiV1NotificationsDeletePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>, TError,DeleteNotificationsApiV1NotificationsDeletePostMutationVariables, TContext> => {
+
+const mutationKey = getDeleteNotificationsApiV1NotificationsDeletePostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>, DeleteNotificationsApiV1NotificationsDeletePostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteNotificationsApiV1NotificationsDeletePost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteNotificationsApiV1NotificationsDeletePostMutationResult = NonNullable<Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>>
+    export type DeleteNotificationsApiV1NotificationsDeletePostMutationBody = BodyType<NotificationKeysIn>
+    export type DeleteNotificationsApiV1NotificationsDeletePostMutationError = ErrorType<HTTPValidationError>
+    export type DeleteNotificationsApiV1NotificationsDeletePostMutationVariables = {data: BodyType<NotificationKeysIn>}
+
+    /** @summary Delete Notifications */
+export const useDeleteNotificationsApiV1NotificationsDeletePost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>, TError,DeleteNotificationsApiV1NotificationsDeletePostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteNotificationsApiV1NotificationsDeletePost>>,
+        TError,
+        DeleteNotificationsApiV1NotificationsDeletePostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteNotificationsApiV1NotificationsDeletePostMutationOptions(options), queryClient);
+    }
+
+export type clearAllNotificationsApiV1NotificationsClearAllPostResponse200 = {
+  data: NotificationReadAckOut
+  status: 200
+}
+
+export type clearAllNotificationsApiV1NotificationsClearAllPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type clearAllNotificationsApiV1NotificationsClearAllPostResponseSuccess = (clearAllNotificationsApiV1NotificationsClearAllPostResponse200) & {
+  headers: Headers;
+};
+export type clearAllNotificationsApiV1NotificationsClearAllPostResponseError = (clearAllNotificationsApiV1NotificationsClearAllPostResponse422) & {
+  headers: Headers;
+};
+
+export type clearAllNotificationsApiV1NotificationsClearAllPostResponse = (clearAllNotificationsApiV1NotificationsClearAllPostResponseSuccess | clearAllNotificationsApiV1NotificationsClearAllPostResponseError)
+
+export const getClearAllNotificationsApiV1NotificationsClearAllPostUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/clear-all`
+}
+
+/**
+ * @summary Clear All Notifications
+ */
+export const clearAllNotificationsApiV1NotificationsClearAllPost = async (notificationDismissAllInNull?: NotificationDismissAllIn | null, options?: Parameters<typeof request>[1]): Promise<clearAllNotificationsApiV1NotificationsClearAllPostResponse> => {
+
+  return request<clearAllNotificationsApiV1NotificationsClearAllPostResponse>(getClearAllNotificationsApiV1NotificationsClearAllPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationDismissAllInNull)
+  }
+);}
+
+
+
+
+
+export const getClearAllNotificationsApiV1NotificationsClearAllPostMutationKey = () => ['clearAllNotificationsApiV1NotificationsClearAllPost'] as const;
+
+export const getClearAllNotificationsApiV1NotificationsClearAllPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>, TError,ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>, TError,ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables, TContext> => {
+
+const mutationKey = getClearAllNotificationsApiV1NotificationsClearAllPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>, ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  clearAllNotificationsApiV1NotificationsClearAllPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearAllNotificationsApiV1NotificationsClearAllPostMutationResult = NonNullable<Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>>
+    export type ClearAllNotificationsApiV1NotificationsClearAllPostMutationBody = BodyType<NotificationDismissAllIn | null> | undefined
+    export type ClearAllNotificationsApiV1NotificationsClearAllPostMutationError = ErrorType<HTTPValidationError>
+    export type ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables = {data?: BodyType<NotificationDismissAllIn | null>}
+
+    /** @summary Clear All Notifications */
+export const useClearAllNotificationsApiV1NotificationsClearAllPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>, TError,ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clearAllNotificationsApiV1NotificationsClearAllPost>>,
+        TError,
+        ClearAllNotificationsApiV1NotificationsClearAllPostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getClearAllNotificationsApiV1NotificationsClearAllPostMutationOptions(options), queryClient);
+    }
+
 export type getMailSettingsApiV1AdminMailSettingsGetResponse200 = {
   data: SmtpSettingsOut
   status: 200
@@ -10641,6 +11010,119 @@ export function useStreamEventsApiV1EventsStreamGet<TData = Awaited<ReturnType<t
 
 
 
+export type listAuditActorsApiV1AuditLogsActorsGetResponse200 = {
+  data: AuditActorOut[]
+  status: 200
+}
+
+export type listAuditActorsApiV1AuditLogsActorsGetResponseSuccess = (listAuditActorsApiV1AuditLogsActorsGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAuditActorsApiV1AuditLogsActorsGetResponse = (listAuditActorsApiV1AuditLogsActorsGetResponseSuccess)
+
+export const getListAuditActorsApiV1AuditLogsActorsGetUrl = () => {
+
+
+
+
+  return `/api/v1/audit-logs/actors`
+}
+
+/**
+ * @summary List Audit Actors
+ */
+export const listAuditActorsApiV1AuditLogsActorsGet = async ( options?: Parameters<typeof request>[1]): Promise<listAuditActorsApiV1AuditLogsActorsGetResponse> => {
+
+  return request<listAuditActorsApiV1AuditLogsActorsGetResponse>(getListAuditActorsApiV1AuditLogsActorsGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAuditActorsApiV1AuditLogsActorsGetQueryKey = () => {
+    return [
+    `/api/v1/audit-logs/actors`
+    ] as const;
+    }
+
+
+export const getListAuditActorsApiV1AuditLogsActorsGetQueryOptions = <TData = Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAuditActorsApiV1AuditLogsActorsGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>> = ({ signal }) => listAuditActorsApiV1AuditLogsActorsGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAuditActorsApiV1AuditLogsActorsGetQueryResult = NonNullable<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>>
+export type ListAuditActorsApiV1AuditLogsActorsGetQueryError = ErrorType<unknown>
+
+
+/** @summary List Audit Actors */
+export function useListAuditActorsApiV1AuditLogsActorsGet<TData = Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Actors */
+export function useListAuditActorsApiV1AuditLogsActorsGet<TData = Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>,
+          TError,
+          Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Actors */
+export function useListAuditActorsApiV1AuditLogsActorsGet<TData = Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Audit Actors */
+export function useListAuditActorsApiV1AuditLogsActorsGet<TData = Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAuditActorsApiV1AuditLogsActorsGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAuditActorsApiV1AuditLogsActorsGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type listAuditLogsApiV1AuditLogsGetResponse200 = {
   data: AuditLogOut[]
   status: 200
@@ -10756,6 +11238,133 @@ export function useListAuditLogsApiV1AuditLogsGet<TData = Awaited<ReturnType<typ
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListAuditLogsApiV1AuditLogsGetQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type exportAuditLogsApiV1AuditLogsExportGetResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type exportAuditLogsApiV1AuditLogsExportGetResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type exportAuditLogsApiV1AuditLogsExportGetResponseSuccess = (exportAuditLogsApiV1AuditLogsExportGetResponse200) & {
+  headers: Headers;
+};
+export type exportAuditLogsApiV1AuditLogsExportGetResponseError = (exportAuditLogsApiV1AuditLogsExportGetResponse422) & {
+  headers: Headers;
+};
+
+export type exportAuditLogsApiV1AuditLogsExportGetResponse = (exportAuditLogsApiV1AuditLogsExportGetResponseSuccess | exportAuditLogsApiV1AuditLogsExportGetResponseError)
+
+export const getExportAuditLogsApiV1AuditLogsExportGetUrl = (params?: ExportAuditLogsApiV1AuditLogsExportGetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit-logs/export?${stringifiedParams}` : `/api/v1/audit-logs/export`
+}
+
+/**
+ * @summary Export Audit Logs
+ */
+export const exportAuditLogsApiV1AuditLogsExportGet = async (params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: Parameters<typeof request>[1]): Promise<exportAuditLogsApiV1AuditLogsExportGetResponse> => {
+
+  return request<exportAuditLogsApiV1AuditLogsExportGetResponse>(getExportAuditLogsApiV1AuditLogsExportGetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportAuditLogsApiV1AuditLogsExportGetQueryKey = (params?: ExportAuditLogsApiV1AuditLogsExportGetParams,) => {
+    return [
+    `/api/v1/audit-logs/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportAuditLogsApiV1AuditLogsExportGetQueryOptions = <TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportAuditLogsApiV1AuditLogsExportGetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>> = ({ signal }) => exportAuditLogsApiV1AuditLogsExportGet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportAuditLogsApiV1AuditLogsExportGetQueryResult = NonNullable<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>>
+export type ExportAuditLogsApiV1AuditLogsExportGetQueryError = ErrorType<HTTPValidationError>
+
+
+/** @summary Export Audit Logs */
+export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
+ params: undefined |  ExportAuditLogsApiV1AuditLogsExportGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>,
+          TError,
+          Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export Audit Logs */
+export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>,
+          TError,
+          Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export Audit Logs */
+export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Export Audit Logs */
+export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
+ params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportAuditLogsApiV1AuditLogsExportGetQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

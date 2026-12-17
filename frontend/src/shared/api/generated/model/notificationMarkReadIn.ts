@@ -6,5 +6,9 @@
  */
 
 export interface NotificationMarkReadIn {
+  /**
+     * @minLength 1
+     * @maxLength 140
+     */
   key: string;
 }

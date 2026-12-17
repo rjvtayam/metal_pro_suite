@@ -8,4 +8,6 @@
 export interface NotificationReadAckOut {
   ok?: boolean;
   unread_count: number;
+  urgent_count?: number;
+  total_count?: number;
 }

@@ -18,4 +18,5 @@ export interface UserOut {
   service_ended_at?: string | null;
   service_end_reason?: string | null;
   ended_by?: string | null;
+  ended_by_name?: string | null;
 }

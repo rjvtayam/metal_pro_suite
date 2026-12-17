@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import {
   useCreateUserApiV1UsersPost,
   useEndUserServiceApiV1UsersUserIdEndServicePost,
@@ -7,6 +7,7 @@ import {
   useIssueResetLinkApiV1UsersUserIdResetLinkPost,
   useListUsersApiV1UsersGet,
   useReinstateUserServiceApiV1UsersUserIdReinstatePost,
+  useResendWelcomeApiV1UsersUserIdResendWelcomePost,
   useUpdateUserApiV1UsersUserIdPatch,
   useUploadMediaApiV1MediaPost,
 } from '../../shared/api/generated/endpoints'
@@ -21,15 +22,17 @@ import { UserAvatar } from '../../shared/ui/UserAvatar'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
 import { useAuth } from '../auth/auth'
 import { PHOTO_ACCEPT, photoFileError } from '../projects/project-photo'
-
-const ROLES: UserRole[] = [
-  'admin',
-  'sales_estimator',
-  'engineer',
-  'project_manager',
-  'finance',
-  'fabricator',
-]
+import { RoleMatrixPanel } from './RoleMatrixPanel'
+import { UserDetailDrawer } from './UserDetailDrawer'
+import {
+  ROLES,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  exportUsersCsv,
+  generateTempPassword,
+  roleLabel,
+  userAccountState,
+} from './role-catalog'
 
 const END_REASONS = [
   'Resignation',
@@ -39,23 +42,20 @@ const END_REASONS = [
   'Administrative Offboarding',
 ]
 
-const ROLE_DESCRIPTIONS: Array<{ role: UserRole; label: string; scope: string }> = [
-  { role: 'admin', label: 'Admin', scope: 'Full system access, Users & Roles, Audit Trail, Bin & approvals' },
-  { role: 'sales_estimator', label: 'Sales Estimator', scope: 'Clients, Projects, Quotations (create/issue), BOM & Certificates' },
-  { role: 'engineer', label: 'Engineer', scope: 'Read projects/clients/quotes, Author BOMs & Technical Certificates' },
-  { role: 'project_manager', label: 'Project Manager', scope: 'Projects write, Issue Certificates, Prepare/Issue Billings' },
-  { role: 'finance', label: 'Finance', scope: 'Full Billing lifecycle (draft, issue, approve) & Payment recording' },
-  {
-    role: 'fabricator',
-    label: 'Fabricator',
-    scope: 'Workshop & field fabricator — read-only access across Projects, Quotes, BOMs, Certificates & Ledger',
-  },
-]
+const COMPACT_FILTER_CLASS =
+  'h-8 rounded border border-line bg-white px-2.5 text-xs text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand/30'
 
 const ICON_SHIELD = (
   <>
     <path d="M12 3 5 6v5.5c0 4.2 2.9 7.9 7 9.5 4.1-1.6 7-5.3 7-9.5V6l-7-3Z" />
     <path d="m9 12 2 2 4-4" />
+  </>
+)
+
+const ICON_DOWNLOAD = (
+  <>
+    <path d="M12 3v12m0 0-4-4m4 4 4-4" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
   </>
 )
 
@@ -81,8 +81,12 @@ export function UsersPage() {
   const [showForm, setShowForm] = useState(false)
   const [showRoleMatrix, setShowRoleMatrix] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'ended'>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'ended'>('all')
+  const [roleFilter, setRoleFilter] = useState<'' | UserRole>('')
   const [actionError, setActionError] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
+  const [modalError, setModalError] = useState<string | null>(null)
+  const [detailUserId, setDetailUserId] = useState<string | null>(null)
   const [editUserTarget, setEditUserTarget] = useState<UserOut | null>(null)
   const [endServiceTarget, setEndServiceTarget] = useState<UserOut | null>(null)
   const [issuedLink, setIssuedLink] = useState<{
@@ -110,6 +114,7 @@ export function UsersPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['users'] })
     void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+    void queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
   }
 
   const create = useCreateUserApiV1UsersPost({
@@ -118,6 +123,7 @@ export function UsersPage() {
         if (r.status !== 201) return
         setShowForm(false)
         setActionError(null)
+        setActionNotice(`Created staff account for ${r.data.full_name} (${r.data.email}).`)
         refresh()
       },
       onError: (e) => setActionError(msg(e)),
@@ -129,11 +135,16 @@ export function UsersPage() {
       onSuccess: (r) => {
         if (r.status === 200) {
           setEditUserTarget(null)
+          setModalError(null)
           setActionError(null)
           refresh()
         }
       },
-      onError: (e) => setActionError(msg(e)),
+      onError: (e) => {
+        const message = msg(e)
+        if (editUserTarget) setModalError(message)
+        else setActionError(message)
+      },
     },
   })
 
@@ -148,11 +159,13 @@ export function UsersPage() {
       onSuccess: (r) => {
         if (r.status === 200) {
           setEndServiceTarget(null)
+          setModalError(null)
           setActionError(null)
+          setActionNotice(`Ended account service for ${r.data.full_name}.`)
           refresh()
         }
       },
-      onError: (e) => setActionError(msg(e)),
+      onError: (e) => setModalError(msg(e)),
     },
   })
 
@@ -161,6 +174,7 @@ export function UsersPage() {
       onSuccess: (r) => {
         if (r.status === 200) {
           setActionError(null)
+          setActionNotice(`Reinstated ${r.data.full_name}.`)
           refresh()
         }
       },
@@ -170,6 +184,22 @@ export function UsersPage() {
 
   const issueReset = useIssueResetLinkApiV1UsersUserIdResetLinkPost({
     mutation: {
+      onError: (e) => setActionError(msg(e)),
+    },
+  })
+
+  const resendWelcome = useResendWelcomeApiV1UsersUserIdResendWelcomePost({
+    mutation: {
+      onSuccess: (r, vars) => {
+        if (r.status === 200) {
+          const target = users.find((u) => u.id === vars.userId)
+          setActionError(null)
+          setActionNotice(
+            `Welcome onboarding email queued for ${target?.email ?? 'the staff member'}.`,
+          )
+          refresh()
+        }
+      },
       onError: (e) => setActionError(msg(e)),
     },
   })
@@ -203,89 +233,91 @@ export function UsersPage() {
     }
   }
 
-  const activeCount = users.filter((u) => u.is_active && !u.service_ended_at).length
-  const endedCount = users.filter((u) => Boolean(u.service_ended_at) || !u.is_active).length
+  async function triggerResetLink(target: UserOut, sendEmail: boolean) {
+    const resLink = await issueReset.mutateAsync({
+      userId: target.id,
+      params: sendEmail ? { send_email: true } : undefined,
+    })
+    if (resLink.status === 200) {
+      const url = `${window.location.origin}/login?reset_token=${resLink.data.reset_token}`
+      setActionError(null)
+      setActionNotice(null)
+      setIssuedLink({
+        email: target.email,
+        url,
+        expiresInMin: resLink.data.expires_in_min,
+        emailSent: Boolean(resLink.data.email_sent),
+        copied: false,
+      })
+    }
+  }
+
+  const activeCount = users.filter((u) => userAccountState(u) === 'active').length
+  const suspendedCount = users.filter((u) => userAccountState(u) === 'suspended').length
+  const endedCount = users.filter((u) => userAccountState(u) === 'ended').length
+
   const needle = searchQuery.trim().toLowerCase()
   const filteredUsers = users.filter((u) => {
-    const isEnded = Boolean(u.service_ended_at) || !u.is_active
-    if (statusFilter === 'active' && isEnded) return false
-    if (statusFilter === 'ended' && !isEnded) return false
+    const state = userAccountState(u)
+    if (statusFilter !== 'all' && state !== statusFilter) return false
+    if (roleFilter && u.role !== roleFilter) return false
     if (!needle) return true
     return (
       u.full_name.toLowerCase().includes(needle) ||
       u.email.toLowerCase().includes(needle) ||
-      u.role.toLowerCase().includes(needle)
+      roleLabel(u.role).toLowerCase().includes(needle)
     )
   })
+
+  const detailUser = detailUserId ? users.find((u) => u.id === detailUserId) ?? null : null
+  const anyBusy =
+    update.isPending ||
+    uploadRowPhoto.isPending ||
+    endService.isPending ||
+    reinstate.isPending ||
+    issueReset.isPending ||
+    resendWelcome.isPending
 
   const columns: Column<UserOut>[] = [
     {
       key: 'name',
       header: 'User',
       sortValue: (u) => u.full_name,
-      render: (u) => (
-        <div className="flex items-center gap-3">
-          <UserAvatar
-            name={u.full_name}
-            avatarUrl={u.avatar_url}
-            size="md"
-            ended={Boolean(u.service_ended_at) || !u.is_active}
-          />
-          <div className="min-w-0">
-            <span className="block truncate font-medium text-ink">{u.full_name}</span>
-            <span className="block truncate font-mono text-xs text-steel">{u.email}</span>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px]">
-              <button
-                type="button"
-                disabled={update.isPending}
-                onClick={() => {
-                  setActionError(null)
-                  setEditUserTarget(u)
-                }}
-                className="font-medium text-ink hover:text-brand hover:underline"
-              >
-                Edit profile
-              </button>
-              <button
-                type="button"
-                disabled={uploadRowPhoto.isPending || update.isPending}
-                onClick={() => {
-                  setPhotoTargetUser(u)
-                  rowFileRef.current?.click()
-                }}
-                className="font-medium text-brand hover:underline"
-              >
-                {u.avatar_url ? 'Change photo' : 'Upload photo'}
-              </button>
-              {u.avatar_url && (
-                <button
-                  type="button"
-                  disabled={update.isPending}
-                  onClick={() =>
-                    update.mutate({
-                      userId: u.id,
-                      data: { avatar_media_id: null },
-                    })
-                  }
-                  className="text-steel hover:text-ink hover:underline"
-                >
-                  Remove
-                </button>
-              )}
+      render: (u) => {
+        const state = userAccountState(u)
+        return (
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              name={u.full_name}
+              avatarUrl={u.avatar_url}
+              size="md"
+              ended={state !== 'active'}
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate font-semibold text-ink">{u.full_name}</span>
+                {u.id === currentUser.id && (
+                  <span className="rounded bg-label px-1.5 py-0.5 font-mono text-[10px] font-bold text-steel">
+                    Self
+                  </span>
+                )}
+              </div>
+              <span className="block truncate font-mono text-xs text-steel">{u.email}</span>
             </div>
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       key: 'role',
       header: 'Role',
       sortValue: (u) => u.role,
       render: (u) => (
-        <div className="flex items-center gap-2">
+        <div onClick={(e) => e.stopPropagation()}>
           <select
-            className={`${inputClass} w-auto py-1 text-xs capitalize disabled:cursor-not-allowed disabled:opacity-65`}
+            className="h-8 rounded border border-line bg-white px-2 text-xs font-medium text-ink outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-60"
             value={u.role}
+            aria-label={`Role for ${u.full_name}`}
             disabled={update.isPending || Boolean(u.service_ended_at) || u.id === currentUser.id}
             title={
               u.id === currentUser.id
@@ -301,113 +333,81 @@ export function UsersPage() {
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {r.replace('_', ' ')}
+                {ROLE_LABELS[r]}
               </option>
             ))}
           </select>
-          {u.id === currentUser.id && (
-            <span className="rounded bg-label px-1.5 py-0.5 font-mono text-[10px] font-semibold text-steel">
-              Self
-            </span>
-          )}
         </div>
       ),
     },
     {
       key: 'state',
       header: 'Status',
-      sortValue: (u) => (u.service_ended_at ? 'ended' : u.is_active ? 'active' : 'inactive'),
-      render: (u) =>
-        u.service_ended_at ? (
-          <div>
-            <Badge tone="red">End of Service</Badge>
-            <div className="mt-1 text-[11px] text-steel">
-              Ended {formatDate(u.service_ended_at)}
-              {u.service_end_reason ? ` · ${u.service_end_reason}` : ''}
+      sortValue: (u) => userAccountState(u),
+      render: (u) => {
+        const state = userAccountState(u)
+        if (state === 'ended') {
+          return (
+            <div>
+              <Badge tone="red">End of Service</Badge>
+              <div className="mt-1 text-[11px] text-steel">
+                Ended {formatDate(u.service_ended_at)}
+                {u.service_end_reason ? ` · ${u.service_end_reason}` : ''}
+              </div>
             </div>
-          </div>
-        ) : (
-          <Badge tone={u.is_active ? 'green' : 'grey'}>
-            {u.is_active ? 'Active' : 'Inactive'}
-          </Badge>
-        ),
+          )
+        }
+        if (state === 'suspended') {
+          return <Badge tone="amber">Suspended</Badge>
+        }
+        return <Badge tone="green">Active</Badge>
+      },
     },
     {
       key: 'login',
       header: 'Last login',
       sortValue: (u) => u.last_login ?? '',
-      render: (u) => <span className="text-steel">{formatDate(u.last_login)}</span>,
+      render: (u) => <span className="text-xs text-steel">{formatDate(u.last_login)}</span>,
     },
     {
       key: 'actions',
       header: '',
       className: 'text-right',
-      render: (u) =>
-        u.id === currentUser.id ? (
-          <span className="text-xs text-steel">Current session</span>
-        ) : (
-          <div className="flex flex-wrap justify-end gap-2">
-            {u.is_active && !u.service_ended_at && (
-              <>
-                {smtpEnabled && (
-                  <Button
-                    variant="secondary"
-                    disabled={issueReset.isPending}
-                    onClick={async () => {
-                      const resLink = await issueReset.mutateAsync({
-                        userId: u.id,
-                        params: { send_email: true },
-                      })
-                      if (resLink.status === 200) {
-                        const url = `${window.location.origin}/login?reset_token=${resLink.data.reset_token}`
-                        setActionError(null)
-                        setIssuedLink({
-                          email: u.email,
-                          url,
-                          expiresInMin: resLink.data.expires_in_min,
-                          emailSent: Boolean(resLink.data.email_sent),
-                          copied: false,
-                        })
-                      }
-                    }}
-                  >
-                    Email reset
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  disabled={issueReset.isPending}
-                  onClick={async () => {
-                    const resLink = await issueReset.mutateAsync({ userId: u.id })
-                    if (resLink.status === 200) {
-                      const url = `${window.location.origin}/login?reset_token=${resLink.data.reset_token}`
-                      setActionError(null)
-                      setIssuedLink({
-                        email: u.email,
-                        url,
-                        expiresInMin: resLink.data.expires_in_min,
-                        emailSent: false,
-                        copied: false,
-                      })
-                    }
-                  }}
-                >
-                  Reset link
-                </Button>
-              </>
-            )}
-            {u.is_active && !u.service_ended_at ? (
+      render: (u) => {
+        const state = userAccountState(u)
+        return (
+          <div
+            className="flex items-center justify-end gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {u.id !== currentUser.id && state === 'active' && (
               <Button
                 variant="danger"
                 disabled={endService.isPending}
                 onClick={() => {
                   setActionError(null)
+                  setModalError(null)
                   setEndServiceTarget(u)
                 }}
               >
                 End service
               </Button>
-            ) : (
+            )}
+            {u.id !== currentUser.id && state === 'suspended' && (
+              <Button
+                variant="secondary"
+                disabled={update.isPending}
+                onClick={() =>
+                  update.mutate({
+                    userId: u.id,
+                    data: { is_active: true },
+                  })
+                }
+              >
+                Reactivate
+              </Button>
+            )}
+            {u.id !== currentUser.id && state === 'ended' && (
               <Button
                 variant="secondary"
                 disabled={reinstate.isPending}
@@ -416,8 +416,18 @@ export function UsersPage() {
                 {reinstate.isPending ? 'Reinstating…' : 'Reinstate'}
               </Button>
             )}
+            <button
+              type="button"
+              onClick={() => setDetailUserId(u.id)}
+              aria-label={`Manage ${u.full_name}`}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-steel transition hover:bg-label hover:text-brand"
+            >
+              <span>Details</span>
+              <span aria-hidden>›</span>
+            </button>
           </div>
-        ),
+        )
+      },
     },
   ]
 
@@ -434,7 +444,7 @@ export function UsersPage() {
       <PageBanner
         icon={ICON_SHIELD}
         title="Users & Access Control"
-        subtitle="Manage staff accounts, profile pictures, RBAC roles, and audit-preserving End-of-Service records."
+        subtitle="Manage staff accounts, RBAC role matrix, onboarding, and audit-preserving End-of-Service records."
         stats={[
           { label: 'Total', value: isLoading ? '—' : users.length },
           { label: 'Active', value: isLoading ? '—' : activeCount },
@@ -442,6 +452,25 @@ export function UsersPage() {
         ]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {filteredUsers.length > 0 && (
+              <Button variant="secondary" onClick={() => exportUsersCsv(filteredUsers)}>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-3.5 w-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    {ICON_DOWNLOAD}
+                  </svg>
+                  Export CSV
+                </span>
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setShowRoleMatrix((s) => !s)}>
               {showRoleMatrix ? 'Hide RBAC Guide' : 'RBAC Roles'}
             </Button>
@@ -453,27 +482,11 @@ export function UsersPage() {
       />
 
       {showRoleMatrix && (
-        <div className="tech-card anim-fade-up mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
-          <PanelHead
-            icon={ICON_SHIELD}
-            title="RBAC role permissions reference"
-            subtitle="Self-demotion is blocked to prevent losing access to Users & Roles and Audit Trail"
-            right={<Chip>6 Roles</Chip>}
-          />
-          <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {ROLE_DESCRIPTIONS.map((item) => (
-              <div
-                key={item.role}
-                className="rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5"
-              >
-                <div className="font-mono text-xs font-bold uppercase tracking-wider text-ink">
-                  {item.label}
-                </div>
-                <p className="mt-1 text-xs text-steel">{item.scope}</p>
-              </div>
-            ))}
-          </div>
-        </div>
+        <RoleMatrixPanel
+          users={users}
+          selectedRole={roleFilter}
+          onSelectRole={(r) => setRoleFilter(r)}
+        />
       )}
 
       {showForm && (
@@ -490,9 +503,10 @@ export function UsersPage() {
         <PanelHead
           icon={ICON_SHIELD}
           title="Staff directory"
-          subtitle="Accounts are never deleted — ended accounts retain full document & audit attribution"
-          right={<Chip>{users.length} accounts</Chip>}
+          subtitle="Click any row to manage profile, password recovery, role access, and recent activity"
+          right={<Chip>{filteredUsers.length} of {users.length} accounts</Chip>}
         />
+
         {issuedLink && (
           <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-950">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -525,45 +539,162 @@ export function UsersPage() {
             </div>
           </div>
         )}
-        {actionError && <p className="mt-3 text-sm text-brand">{actionError}</p>}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+
+        {actionNotice && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+            <span>{actionNotice}</span>
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              className="font-semibold text-emerald-800 hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {actionError && (
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-brand/30 bg-brand-light/40 px-3.5 py-2.5 text-xs font-medium text-brand">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Filter bar */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-steel"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search staff…"
+                aria-label="Search staff directory"
+                className={`${COMPACT_FILTER_CLASS} w-44 pl-7`}
+              />
+            </div>
+
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as '' | UserRole)}
+              aria-label="Filter by role"
+              className={`${COMPACT_FILTER_CLASS} w-44`}
+            >
+              <option value="">All roles</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex flex-wrap gap-1.5">
-            <FilterChip active={statusFilter === 'all'} count={users.length} onClick={() => setStatusFilter('all')}>
+            <FilterChip
+              active={statusFilter === 'all'}
+              count={users.length}
+              onClick={() => setStatusFilter('all')}
+            >
               All
             </FilterChip>
-            <FilterChip active={statusFilter === 'active'} count={activeCount} onClick={() => setStatusFilter('active')}>
+            <FilterChip
+              active={statusFilter === 'active'}
+              count={activeCount}
+              onClick={() => setStatusFilter('active')}
+            >
               Active
             </FilterChip>
-            <FilterChip active={statusFilter === 'ended'} count={endedCount} onClick={() => setStatusFilter('ended')}>
+            {(suspendedCount > 0 || statusFilter === 'suspended') && (
+              <FilterChip
+                active={statusFilter === 'suspended'}
+                count={suspendedCount}
+                onClick={() => setStatusFilter('suspended')}
+              >
+                Suspended
+              </FilterChip>
+            )}
+            <FilterChip
+              active={statusFilter === 'ended'}
+              count={endedCount}
+              onClick={() => setStatusFilter('ended')}
+            >
               End of Service
             </FilterChip>
           </div>
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by name, email, or role…"
-            className={`${inputClass} w-full max-w-xs py-1.5 text-xs`}
-          />
         </div>
+
         <div className="mt-3.5">
           <DataTable
             columns={columns}
             rows={filteredUsers}
             rowKey={(u) => u.id}
             loading={isLoading}
+            onRowClick={(u) => setDetailUserId(u.id)}
             emptyMessage="No users match your filter."
           />
         </div>
       </div>
 
+      <UserDetailDrawer
+        target={detailUser}
+        isSelf={detailUser?.id === currentUser.id}
+        smtpEnabled={smtpEnabled}
+        busy={anyBusy}
+        onClose={() => setDetailUserId(null)}
+        onEdit={(u) => {
+          setModalError(null)
+          setEditUserTarget(u)
+        }}
+        onUploadPhoto={(u) => {
+          setPhotoTargetUser(u)
+          rowFileRef.current?.click()
+        }}
+        onRemovePhoto={(u) =>
+          update.mutate({ userId: u.id, data: { avatar_media_id: null } })
+        }
+        onToggleSuspend={(u, active) =>
+          update.mutate({ userId: u.id, data: { is_active: active } })
+        }
+        onSendResetEmail={(u) => void triggerResetLink(u, true)}
+        onCopyResetLink={(u) => void triggerResetLink(u, false)}
+        onResendWelcome={(u) => resendWelcome.mutate({ userId: u.id })}
+        onEndService={(u) => {
+          setModalError(null)
+          setEndServiceTarget(u)
+        }}
+        onReinstate={(u) => reinstate.mutate({ userId: u.id })}
+      />
+
       {editUserTarget && (
         <EditStaffModal
           key={editUserTarget.id}
           target={editUserTarget}
-          submitting={update.isPending}
-          error={actionError}
-          onCancel={() => setEditUserTarget(null)}
+          isSelf={editUserTarget.id === currentUser.id}
+          submitting={update.isPending || uploadRowPhoto.isPending}
+          error={modalError}
+          onCancel={() => {
+            setModalError(null)
+            setEditUserTarget(null)
+          }}
           onSave={(payload) =>
             update.mutate({
               userId: editUserTarget.id,
@@ -575,10 +706,14 @@ export function UsersPage() {
 
       {endServiceTarget && (
         <EndServiceModal
+          key={endServiceTarget.id}
           target={endServiceTarget}
           submitting={endService.isPending}
-          error={actionError}
-          onCancel={() => setEndServiceTarget(null)}
+          error={modalError}
+          onCancel={() => {
+            setModalError(null)
+            setEndServiceTarget(null)
+          }}
           onConfirm={(payload) =>
             endService.mutate({
               userId: endServiceTarget.id,
@@ -615,6 +750,7 @@ function UserCreateForm({
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [role, setRole] = useState<UserRole>('fabricator')
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true)
   const [avatar, setAvatar] = useState<{ id: string; url: string | null } | null>(null)
@@ -657,6 +793,8 @@ function UserCreateForm({
     })
   }
 
+  const selectedRoleScope = ROLE_DESCRIPTIONS.find((r) => r.role === role)?.scope
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -666,11 +804,7 @@ function UserCreateForm({
 
       {/* Staff profile photo upload */}
       <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-line/60 bg-[#fafafb] p-3.5">
-        <UserAvatar
-          name={fullName || email || 'New User'}
-          avatarUrl={avatar?.url}
-          size="lg"
-        />
+        <UserAvatar name={fullName || email || 'New User'} avatarUrl={avatar?.url} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="text-xs font-bold uppercase tracking-wider text-ink">
             Profile Picture (Optional)
@@ -699,11 +833,7 @@ function UserCreateForm({
                   : 'Upload image'}
             </Button>
             {avatar && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setAvatar(null)}
-              >
+              <Button type="button" variant="secondary" onClick={() => setAvatar(null)}>
                 Remove
               </Button>
             )}
@@ -733,14 +863,33 @@ function UserCreateForm({
           />
         </Field>
         <Field label="Temporary password" required>
-          <input
-            type="password"
-            className={inputClass}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={8}
-          />
+          <div className="flex items-center gap-1.5">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              className={inputClass}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="shrink-0 rounded border border-line bg-white px-2 py-1.5 text-[11px] font-semibold text-steel hover:text-ink"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPassword(generateTempPassword())
+                setShowPassword(true)
+              }}
+              className="shrink-0 rounded border border-line bg-white px-2 py-1.5 text-[11px] font-semibold text-brand hover:bg-brand-light/40"
+            >
+              Generate
+            </button>
+          </div>
         </Field>
         <Field label="Role" required>
           <select
@@ -750,12 +899,18 @@ function UserCreateForm({
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {r.replace('_', ' ')}
+                {ROLE_LABELS[r]}
               </option>
             ))}
           </select>
         </Field>
       </div>
+
+      {selectedRoleScope && (
+        <p className="mt-2 text-xs text-steel">
+          <strong className="text-ink">{ROLE_LABELS[role]} scope:</strong> {selectedRoleScope}
+        </p>
+      )}
 
       <label className="mt-3.5 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5 text-xs">
         <div>
@@ -792,25 +947,75 @@ function UserCreateForm({
 
 function EditStaffModal({
   target,
+  isSelf,
   submitting,
   error,
   onCancel,
   onSave,
 }: {
   target: UserOut
+  isSelf: boolean
   submitting: boolean
   error: string | null
   onCancel: () => void
-  onSave: (payload: { full_name?: string; email?: string }) => void
+  onSave: (payload: {
+    full_name?: string
+    email?: string
+    role?: UserRole
+    is_active?: boolean
+    avatar_media_id?: string | null
+  }) => void
 }) {
+  const fileRef = useRef<HTMLInputElement | null>(null)
   const [fullName, setFullName] = useState(target.full_name)
   const [email, setEmail] = useState(target.email)
+  const [role, setRole] = useState<UserRole>(target.role as UserRole)
+  const [isActive, setIsActive] = useState(target.is_active)
+  const [avatarPreview, setAvatarPreview] = useState<string | null | undefined>(target.avatar_url)
+  const [avatarMediaId, setAvatarMediaId] = useState<string | null | undefined>(undefined)
+  const [photoError, setPhotoError] = useState<string | null>(null)
+
+  const uploadMedia = useUploadMediaApiV1MediaPost({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status === 201) {
+          setAvatarMediaId(r.data.id)
+          setAvatarPreview(r.data.url ?? null)
+          setPhotoError(null)
+        }
+      },
+      onError: (e) => setPhotoError(msg(e) ?? 'Failed to upload image.'),
+    },
+  })
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onCancel()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onCancel, submitting])
+
+  function handlePhotoPick(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const err = photoFileError(file)
+    if (err) {
+      setPhotoError(err)
+      return
+    }
+    setPhotoError(null)
+    uploadMedia.mutate({ data: { file } })
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     onSave({
       full_name: fullName.trim(),
       email: email.trim().toLowerCase(),
+      ...(!isSelf && !target.service_ended_at ? { role, is_active: isActive } : {}),
+      ...(avatarMediaId !== undefined ? { avatar_media_id: avatarMediaId } : {}),
     })
   }
 
@@ -820,22 +1025,65 @@ function EditStaffModal({
       role="dialog"
       aria-modal="true"
       aria-label="Edit staff profile"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onCancel()
+      }}
     >
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-md rounded-2xl border border-line/80 bg-white p-5 shadow-2xl"
       >
         <div className="flex items-center gap-3 border-b border-line/60 pb-3.5">
-          <UserAvatar name={target.full_name} avatarUrl={target.avatar_url} size="md" />
-          <div className="min-w-0">
+          <UserAvatar name={fullName || target.full_name} avatarUrl={avatarPreview} size="md" />
+          <div className="min-w-0 flex-1">
             <h3 className="truncate text-base font-extrabold text-ink">Edit Staff Profile</h3>
-            <p className="truncate font-mono text-xs text-steel">
-              Update display name or assign a real deliverable work email
+            <p className="truncate text-xs text-steel">
+              Update identity, photo, role access, and account status
             </p>
           </div>
         </div>
 
-        <div className="mt-4 space-y-3">
+        {/* Photo controls */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/60 bg-[#fafafb] px-3 py-2 text-xs">
+          <span className="font-semibold text-ink">Profile photo</span>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept={PHOTO_ACCEPT}
+              onChange={handlePhotoPick}
+              className="sr-only"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={uploadMedia.isPending || submitting}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploadMedia.isPending
+                ? 'Uploading…'
+                : avatarPreview
+                  ? 'Change photo'
+                  : 'Upload photo'}
+            </Button>
+            {avatarPreview && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={submitting}
+                onClick={() => {
+                  setAvatarMediaId(null)
+                  setAvatarPreview(null)
+                }}
+              >
+                Remove
+              </Button>
+            )}
+          </div>
+        </div>
+        {photoError && <p className="mt-1.5 text-xs font-medium text-brand">{photoError}</p>}
+
+        <div className="mt-3.5 space-y-3">
           <Field label="Full name" required>
             <input
               className={inputClass}
@@ -854,6 +1102,33 @@ function EditStaffModal({
               required
             />
           </Field>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Role">
+              <select
+                className={inputClass}
+                value={role}
+                disabled={isSelf || Boolean(target.service_ended_at)}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+              >
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Account status">
+              <select
+                className={inputClass}
+                value={isActive ? 'active' : 'suspended'}
+                disabled={isSelf || Boolean(target.service_ended_at)}
+                onChange={(e) => setIsActive(e.target.value === 'active')}
+              >
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </select>
+            </Field>
+          </div>
         </div>
 
         {error && <p className="mt-3 text-xs font-medium text-brand">{error}</p>}
@@ -862,7 +1137,7 @@ function EditStaffModal({
           <Button type="button" variant="secondary" onClick={onCancel} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" disabled={submitting || uploadMedia.isPending}>
             {submitting ? 'Saving…' : 'Save changes'}
           </Button>
         </div>
@@ -888,6 +1163,14 @@ function EndServiceModal({
   const [notes, setNotes] = useState('')
   const [effectiveDate, setEffectiveDate] = useState(localTodayIso)
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onCancel()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onCancel, submitting])
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const composed = notes.trim().length > 0 ? `${preset}: ${notes.trim()}` : preset
@@ -903,6 +1186,9 @@ function EndServiceModal({
       role="dialog"
       aria-modal="true"
       aria-label="End account service"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onCancel()
+      }}
     >
       <form
         onSubmit={handleSubmit}
