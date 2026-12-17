@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     storage_bucket: str = ""
     storage_access_key: str = ""
     storage_secret_key: str = ""
+    # SigV4 region — "auto" for Cloudflare R2, the real region (e.g.
+    # ap-southeast-1) for AWS S3-compatible endpoints such as Neon's.
+    storage_region: str = "auto"
     storage_public_base_url: str = ""
     # Local-disk fallback used while no bucket is configured (dev/self-host):
     # objects live under this directory, served at /media/{storage_key}.
@@ -100,6 +103,41 @@ class Settings(BaseSettings):
     @classmethod
     def _parse_hosts(cls, v):
         return cls._parse_origins(v)
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _asyncpg_url(cls, v: str) -> str:
+        """Normalize a managed-Postgres URL for the asyncpg driver.
+
+        Managed Postgres (Neon) hands out `postgresql://…?sslmode=require&
+        channel_binding=…`, but this app only ships asyncpg: without the
+        driver suffix SQLAlchemy falls back to psycopg2 (ModuleNotFoundError)
+        and the raw query params reach asyncpg.connect(), which takes `ssl=`
+        and has no `channel_binding` — crashing the app and alembic at boot
+        with TypeError. So: force the `+asyncpg` scheme, map `sslmode=X` to
+        `ssl=X` (identical libpq semantics), and drop channel binding (no
+        asyncpg equivalent). TLS itself is unchanged — asyncpg still encrypts
+        exactly as sslmode=require asked.
+        """
+        if v.startswith("postgres://"):
+            v = "postgresql+asyncpg://" + v[len("postgres://") :]
+        elif v.startswith("postgresql://"):
+            v = "postgresql+asyncpg://" + v[len("postgresql://") :]
+        base, _, query = v.partition("?")
+        if not query:
+            return v
+        params = [p for p in query.split("&") if p and not p.startswith("channel_binding=")]
+        if any(p.startswith("sslmode=") for p in params):
+            if any(p.startswith("ssl=") for p in params):
+                # ssl= already carries the intent; sslmode= would be a duplicate
+                # kwarg asyncpg rejects.
+                params = [p for p in params if not p.startswith("sslmode=")]
+            else:
+                for i, param in enumerate(params):
+                    if param.startswith("sslmode="):
+                        params[i] = "ssl=" + param.partition("=")[2]
+                        break
+        return f"{base}?{'&'.join(params)}" if params else base
 
     @model_validator(mode="after")
     def _guard_production(self) -> "Settings":

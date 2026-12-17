@@ -14,16 +14,20 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import app.modules  # noqa: F401,E402  (registers every model)
 from app.core.config import settings  # noqa: E402
 from app.core.db import Base  # noqa: E402
-import app.modules  # noqa: F401,E402  (registers every model)
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-database_url = os.environ.get("DATABASE_URL") or settings.database_url
+# Route through settings rather than os.environ raw: pydantic already prefers
+# the DATABASE_URL env var over .env, and it runs the field validators —
+# without them a managed-Postgres URL (?sslmode=require&channel_binding=…)
+# reaches asyncpg untranslated and crashes the connection with TypeError.
+database_url = settings.database_url
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata

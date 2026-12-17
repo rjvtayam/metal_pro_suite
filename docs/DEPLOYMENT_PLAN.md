@@ -2,9 +2,13 @@
 
 Status: **DIRECTION APPROVED — 15 Dec 2026. D1 backend = Oracle Cloud Always Free VM (owner pick,
 supersedes Render after the free-tier comparison in §4-D1) · D2 = Neon · D3 = Vercel Hobby for now ·
-D5 media = Cloudflare R2. Phase 0 COMPLETE — P0-1…P0-9 all landed (6299828, 74914c5, 7d3daa9, plus
-the media-tracking and jinja2 repo fixes), CI green end-to-end; D7 resolved to free hostnames
-(§4-D7, owner 16 Dec 2026). Next: Phase 1 (Neon).**
+D5 media = Neon Object Storage (supersedes R2, §4-D5). Phase 0 COMPLETE — P0-1…P0-9 all landed
+(6299828, 74914c5, 7d3daa9, plus the media-tracking and jinja2 repo fixes), CI green end-to-end;
+D7 resolved to free hostnames (§4-D7, owner 16 Dec 2026). Phase 1 COMPLETE — Neon project linked
+(`neon init`/`neon deploy`, branch `production`, bucket `uploads`), migrations at head
+`55fd0f0a5993`, first admin bootstrapped, Postgres + Object Storage wired into the code and
+E2E-proven against live Neon (login → upload → signed serve, sha256 round-trip). Next: Phase 2
+(Oracle VM).**
 Date: 15 Dec 2026
 Scope: take METAL PRO SUITE from the local Windows dev loop (uvicorn :8000 + vite :5173 + local
 Postgres) to a public HTTPS deployment with CI/CD, backups and a rollback path — at **$0/mo**.
@@ -35,7 +39,7 @@ Deployment-relevant facts, each traced to the code:
 | F5 | Client IP (audit + login throttling) read only from `cf-connecting-ip` / `x-real-ip`, and only when `TRUST_PROXY_HEADERS=true` | `core/deps.py::get_client_ip` | Caddy sets `X-Forwarded-For` → extend the helper (P0-4) |
 | F6 | Rate-limit buckets are **per-process memory** | `config.py` | Fine for a single container; wrong the day we run 2 replicas (→ Redis, D6) |
 | F7 | Event bus is in-process unless `REDIS_URL` is set | `shared/events.py` | Same as F6 — single instance needs no Redis |
-| F8 | Object storage: R2/S3-compatible presigned flow **or** local-disk mode (`storage/` dir) | `shared/storage.py`, `.env.example` | The VM's disk survives redeploys, but R2 (D5) stays the choice — portable + backed up |
+| F8 | Object storage: S3-compatible server-side SigV4 flow **or** local-disk mode (`storage/` dir) | `shared/storage.py`, `.env.example` | The VM's disk survives redeploys, but bucket mode (D5, Neon Object Storage) stays the choice — portable + backed up |
 | F9 | `/healthz` endpoint, no auth | `app/main.py:105` | Caddy routes it; uptime monitor target |
 | F10 | Migrations: Alembic, CI runs `alembic check` (models ≡ migrations) | `.github/workflows/ci.yml` | Run `alembic upgrade head` as the container CMD before uvicorn |
 | F11 | CI already green on **ubuntu-latest**: ruff · pytest cov ≥90 · `alembic check` · tsc · oxlint · build · `npm test` | `ci.yml` | Linux prod is proven compatible; CI is the deploy gate |
@@ -158,13 +162,18 @@ Standard, Hetzner/DO VPS + Docker Compose (this plan *is* the VPS path — just 
 
 **Chosen: A.** ~6 lines (P0-3) and the SSE path — the app's weakest link — stays direct.
 
-### D5 — Media/files: **Cloudflare R2** (owner decision) ✅
+### D5 — Media/files: **Neon Object Storage** (supersedes Cloudflare R2, 17 Dec 2026) ✅
 
-- S3-compatible flow already implemented (`STORAGE_*` env, presigned PUT, SigV4 GET); 10 GB
-  free, **zero egress fees**, survives redeploys and machine moves. Set
-  `STORAGE_PUBLIC_BASE_URL` so API/PDF URLs point at the CDN.
-- The VM's disk *would* survive redeploys (unlike Render), but local-disk mode still loses files
-  if the instance is reclaimed or rebuilt — R2 remains the correct home (D1).
+- Owner's `neon init --services postgres,object-storage` prompt put storage on Neon too: one
+  vendor, one credential set, one bill — and bucket data branches with the database. R2 remains
+  a valid fallback (same `STORAGE_*` contract), but launch uses Neon.
+- The S3-compatible flow already implemented (`STORAGE_*` env, server-side SigV4 PUT/GET) is
+  unchanged; Neon requires **path-style + header SigV4** (no virtual-hosted DNS), which
+  `shared/storage.py` does. `STORAGE_PUBLIC_BASE_URL` stays empty — bytes flow through the
+  HMAC-gated `/media/{key}` route, so a leaked URL still expires (§5 F8).
+- Bucket `uploads` is `public_read` on branch `production` (region `ap-southeast-1`); the app
+  never links to the bucket directly. Local-disk mode still loses files if the instance is
+  reclaimed — bucket mode remains the correct home (D1).
 
 ### D6 — Redis: **not at launch** (single container keeps F6/F7 in-process)
 
@@ -228,7 +237,7 @@ row marked required must be present or the app refuses to boot.
 | `FRONTEND_BASE_URL` | `https://app.metalpro.ph` | ✅ | reset links, mail deep-links |
 | `PORT` | `8000` (compose default) | auto | Caddy proxies to it |
 | `REDIS_URL` | *(empty)* | | D6 — add with Upstash later |
-| `STORAGE_ENDPOINT/BUCKET/ACCESS_KEY/SECRET_KEY/PUBLIC_BASE_URL` | Cloudflare R2 values | ✅ (D5) | media never depends on the VM disk |
+| `STORAGE_ENDPOINT/BUCKET/ACCESS_KEY/SECRET_KEY/REGION/PUBLIC_BASE_URL` | Neon Object Storage (`neon init` values: `AWS_ENDPOINT_URL_S3`, bucket `uploads`, `AWS_REGION`=`ap-southeast-1`) | ✅ (D5) | media never depends on the VM disk; `PUBLIC_BASE_URL` stays empty (signed `/media/…` route) |
 | `SMTP_ENABLED/…` | Resend/Brevo SMTP, **port 587 STARTTLS** | Phase 5 | OCI blocks 25 only; `smtp_settings` table can override once its UI lands |
 | `BOOTSTRAP_ADMIN_EMAIL/PASSWORD` | first admin (P0-5) | first boot only | delete after the user exists |
 | `RATE_LIMIT_ENABLED` + tunables | defaults from `.env.example` | | per-IP buckets behind Caddy (P0-4) |
@@ -250,12 +259,23 @@ GitHub Actions secrets (deploy only): `VM_HOST` (Oracle public IP), `VM_USER` (`
 ### Phase 0 — pre-launch code (§5)
 Local work, CI-green on `main`. No public surface yet.
 
-### Phase 1 — Neon database (~15 min)
-1. Create project → region **Singapore** → branch `production`.
-2. Create role + DB (`metalpro`), copy the **direct** endpoint into `DATABASE_URL` (§6).
-3. From this machine: `alembic upgrade head` against Neon (proves SSL/driver, F10).
-4. Sanity: `alembic current` == `alembic heads` (`bd0e1370e766` at time of writing).
-5. Note Neon's backup/restore path (§10).
+### Phase 1 — Neon database (~15 min) — ✅ COMPLETE (17 Dec 2026)
+
+1. ~~Create project → region **Singapore** → branch `production`.~~ `neon init` linked project
+   `metal-pro-suite` (Singapore); `.neon` pins branch `production` (`br-dawn-cloud-biudifqz`).
+2. ~~Create role + DB, copy the **direct** endpoint into `DATABASE_URL`.~~ Role/DB
+   `metalpro_suite` provisioned; `.env.local` holds direct + pooler URLs and the
+   `AWS_*` object-storage values (gitignored).
+3. ~~`alembic upgrade head` against Neon.~~ Exit 0 — SSL/driver proven (F10); the config
+   validator normalizes Neon's raw `postgres://…sslmode…channel_binding` URL for asyncpg.
+4. ~~`alembic current` == `alembic heads`.~~ Head `55fd0f0a5993` (includes the in-flight
+   notifications migration), `alembic current` == head.
+5. First admin bootstrapped via `python -m app.cli create-admin`.
+6. **Object Storage (D5):** bucket `uploads` (`public_read`) created on `production`; upload →
+   SigV4 PUT → serve round-trip E2E-verified against live Neon (sha256 match), plus
+   `neon bucket object list` confirmation. Regression-pinned by a golden SigV4 vector
+   (`tests/test_storage_bucket.py`).
+7. Note Neon's backup/restore path (§10).
 
 ### Phase 2 — Oracle account + VM (~60 min)
 1. Register OCI account (card required for **verification only**; Always Free never bills).
@@ -322,7 +342,7 @@ rollback never meets a schema it cannot run against.
 - [ ] Quotation create → issue → **PDF download renders** (Chromium alive on arm64, D1 canary)
 - [ ] Two browser tabs: action in tab A updates tab B (**SSE live**, F1)
 - [ ] Leave idle 2 h → no sleep (VM never sleeps; watchdog running — `systemctl list-timers`)
-- [ ] Media upload (R2) → thumbnail renders → signed URL works **after a redeploy** (D5)
+- [ ] Media upload (Neon Object Storage, D5) → thumbnail renders → signed URL works **after a redeploy**
 - [ ] Password-reset mail sends on **port 587** and the link opens `app.metalpro.ph`
 - [ ] Wrong password 10× → throttled (F6, proves P0-4 IP plumbing); audit shows real IPs
 - [ ] Viewer role sees no delete buttons; API answers 403 (RBAC intact in prod)
@@ -401,7 +421,7 @@ rollback never meets a schema it cannot run against.
 | D2 | DB = **Neon** (Singapore, direct) | ✅ owner |
 | D3 | Frontend = **Vercel Hobby** | ✅ owner — revisit at commercial go-live |
 | D4 | SPA→API = **direct `VITE_API_BASE`** | ✅ engineering |
-| D5 | Media = **Cloudflare R2** | ✅ owner |
+| D5 | Media = **Neon Object Storage** (was Cloudflare R2) | ✅ owner, 17 Dec 2026 — superseded by the `neon init --services postgres,object-storage` prompt (§4-D5); same `STORAGE_*` contract, R2 stays a valid fallback |
 | D6 | Redis | ⏸ not at launch |
 | D7 | Launch hostnames: `<project>.vercel.app` + `api.<VM-IP>.nip.io` — owner owns no domain, free only | ✅ owner, 16 Dec 2026 — real domain deferred to commercial go-live (§4-D7) |
 | — | Timeline for the in-flight WIP (P0-1): ship in this launch, or deploy from today's green state and land it next? | ✅ ship in this launch — landed as `74914c5` (115 files, all gates green), 16 Dec 2026 |

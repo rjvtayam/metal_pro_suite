@@ -88,7 +88,10 @@ async def serve_media(
     """Serve object bytes; unsigned/expired links are 401 (never public)."""
     if not verify_signature(storage_key, exp, sig):
         raise UnauthorizedError("Media link is invalid or expired.")
-    data = storage.read_local(storage_key)  # 404 on escape or missing file
+    if storage.bucket_configured():
+        data = await storage.get_object(storage_key)  # 404 on missing object
+    else:
+        data = storage.read_local(storage_key)  # 404 on escape or missing file
     mime = sniff_mime(data) or "application/octet-stream"
     return Response(
         content=data,

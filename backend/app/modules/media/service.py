@@ -129,7 +129,10 @@ async def upload_media(
 
     name = _clean_name(filename)
     key = storage.build_key(str(kind), name)
-    storage.write_local(key, data)
+    if storage.bucket_configured():
+        await storage.put_object(key, data, content_type=mime)
+    else:
+        storage.write_local(key, data)
 
     media = Media(
         storage_key=key,
