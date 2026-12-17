@@ -4,8 +4,9 @@
 #   cp .env.example .env    # fill in, chmod 600 — never committed
 #   docker compose up -d
 #
-# Secrets come from .env; Caddy owns TLS; media lives in R2 (plan D5), so
-# nothing on this disk is irreplaceable — the VM is disposable by design (§10).
+# Secrets come from .env; Caddy owns TLS; media lives in Neon Object Storage
+# (plan D5), so nothing on this disk is irreplaceable — the VM is disposable
+# by design (§10).
 
 services:
   app:

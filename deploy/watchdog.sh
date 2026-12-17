@@ -20,8 +20,20 @@ log() {
 }
 
 # 1. Health through the local proxy — exercises app + Caddy together.
+# HTTPS because Caddy's automatic HTTPS 301s plain HTTP; --resolve pins
+# the connection to loopback while presenting the real name, so SNI,
+# Host (Caddy site block + the app's TrustedHostMiddleware/ALLOWED_HOSTS)
+# and certificate validation all behave exactly like an outside client —
+# without depending on public-IP hairpin routing from the VM to itself.
+# API_DOMAIN comes from deploy/.env; empty means a hard failure (alert).
+env_file="$(dirname "$0")/.env"
+api_domain=""
+if [ -f "$env_file" ]; then
+	api_domain="$(sed -n 's/^API_DOMAIN=//p' "$env_file" | head -n1 | tr -d '"')"
+fi
 code="$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 30 \
-	http://127.0.0.1/healthz 2>/dev/null || printf 000)"
+	--resolve "${api_domain}:443:127.0.0.1" \
+	"https://${api_domain}/healthz" 2>/dev/null || printf 000)"
 log "healthz=$code"
 [ "$code" = "200" ] || {
 	log "ERROR: health check failed (http=$code)"
