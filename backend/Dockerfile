@@ -38,8 +38,15 @@ USER mps
 
 EXPOSE 8000
 
+# /readyz verifies DB + object storage (H6), not just that the process
+# answers. The Host header must match ALLOWED_HOSTS: TrustedHostMiddleware
+# rejects a bare 127.0.0.1 Host with 400 in production (F4 forbids localhost
+# in ALLOWED_HOSTS), which would keep the container unhealthy forever.
+# ${API_DOMAIN:-localhost} keeps bare dev runs working (dev allows any host);
+# compose overrides this healthcheck with its own API_DOMAIN-strict version.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/healthz" || exit 1
+    CMD curl -fsS -H "Host: ${API_DOMAIN:-localhost}" \
+        "http://127.0.0.1:${PORT:-8000}/readyz" || exit 1
 
 # Migrations first (plan §8): a failed `alembic upgrade head` fails the
 # container start, so the previous container keeps serving. --proxy-headers +

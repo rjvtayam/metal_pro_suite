@@ -21,7 +21,17 @@ services:
     expose:
       - "8000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz || exit 1"]
+      # /readyz checks DB + object storage (plan H6). The Host header must be
+      # the public API_DOMAIN: TrustedHostMiddleware (backed by F4, which
+      # forbids localhost in ALLOWED_HOSTS) answers 400 to a bare
+      # 127.0.0.1 Host — without this the container never goes healthy and
+      # Caddy (depends_on: service_healthy) never starts. $$ escapes compose
+      # interpolation so the container shell expands it from env_file .env.
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS -H \"Host: $${API_DOMAIN:?API_DOMAIN missing from deploy/.env}\" http://127.0.0.1:8000/readyz || exit 1",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3

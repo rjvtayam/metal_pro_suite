@@ -21,7 +21,7 @@ class SmtpSettings(Base):
     username: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     password_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     from_email: Mapped[str] = mapped_column(
-        String(254), default="noreply@metalpro.ph", nullable=False
+        String(254), default="noreply@metalpro-industrial.com", nullable=False
     )
     from_name: Mapped[str] = mapped_column(String(150), default="METAL-PRO Suite", nullable=False)
     frontend_base_url: Mapped[str] = mapped_column(

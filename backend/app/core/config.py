@@ -80,12 +80,16 @@ class Settings(BaseSettings):
     smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
     smtp_username: str = ""
     smtp_password: str = ""
-    smtp_from_email: str = "noreply@metalpro.ph"
+    # Owned domain (metalpro-industrial.com) — an unowned From domain fails
+    # SPF/DKIM and lands in spam (plan Phase 5 / M7).
+    smtp_from_email: str = "noreply@metalpro-industrial.com"
     smtp_from_name: str = "METAL-PRO Suite"
 
     @property
     def is_production(self) -> bool:
-        return self.env == "production"
+        # Case-insensitive so the conventional ENVIRONMENT/ENV=Production
+        # spelling cannot silently disable the guard below (M2).
+        return self.env.strip().lower() in ("production", "prod")
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
@@ -162,10 +166,24 @@ class Settings(BaseSettings):
             problems.append("ALLOWED_HOSTS must name the public hosts (no '*' or localhost)")
         if "metalpro:metalpro@" in self.database_url:
             problems.append("DATABASE_URL must not use the bundled development credentials")
-        if self.storage_bucket and not (self.storage_access_key and self.storage_secret_key):
+        if not self._requires_database_tls():
             problems.append(
-                "STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY are required when STORAGE_BUCKET is set"
+                "DATABASE_URL must require TLS (append ?sslmode=require — plan D2 Neon)"
             )
+        if not (
+            self.storage_endpoint.strip()
+            and self.storage_bucket.strip()
+            and self.storage_access_key.strip()
+            and self.storage_secret_key.strip()
+        ):
+            problems.append(
+                "STORAGE_ENDPOINT/STORAGE_BUCKET/STORAGE_ACCESS_KEY/STORAGE_SECRET_KEY "
+                "are required in production (plan D5 — no silent local-disk fallback, H9)"
+            )
+        if not self.internal_base_url.startswith("https://"):
+            problems.append("INTERNAL_BASE_URL must be https:// in production")
+        if not self.frontend_base_url.startswith("https://"):
+            problems.append("FRONTEND_BASE_URL must be https:// in production")
         if self.smtp_enabled and not self.smtp_host.strip():
             problems.append("SMTP_HOST is required when SMTP_ENABLED is true")
         if problems:
@@ -177,6 +195,20 @@ class Settings(BaseSettings):
     @staticmethod
     def _is_dev_origin(origins: list[str]) -> bool:
         return any("localhost" in o or "127.0.0.1" in o or o.strip() == "*" for o in origins)
+
+    def _requires_database_tls(self) -> bool:
+        """True when the (already normalized) URL demands real TLS.
+
+        The ``_asyncpg_url`` validator maps libpq ``sslmode=`` to asyncpg
+        ``ssl=`` before this runs, so only the asyncpg spelling remains.
+        ``require``/``verify-ca``/``verify-full`` encrypt; anything else —
+        including a missing parameter — does not meet plan D2.
+        """
+        query = self.database_url.partition("?")[2]
+        values = [
+            p.partition("=")[2] for p in query.split("&") if p.startswith("ssl=")
+        ]
+        return any(v in ("require", "verify-ca", "verify-full") for v in values)
 
 
 @lru_cache

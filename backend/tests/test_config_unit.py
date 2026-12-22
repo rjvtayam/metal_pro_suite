@@ -14,7 +14,18 @@ GOOD = {
     "jwt_secret": "4f9c1d2e7a5b8c3d6e0f1a2b3c4d5e6f",  # 32 hex chars
     "allowed_origins": ["https://suite.example.com"],
     "allowed_hosts": ["suite.example.com", "api.example.com"],
-    "database_url": "postgresql+asyncpg://metalpro_app:strong-pass@db:5432/metalpro_suite",
+    "database_url": (
+        "postgresql+asyncpg://metalpro_app:strong-pass@db:5432/metalpro_suite"
+        "?sslmode=require"
+    ),
+    "internal_base_url": "https://api.example.com",
+    "frontend_base_url": "https://app.example.com",
+    # Plan D5: production always has real object storage (no local-disk mode).
+    "storage_endpoint": "https://objectstorage.example.com",
+    "storage_bucket": "uploads",
+    "storage_access_key": "test-access-key",
+    "storage_secret_key": "test-secret-key",
+    "storage_region": "ap-southeast-1",
 }
 
 
@@ -49,13 +60,48 @@ def test_debug_defaults_to_false():
             },
             "DATABASE_URL",
         ),
-        ({"storage_bucket": "bucket"}, "STORAGE_ACCESS_KEY"),
+        # TLS is mandatory on the production database (plan D2).
+        (
+            {
+                "database_url": (
+                    "postgresql+asyncpg://metalpro_app:strong-pass@db:5432/metalpro_suite"
+                )
+            },
+            "sslmode=require",
+        ),
+        (
+            {
+                "storage_bucket": "bucket",
+                "storage_access_key": "",
+                "storage_secret_key": "",
+            },
+            "STORAGE_ACCESS_KEY",
+        ),
+        # No storage at all = silent local-disk fallback = data loss on
+        # redeploy (H9) — production must refuse to boot.
+        (
+            {
+                "storage_endpoint": "",
+                "storage_bucket": "",
+                "storage_access_key": "",
+                "storage_secret_key": "",
+            },
+            "STORAGE_ENDPOINT",
+        ),
+        ({"internal_base_url": "http://127.0.0.1:8000"}, "INTERNAL_BASE_URL"),
+        ({"frontend_base_url": "http://localhost:5173"}, "FRONTEND_BASE_URL"),
     ],
 )
 def test_production_rejects_dev_defaults(overrides, fragment):
     with pytest.raises(ValidationError) as exc:
         _prod(**overrides)
     assert fragment in str(exc.value)
+
+
+@pytest.mark.parametrize("spelling", ["production", "Production", " PROD ", "prod"])
+def test_production_env_spelling_never_disables_the_guard(spelling):
+    """ENV=Production / ENV=prod must still run the guard (M2 fail-open fix)."""
+    assert _prod(env=spelling).is_production
 
 
 def test_dev_keeps_permissive_defaults():

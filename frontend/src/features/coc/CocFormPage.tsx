@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { listProjectsApiV1ProjectsGet } from '../../shared/api/generated/endpoints'
 import { api, ApiError } from '../../shared/lib/api'
+import { fetchAllPages } from '../../shared/lib/fetch-all'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, PanelHead } from '../../shared/ui/Panel'
 import { Button, Field, inputClass } from '../../shared/ui/form-controls'
@@ -71,9 +73,11 @@ function toInitialValues(existing: Coc | undefined): CocFormValues {
 
 export function CocFormPage({ mode }: CocFormPageProps) {
   const { id } = useParams<{ id: string }>()
+  // Zero-truncation (audit C2): the dropdown lists every project, not just
+  // the first capped page — an unlisted project would be unselectable.
   const { data: projects = [] } = useQuery({
     queryKey: ['projects', 'options'],
-    queryFn: () => api.get<ProjectOption[]>('/projects?limit=100'),
+    queryFn: () => fetchAllPages<ProjectOption>((p) => listProjectsApiV1ProjectsGet(p)),
   })
 
   const { data: existing, isLoading } = useQuery({

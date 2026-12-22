@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.auth import AuthMiddleware
 from app.core.config import settings
-from app.core.db import dispose_engine
+from app.core.db import dispose_engine, engine
 from app.core.exceptions import register_exception_handlers
 from app.middleware.request_id import RequestIDMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
@@ -37,6 +39,7 @@ from app.shared.bin_router import router as bin_router
 from app.shared.events import event_bus
 from app.shared.events import router as events_router
 from app.shared.pdf import close_browser
+from app.shared.storage import bucket_reachable
 
 
 @asynccontextmanager
@@ -104,7 +107,34 @@ def create_app() -> FastAPI:
 
     @app.get("/healthz", tags=["health"])
     async def healthz():
-        return {"status": "ok", "env": settings.env}
+        """Liveness only — cheap, never touches dependencies."""
+        return {"status": "ok"}
+
+    @app.get("/readyz", tags=["health"])
+    async def readyz():
+        """Readiness: the app can actually serve (plan H6).
+
+        Fails 503 when the database is unreachable or, in bucket mode, when
+        object storage rejects a signed request — so container healthchecks,
+        the VM watchdog and uptime monitoring report a dead dependency
+        instead of a permanent green light.
+        """
+        checks: list[str] = []
+        try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception:  # noqa: BLE001 — any driver error means not ready
+            checks.append("database")
+        try:
+            if not await bucket_reachable():
+                checks.append("storage")
+        except Exception:  # noqa: BLE001 — probe must never 500
+            checks.append("storage")
+        if checks:
+            return JSONResponse(
+                status_code=503, content={"status": "unavailable", "checks": checks}
+            )
+        return {"status": "ok"}
 
     return app
 

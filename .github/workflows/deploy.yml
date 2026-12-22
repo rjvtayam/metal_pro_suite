@@ -2,16 +2,21 @@ name: Deploy
 
 # Ship the backend when CI goes green on main (docs/DEPLOYMENT_PLAN.md P0-9,
 # §8). Triggered by the CI workflow's completion — not a bare push — so a red
-# suite never reaches the VM. The container CMD runs `alembic upgrade head`
-# first: a failed migration fails the deploy and the previous container keeps
-# serving. The frontend deploys itself through Vercel on the same push.
+# suite never reaches the VM. Order matters (audit H7): build the new image,
+# run migrations as a one-shot container against the live database, and only
+# then swap containers — a failed migration fails the step while the previous
+# container keeps serving. The VM checks out the exact SHA CI verified, so
+# racing pushes cannot deploy an unreviewed commit (audit H14). The frontend
+# deploys itself through Vercel on the same push.
+#
+# No workflow_dispatch: a manual run would bypass CI's verdict. To redeploy,
+# re-run the completed CI-triggered run instead.
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: deploy-production
@@ -25,19 +30,21 @@ jobs:
   backend:
     name: deploy backend → Oracle VM
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # workflow_run fires on failed CI too — only a green suite deploys.
+    if: github.event.workflow_run.conclusion == 'success'
 
     steps:
       - name: Check out the commit CI just verified
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Deploy over SSH (git pull + docker compose rebuild)
+      - name: Deploy over SSH (build → migrate → swap the verified SHA)
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ secrets.VM_USER }}
           VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           # Secrets are added in plan Phase 4; until then this is a no-op so
@@ -50,6 +57,10 @@ jobs:
           printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+          # checkout -B pins local main to the CI-verified SHA (detached or
+          # stale local state cannot drift the deploy). Migrations run in a
+          # one-shot container BEFORE the swap; --wait fails the step if the
+          # new container never goes healthy instead of leaving it crash-looping.
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             "${VM_USER:-ubuntu}@${VM_HOST}" \
-            'set -eu; cd /opt/metalpro; git fetch origin; git checkout main; git pull --ff-only; docker compose -f deploy/docker-compose.yml build; docker compose -f deploy/docker-compose.yml up -d --remove-orphans'
+            "set -eu; cd /opt/metalpro; git fetch origin; git checkout -B main ${HEAD_SHA}; docker compose -f deploy/docker-compose.yml build; docker compose -f deploy/docker-compose.yml run --rm app alembic upgrade head; docker compose -f deploy/docker-compose.yml up -d --remove-orphans --wait --wait-timeout 300"

@@ -20,6 +20,8 @@ log() {
 }
 
 # 1. Health through the local proxy — exercises app + Caddy together.
+# /readyz (not /healthz) also verifies the database and object storage, so a
+# dead Neon connection fails the nightly gate instead of staying green.
 # HTTPS because Caddy's automatic HTTPS 301s plain HTTP; --resolve pins
 # the connection to loopback while presenting the real name, so SNI,
 # Host (Caddy site block + the app's TrustedHostMiddleware/ALLOWED_HOSTS)
@@ -33,8 +35,8 @@ if [ -f "$env_file" ]; then
 fi
 code="$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 30 \
 	--resolve "${api_domain}:443:127.0.0.1" \
-	"https://${api_domain}/healthz" 2>/dev/null || printf 000)"
-log "healthz=$code"
+	"https://${api_domain}/readyz" 2>/dev/null || printf 000)"
+log "readyz=$code"
 [ "$code" = "200" ] || {
 	log "ERROR: health check failed (http=$code)"
 	exit 1

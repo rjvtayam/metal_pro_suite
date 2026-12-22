@@ -13,6 +13,23 @@ def test_healthz():
         assert "x-request-id" in res.headers
 
 
+def test_readyz_never_500s_and_reports_failing_checks():
+    """Readiness answers 200 (deps reachable) or 503 (checks listed).
+
+    Shape-only on purpose: CI and dev machines may have no database, and a
+    probe endpoint must degrade to a clear 503 — never an exception.
+    """
+    with TestClient(create_app()) as client:
+        res = client.get("/readyz")
+        assert res.status_code in (200, 503)
+        body = res.json()
+        if res.status_code == 200:
+            assert body == {"status": "ok"}
+        else:
+            assert body["status"] == "unavailable"
+            assert set(body["checks"]) <= {"database", "storage"}
+
+
 def test_unknown_route_uses_error_envelope():
     with TestClient(create_app()) as client:
         res = client.get("/api/v1/nope")

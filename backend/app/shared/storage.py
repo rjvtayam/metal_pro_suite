@@ -136,6 +136,28 @@ def _bucket_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=httpx.Timeout(60.0))
 
 
+async def bucket_reachable() -> bool:
+    """Readiness probe: one signed GET on the bucket root (plan H9/H10).
+
+    Local-disk mode (no bucket configured) has nothing to probe and counts
+    as reachable. In bucket mode a 200 proves endpoint, credentials and
+    SigV4 region are all correct — a wrong region or key answers 403, a
+    missing bucket 404, an unreachable endpoint raises — so a broken
+    STORAGE_* configuration fails /readyz instead of surfacing as 403s on
+    every upload. Short timeout: the probe sits inside the health check.
+    """
+    if not bucket_configured():
+        return True
+    url = _bucket_url("")
+    headers = _bucket_auth_headers("GET", url, payload=b"")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(3.0)) as client:
+            response = await client.get(url, headers=headers)
+    except httpx.HTTPError:
+        return False
+    return response.status_code == 200
+
+
 async def put_object(storage_key: str, data: bytes, *, content_type: str) -> None:
     """Upload bytes to the configured bucket (server-side SigV4 PUT)."""
     if not bucket_configured():

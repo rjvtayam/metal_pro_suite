@@ -50,8 +50,9 @@ def read_only_paths():
         # Streaming, binary and the schema itself are not plain JSON reads.
         if path.startswith(("/api/v1/events", "/media")) or path.endswith(".json"):
             continue
-        # Liveness stays public by design.
-        if path == "/healthz":
+        # Liveness and readiness stay public by design (compose/systemd probe
+        # them without credentials).
+        if path in ("/healthz", "/readyz"):
             continue
         paths.append(path)
     return sorted(set(paths))

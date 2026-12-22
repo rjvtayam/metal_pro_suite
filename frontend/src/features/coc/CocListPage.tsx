@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useDeleteCocApiV1CertificatesCocCocIdDelete } from '../../shared/api/generated/endpoints'
+import {
+  listCocsApiV1CertificatesCocGet,
+  listProjectsApiV1ProjectsGet,
+  useDeleteCocApiV1CertificatesCocCocIdDelete,
+} from '../../shared/api/generated/endpoints'
 import { api, ApiError } from '../../shared/lib/api'
+import { fetchAllPages } from '../../shared/lib/fetch-all'
 import { formatDate } from '../../shared/lib/formatters'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
@@ -43,14 +48,19 @@ export function CocListPage() {
   const canWrite = can(user?.role, 'certificate.write')
   const [statusFilter, setStatusFilter] = useState('')
 
+  // Zero-truncation (audit C2): page through the whole register — the status
+  // chips, the "X of Y" counter and the filter operate on every COC, never on
+  // a single request's capped first page.
   const { data: cocs = [], isLoading } = useQuery({
     queryKey: ['cocs', 'list'],
-    queryFn: () => api.get<CocListItem[]>('/certificates/coc?limit=100'),
+    queryFn: () => fetchAllPages<CocListItem>((p) => listCocsApiV1CertificatesCocGet(p)),
   })
 
+  // Same for the dropdown: every project must be selectable, however many
+  // exist — an unlisted project would silently be missing from New COC.
   const { data: projects = [] } = useQuery({
     queryKey: ['projects', 'options'],
-    queryFn: () => api.get<ProjectOption[]>('/projects?limit=100'),
+    queryFn: () => fetchAllPages<ProjectOption>((p) => listProjectsApiV1ProjectsGet(p)),
   })
 
   const projectLabel = (id: string) => {

@@ -3,7 +3,10 @@
 Audit rows and login throttling both key on the client IP, so it must be the
 real peer unless a trusted reverse proxy says otherwise. The production Caddy
 config overwrites X-Real-IP / X-Forwarded-For (deploy/Caddyfile), which is
-what makes the first XFF hop safe to trust.
+what makes the first XFF hop safe to trust. cf-connecting-ip is never
+trusted: there is no Cloudflare in this stack, Caddy deletes the header at
+the proxy, and honouring a client-sent value would forge audit IPs and
+per-IP rate-limit keys (audit C3/M1).
 """
 
 from fastapi import Request
@@ -32,15 +35,25 @@ def test_socket_peer_wins_when_proxy_headers_are_not_trusted(monkeypatch):
     assert deps.get_client_ip(req) == "10.0.0.9"
 
 
-def test_cf_connecting_ip_is_preferred_when_trusted(monkeypatch):
+def test_cf_connecting_ip_is_never_trusted(monkeypatch):
+    """cf-connecting-ip must lose to the proxy header, or be ignored.
+
+    Caddy deletes this header (deploy/Caddyfile header_up -cf-connecting-ip)
+    and deps.py refuses to read it, so a client-sent value can never become
+    the audit-log IP or the per-IP throttle key (audit C3/M1).
+    """
     monkeypatch.setattr(deps.settings, "trust_proxy_headers", True)
+    # cf present next to a proxy-set header -> the proxy header wins
     req = _request(
         {"Cf-Connecting-Ip": "198.51.100.2", "X-Real-IP": "198.51.100.3"},
     )
-    assert deps.get_client_ip(req) == "198.51.100.2"
+    assert deps.get_client_ip(req) == "198.51.100.3"
+    # cf alone -> ignored entirely, the socket peer wins
+    req = _request({"Cf-Connecting-Ip": "198.51.100.2"})
+    assert deps.get_client_ip(req) == "10.0.0.9"
 
 
-def test_x_real_ip_is_used_without_cf_header(monkeypatch):
+def test_x_real_ip_is_used_when_trusted(monkeypatch):
     monkeypatch.setattr(deps.settings, "trust_proxy_headers", True)
     req = _request({"X-Real-IP": "198.51.100.4"})
     assert deps.get_client_ip(req) == "198.51.100.4"
