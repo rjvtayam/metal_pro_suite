@@ -58,6 +58,10 @@ npm run codegen
 Never hand-edit `generated/` — it is overwritten. Wrap generated models in
 feature-local helpers instead.
 
+CI enforces freshness: the `openapi client drift` job boots the API,
+re-runs `npm run codegen`, and fails when the committed output is stale —
+after changing any route or schema, regenerate and commit the result.
+
 ## Conventions that matter here
 
 - **Money is `Decimal` and `NUMERIC(14,2)`.** No floats in backend code; the

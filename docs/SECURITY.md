@@ -14,6 +14,8 @@ are enforced by the suite that CI runs (`.github/workflows/ci.yml`).
 | 429 responses use the error envelope and send `Retry-After` | `core/exceptions.py` | `test_ratelimit_unit.py` |
 | Production startup refuses: placeholder/short `JWT_SECRET`, `DEBUG=true`, `*` or localhost origins, `*` or localhost `ALLOWED_HOSTS`, bundled DB credentials, bucket without keys | `core/config.py` (`_guard_production`) | `test_config_unit.py` |
 | Security headers on every response (nosniff, `X-Frame-Options: DENY`, CSP `default-src 'none'; frame-ancestors 'none'`), narrower policy for `/media`, HSTS over TLS | `middleware/security_headers.py` | `test_app.py` |
+| SPA edge headers on Vercel (`frontend/vercel.json`): `script-src 'self'` (the build has no inline scripts), `object-src 'none'`, `frame-ancestors 'none'`, nosniff, DENY, Referrer-Policy, Permissions-Policy, HSTS + SPA fallback rewrite | `frontend/vercel.json` | — (edge config; `connect-src`/`img-src` stay wide until the API origin is fixed in Phase 5, then tighten) |
+| Refresh tokens bound to `auth_sessions` rows (SHA-256): rotation with `jti` nonce, replayed pre-rotation tokens rejected, `POST /auth/logout` revokes server-side and is idempotent | `modules/users/{models,service,router}.py`, `core/security.py` | `test_auth_session_api_db.py`, `test_users_service_db.py` |
 | Host header allowlist | `main.py` + `ALLOWED_HOSTS` | `test_app.py` |
 | Client IP taken from the socket unless `TRUST_PROXY_HEADERS=true` | `core/deps.py` | — |
 | Uploads: magic-byte sniffing, Pillow verification, random server keys, HMAC-signed expiring URLs, size cap in middleware and service | `modules/media/`, `middleware/upload_guard.py` | `test_media_db.py` |

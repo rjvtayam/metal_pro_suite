@@ -290,7 +290,8 @@ Local work, CI-green on `main`. No public surface yet.
    (fallback: distro Chromium, P0-2).
 5. Install Docker Engine + compose plugin; clone the repo to `/opt/metalpro`.
 6. `docker compose up -d` with the §6 env (bring-up values) → `https://<vm-host>/healthz` 200.
-7. Install the watchdog timer (P0-8) and verify it fires.
+7. Install the watchdog timer (P0-8) **and the backup timer**
+   (`deploy/backup.timer` → nightly `pg_dump`, §10) and verify both fire.
 
 ### Phase 3 — frontend on Vercel (~20 min)
 1. Import repo → root **`frontend/`** → framework Vite → Node 24 → build `npm run build` →
@@ -362,6 +363,17 @@ rollback never meets a schema it cannot run against.
 | Lost secrets | Rotate `JWT_SECRET` (logs everyone out) + R2 keys + SMTP password | minutes |
 | VM lost / reclaimed / region outage | Recreate from `deploy/` + `backend/Dockerfile` (all state lives in Neon + R2 + git); DNS still points at the IP or is re-pointed | hours |
 | Local VM files (logs, old images) | `docker compose` + Neon/R2 hold everything that matters — the VM is disposable by design | — |
+
+**Backups (nightly pg_dump).** `deploy/backup.timer` runs `deploy/backup.sh` at
+01:00 (before the 02:00 watchdog window): `pg_dump --format=custom` inside the
+pinned `postgres:17-alpine` container (no host client package; **bump
+`BACKUP_PG_IMAGE` when Neon upgrades** — pg_dump can never dump a newer server,
+and a version mismatch fails the run, which systemd alerts on) →
+`/var/backups/metalpro/`, **14-day retention** (`BACKUP_KEEP_DAYS`), empty or
+failed dumps exit non-zero → systemd mail. Install alongside the watchdog timer
+(Phase 2 step 7): `systemctl enable --now backup.timer`. Restore = `pg_restore
+--clean --if-exists` into a **new Neon branch**, then diff back (same flow as
+the data-loss row above). An offsite second copy (OCI Object Storage) is §13.
 
 ---
 

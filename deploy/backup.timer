@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly METAL PRO database backup
+
+[Timer]
+# 01:00 — before the 02:00 watchdog window (watchdog.timer) so a slow dump
+# never competes with the idle-reclamation CPU burn.
+OnCalendar=*-*-* 01:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

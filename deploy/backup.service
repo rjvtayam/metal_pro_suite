@@ -1,0 +1,10 @@
+[Unit]
+Description=METAL PRO SUITE nightly database backup (deploy plan §10)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Invoked via sh so the runbook never depends on the exec bit surviving git.
+# Runs as root: it needs the docker socket to run pg_dump in a container.
+ExecStart=/bin/sh /opt/metalpro/deploy/backup.sh
