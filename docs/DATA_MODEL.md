@@ -58,6 +58,7 @@ users ──── audit_logs · document_sequences · media
 | Table | Key columns |
 |-------|-------------|
 | `users` | id, email (uniq), password_hash (argon2id), full_name, **role** enum(`admin`,`sales_estimator`,`engineer`,`project_manager`,`finance`,`viewer`), is_active, mfa_secret_enc, last_login, timestamps |
+| `auth_sessions` | id, user_id → users (CASCADE), refresh_token_hash (sha256, uniq), expires_at, revoked_at, timestamps — one row per issued refresh token; refresh rotates the hash in place, `POST /auth/logout` sets revoked_at |
 | `audit_logs` | id, actor_id, action, entity, entity_id, ip, diff JSONB, created_at — **append-only** |
 
 RBAC is enforced by FastAPI dependencies per route; role → permission map lives in

@@ -36,9 +36,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(['auth', 'me'], res.user)
   }
 
-  const logout = () => {
+  const logout = async () => {
+    const refresh = tokenStore.getRefresh()
+    // Clear local state first: even if the API is unreachable, the user is
+    // logged out on this device.
     tokenStore.clear()
     queryClient.clear()
+    if (refresh) {
+      // Best-effort server-side revocation (auth_sessions), bounded so a dead
+      // API can never trap the user behind the sign-out button.
+      await Promise.race([
+        api.post('/auth/logout', { refresh_token: refresh }).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ])
+    }
     // Full reload clears all in-memory state (router, query cache, context).
     window.location.assign('/login')
   }

@@ -18,7 +18,7 @@ from app.core.exceptions import (
     PermissionDeniedError,
     UnauthorizedError,
 )
-from app.core.security import create_refresh_token, decode_access_token
+from app.core.security import decode_access_token
 from app.modules.users import service as users_service
 from app.modules.users.models import User
 
@@ -180,13 +180,22 @@ async def test_list_users_can_exclude_inactive(db_session):
 
 async def test_refresh_session_rotates_tokens_and_rejects_bad_input(db_session):
     user = await _user(db_session, "refresh@metalpro.ph")
-
-    access, refresh, resolved = await users_service.refresh_session(
-        db_session, refresh_token=create_refresh_token(user_id=user.id, role=user.role)
+    # Real login: only authenticate() binds the token to an auth_sessions row.
+    _, refresh, resolved = await users_service.authenticate(
+        db_session, email="refresh@metalpro.ph", password="InitialPass!2026"
     )
     assert resolved.id == user.id
+
+    access, next_refresh, resolved2 = await users_service.refresh_session(
+        db_session, refresh_token=refresh
+    )
+    assert resolved2.id == user.id
     assert decode_access_token(access) is not None
-    assert refresh != access
+    assert next_refresh != refresh
+
+    # Rotation: the old token's hash was rewritten, so a replay finds no row.
+    with pytest.raises(UnauthorizedError, match="Invalid or expired refresh token"):
+        await users_service.refresh_session(db_session, refresh_token=refresh)
 
     with pytest.raises(UnauthorizedError, match="Invalid or expired refresh token"):
         await users_service.refresh_session(db_session, refresh_token="garbage")
@@ -196,8 +205,40 @@ async def test_refresh_session_rotates_tokens_and_rejects_bad_input(db_session):
     )
     with pytest.raises(UnauthorizedError, match="not found or inactive"):
         await users_service.refresh_session(
-            db_session, refresh_token=create_refresh_token(user_id=user.id, role=user.role)
+            db_session, refresh_token=next_refresh
         )
+
+
+async def test_logout_revokes_the_session_and_is_idempotent(db_session):
+    await _user(db_session, "logout@metalpro.ph")
+    _, refresh, _ = await users_service.authenticate(
+        db_session, email="logout@metalpro.ph", password="InitialPass!2026"
+    )
+
+    await users_service.revoke_session(db_session, refresh_token=refresh)
+
+    # the revoked session can no longer mint tokens
+    with pytest.raises(UnauthorizedError, match="Invalid or expired refresh token"):
+        await users_service.refresh_session(db_session, refresh_token=refresh)
+
+    # revoking again — and revoking an unknown token — are no-ops
+    await users_service.revoke_session(db_session, refresh_token=refresh)
+    await users_service.revoke_session(db_session, refresh_token="unknown-token")
+
+    from sqlalchemy import select
+
+    from app.core.security import hash_refresh_token
+    from app.modules.users.models import AuthSession
+
+    row = (
+        await db_session.execute(
+            select(AuthSession).where(
+                AuthSession.refresh_token_hash == hash_refresh_token(refresh)
+            )
+        )
+    ).scalar_one_or_none()
+    assert row is not None
+    assert row.revoked_at is not None
 
 
 async def test_get_current_user_rejects_inactive_accounts(db_session):

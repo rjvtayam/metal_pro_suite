@@ -6,7 +6,7 @@ request.state.user / request.state.role for the RBAC dependency.
 
 import hashlib
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError, VerifyMismatchError
@@ -28,6 +28,15 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
 
 
+def hash_refresh_token(token: str) -> str:
+    """Server-side lookup key for a refresh token (auth_sessions).
+
+    Stored instead of the raw JWT so a database leak does not hand out
+    live sessions; the hash is what refresh/logout match against.
+    """
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def create_access_token(*, user_id: UUID, role: str) -> str:
     now = datetime.now(tz=UTC)
     payload = {
@@ -46,6 +55,11 @@ def create_refresh_token(*, user_id: UUID, role: str) -> str:
         "sub": str(user_id),
         "role": role,
         "typ": "refresh",
+        # Nonce: without it, two refreshes in the same second encode to a
+        # byte-identical JWT (payload is otherwise deterministic), which would
+        # make rotation a no-op — the "old" token would still match the
+        # rotated auth_sessions hash.
+        "jti": str(uuid4()),
         "iat": now,
         "exp": now + timedelta(days=settings.refresh_token_ttl_days),
     }

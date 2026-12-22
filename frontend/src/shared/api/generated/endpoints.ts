@@ -86,6 +86,7 @@ import type {
   ListWacsApiV1CertificatesWacGetParams,
   LoginRequest,
   LoginResponse,
+  LogoutApiV1AuthLogoutPost200,
   MeUpdateRequest,
   MediaOut,
   NotificationDismissAllIn,
@@ -8329,6 +8330,107 @@ export const useRefreshApiV1AuthRefreshPost = <TError = ErrorType<HTTPValidation
         TContext
       > => {
       return useMutation(getRefreshApiV1AuthRefreshPostMutationOptions(options), queryClient);
+    }
+
+export type logoutApiV1AuthLogoutPostResponse200 = {
+  data: LogoutApiV1AuthLogoutPost200
+  status: 200
+}
+
+export type logoutApiV1AuthLogoutPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type logoutApiV1AuthLogoutPostResponseSuccess = (logoutApiV1AuthLogoutPostResponse200) & {
+  headers: Headers;
+};
+export type logoutApiV1AuthLogoutPostResponseError = (logoutApiV1AuthLogoutPostResponse422) & {
+  headers: Headers;
+};
+
+export type logoutApiV1AuthLogoutPostResponse = (logoutApiV1AuthLogoutPostResponseSuccess | logoutApiV1AuthLogoutPostResponseError)
+
+export const getLogoutApiV1AuthLogoutPostUrl = () => {
+
+
+
+
+  return `/api/v1/auth/logout`
+}
+
+/**
+ * Revoke the server-side session behind the refresh token.
+ *
+ * Idempotent: an unknown or already-revoked token still returns ok, so the
+ * browser can always finish clearing its local state.
+ * @summary Logout
+ */
+export const logoutApiV1AuthLogoutPost = async (refreshRequest: RefreshRequest, options?: Parameters<typeof request>[1]): Promise<logoutApiV1AuthLogoutPostResponse> => {
+
+  return request<logoutApiV1AuthLogoutPostResponse>(getLogoutApiV1AuthLogoutPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(refreshRequest)
+  }
+);}
+
+
+
+
+
+export const getLogoutApiV1AuthLogoutPostMutationKey = () => ['logoutApiV1AuthLogoutPost'] as const;
+
+export const getLogoutApiV1AuthLogoutPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,LogoutApiV1AuthLogoutPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,LogoutApiV1AuthLogoutPostMutationVariables, TContext> => {
+
+const mutationKey = getLogoutApiV1AuthLogoutPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, LogoutApiV1AuthLogoutPostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  logoutApiV1AuthLogoutPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LogoutApiV1AuthLogoutPostMutationResult = NonNullable<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>>
+    export type LogoutApiV1AuthLogoutPostMutationBody = BodyType<RefreshRequest>
+    export type LogoutApiV1AuthLogoutPostMutationError = ErrorType<HTTPValidationError>
+    export type LogoutApiV1AuthLogoutPostMutationVariables = {data: BodyType<RefreshRequest>}
+
+    /**
+ * Revoke the server-side session behind the refresh token.
+ *
+ * Idempotent: an unknown or already-revoked token still returns ok, so the
+ * browser can always finish clearing its local state.
+ * @summary Logout
+ */
+export const useLogoutApiV1AuthLogoutPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>, TError,LogoutApiV1AuthLogoutPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof logoutApiV1AuthLogoutPost>>,
+        TError,
+        LogoutApiV1AuthLogoutPostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getLogoutApiV1AuthLogoutPostMutationOptions(options), queryClient);
     }
 
 export type meApiV1AuthMeGetResponse200 = {

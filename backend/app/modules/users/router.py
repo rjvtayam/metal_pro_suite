@@ -85,6 +85,17 @@ async def refresh(payload: RefreshRequest, session: SessionDep):
     )
 
 
+@auth_router.post("/auth/logout", tags=["auth"])
+async def logout(payload: RefreshRequest, session: SessionDep) -> dict[str, bool]:
+    """Revoke the server-side session behind the refresh token.
+
+    Idempotent: an unknown or already-revoked token still returns ok, so the
+    browser can always finish clearing its local state.
+    """
+    await service.revoke_session(session, refresh_token=payload.refresh_token)
+    return {"ok": True}
+
+
 @auth_router.get("/auth/me", response_model=CurrentUser, tags=["auth"])
 async def me(request: Request, session: SessionDep):
     user_dict = getattr(request.state, "user", None)

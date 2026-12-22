@@ -1,16 +1,16 @@
 """users service — authentication and account management.
 
-Login: argon2id verify + JWT access token (15 min). Phase 2 adds rotating
-refresh tokens + lockout after repeated failures.
+Login: argon2id verify + JWT access token (15 min) bound to an auth_sessions
+row; refresh rotates the session's token hash and logout revokes it.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import BackgroundTasks
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,12 +30,13 @@ from app.core.security import (
     decode_password_reset_token,
     decode_refresh_token,
     hash_password,
+    hash_refresh_token,
     password_fingerprint,
     verify_password,
 )
 from app.modules.mail_settings import service as mail_settings_service
 from app.modules.media import service as media_service
-from app.modules.users.models import User, UserRole
+from app.modules.users.models import AuthSession, User, UserRole
 from app.modules.users.schemas import CurrentUser, UserOut
 from app.shared import audit, storage
 from app.shared.events import queue_event
@@ -160,11 +161,28 @@ async def authenticate(
 
     access = create_access_token(user_id=user.id, role=user.role)
     refresh = create_refresh_token(user_id=user.id, role=user.role)
+
+    # Bind the refresh token to a server-side session so logout can revoke it.
+    # Long-expired rows are pruned opportunistically here — no cron needed.
+    now = datetime.now(tz=UTC)
+    await session.execute(delete(AuthSession).where(AuthSession.expires_at < now))
+    session.add(
+        AuthSession(
+            user_id=user.id,
+            refresh_token_hash=hash_refresh_token(refresh),
+            expires_at=now + timedelta(days=settings.refresh_token_ttl_days),
+        )
+    )
     return access, refresh, user
 
 
 async def refresh_session(session: AsyncSession, *, refresh_token: str) -> tuple[str, str, User]:
-    """Exchange a valid refresh token for a rotated access + refresh pair."""
+    """Exchange a valid refresh token for a rotated access + refresh pair.
+
+    The token must match a live auth_sessions row. Rotation rewrites the
+    stored hash, so replaying the previous token finds nothing and fails —
+    a stolen-and-used-then-rotated token is dead on its next use.
+    """
     resolved = decode_refresh_token(refresh_token)
     if resolved is None:
         raise UnauthorizedError("Invalid or expired refresh token.")
@@ -172,9 +190,44 @@ async def refresh_session(session: AsyncSession, *, refresh_token: str) -> tuple
     user = await session.get(User, user_id)
     if user is None or not user.is_active or user.service_ended_at is not None:
         raise UnauthorizedError("Account not found or inactive.")
+
+    row = (
+        await session.execute(
+            select(AuthSession).where(
+                AuthSession.refresh_token_hash == hash_refresh_token(refresh_token)
+            )
+        )
+    ).scalar_one_or_none()
+    now = datetime.now(tz=UTC)
+    if row is None or row.revoked_at is not None or row.expires_at <= now:
+        raise UnauthorizedError("Invalid or expired refresh token.")
+
     access = create_access_token(user_id=user.id, role=user.role)
     new_refresh = create_refresh_token(user_id=user.id, role=user.role)
+    # Rotate in place: the old token's hash is gone, and the session's
+    # lifetime slides forward with each refresh.
+    row.refresh_token_hash = hash_refresh_token(new_refresh)
+    row.expires_at = now + timedelta(days=settings.refresh_token_ttl_days)
+    await session.flush()
     return access, new_refresh, user
+
+
+async def revoke_session(session: AsyncSession, *, refresh_token: str) -> None:
+    """Logout: kill the session bound to this refresh token (idempotent).
+
+    A token that is unknown, already revoked, or garbage is a no-op so the
+    client can always complete its local logout.
+    """
+    row = (
+        await session.execute(
+            select(AuthSession).where(
+                AuthSession.refresh_token_hash == hash_refresh_token(refresh_token)
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None and row.revoked_at is None:
+        row.revoked_at = datetime.now(tz=UTC)
+        await session.flush()
 
 
 async def get_current_user(session: AsyncSession, user_id: UUID) -> User:

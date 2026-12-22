@@ -107,6 +107,7 @@ export * from './listUsersApiV1UsersGetParams';
 export * from './listWacsApiV1CertificatesWacGetParams';
 export * from './loginRequest';
 export * from './loginResponse';
+export * from './logoutApiV1AuthLogoutPost200';
 export * from './mediaOut';
 export * from './meUpdateRequest';
 export * from './moduleCoverageItem';
