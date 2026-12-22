@@ -65,7 +65,7 @@ export function ProjectsPage() {
   })
   const stats = statsRes?.status === 200 ? statsRes.data : undefined
 
-  const { data: projRes, isLoading } = useListProjectsApiV1ProjectsGet(
+  const { data: projRes, isLoading, error: listError } = useListProjectsApiV1ProjectsGet(
     {
       status: statusFilter || undefined,
       search: term || undefined,
@@ -344,6 +344,7 @@ export function ProjectsPage() {
             rows={rows}
             rowKey={(p) => p.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(p) => navigate(`/projects/${p.id}`)}
             emptyMessage={
               statusFilter || term || clientIdFilter

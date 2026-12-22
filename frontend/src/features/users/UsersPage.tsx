@@ -105,7 +105,7 @@ export function UsersPage() {
   })
   const smtpEnabled = mailRes?.status === 200 && mailRes.data.enabled && Boolean(mailRes.data.host)
 
-  const { data: res, isLoading } = useListUsersApiV1UsersGet(
+  const { data: res, isLoading, error: listError } = useListUsersApiV1UsersGet(
     { include_inactive: true },
     { query: { queryKey: ['users', 'list'] } },
   )
@@ -648,6 +648,7 @@ export function UsersPage() {
             rows={filteredUsers}
             rowKey={(u) => u.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(u) => setDetailUserId(u.id)}
             emptyMessage="No users match your filter."
           />

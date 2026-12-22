@@ -1,9 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../features/auth/auth'
 import { can } from '../features/auth/permissions'
+import { BIN_QUERY_KEY, fetchBin } from '../features/bin/bin-query'
 import { NotificationMenu } from '../features/notifications/NotificationMenu'
-import { useListBinApiV1BinGet } from '../shared/api/generated/endpoints'
 import { RealtimeProvider } from '../shared/lib/realtime'
 import { useRealtimeStatus } from '../shared/lib/realtimeContext'
 import { LogoMark } from '../shared/ui/Logo'
@@ -122,11 +123,13 @@ function LiveBadge() {
  * Workspace Settings shortcut.
  */
 function HeaderUtilities() {
-  const { data: res } = useListBinApiV1BinGet(
-    { limit: 500 },
-    { query: { queryKey: ['bin'], staleTime: 60_000 } },
-  )
-  const bin = res?.status === 200 ? res.data : undefined
+  // Same key + same fetcher as the Bin page: the badge reads the complete,
+  // zero-truncated bin out of one shared cache entry (audit C2).
+  const { data: bin } = useQuery({
+    queryKey: BIN_QUERY_KEY,
+    staleTime: 60_000,
+    queryFn: fetchBin,
+  })
   const count = bin ? Object.values(bin.counts).reduce((s, n) => s + n, 0) : 0
 
   return (

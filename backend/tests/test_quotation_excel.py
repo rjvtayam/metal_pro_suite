@@ -650,3 +650,25 @@ def test_export_endpoint_auth_and_errors():
         res = client.get(f"/api/v1/quotations/{missing}/export?variant=pdf", headers=auth)
         assert res.status_code == 422
         assert res.json()["error"]["code"] == "validation_error"
+
+
+def test_put_keeps_formula_lookalike_text_literal():
+    """A leading '=' must never become a live formula in the workbook.
+
+    openpyxl types `\"=...\"` as data_type \"f\", so a client-supplied name or
+    remark would execute in the recipient's Excel (formula injection, audit
+    T2). `_put` forces those cells back to text; numbers are untouched.
+    """
+    ws = Workbook().active
+
+    injected = excel_export._put(ws, 1, 1, '=HYPERLINK("http://evil.example","click")')
+    assert injected.data_type == "s"  # inline string, not "f"
+    assert injected.value.startswith("=HYPERLINK")  # literal text is preserved
+
+    plain = excel_export._put(ws, 1, 2, "Fabricate truss")
+    assert plain.data_type == "s"
+    assert plain.value == "Fabricate truss"
+
+    number = excel_export._put(ws, 1, 3, 1500.5)
+    assert number.data_type == "n"
+    assert number.value == 1500.5

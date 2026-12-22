@@ -284,7 +284,7 @@ export function QuotationTab() {
           ))}
         </div>
 
-        {listError && <p className="mt-3 text-sm text-brand">{msg(listError)}</p>}
+        {/* list errors surface inside DataTable as a loud alert state */}
         {importExcel.error && (
           <p className="mt-3 text-sm text-brand">{msg(importExcel.error)}</p>
         )}
@@ -295,6 +295,7 @@ export function QuotationTab() {
             rows={rows}
             rowKey={(q) => q.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(q) => {
               setSelectedId(q.id)
               setEditor(null)

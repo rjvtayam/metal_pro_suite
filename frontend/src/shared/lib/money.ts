@@ -68,7 +68,13 @@ export function toCents(v: string | undefined): bigint {
   const t = (v ?? '').trim()
   if (!t) return 0n
   const neg = t.startsWith('-')
-  const [i, f = ''] = (neg ? t.slice(1) : t).split('.')
+  const parts = (neg ? t.slice(1) : t).split('.')
+  // Guard (audit T2): one malformed amount — scientific notation ("1.2e5"),
+  // a stray letter, a second dot — would throw inside BigInt and take the
+  // whole dashboard render down with it. Degrade to 0 instead of crashing.
+  if (parts.length > 2) return 0n
+  const [i, f = ''] = parts
+  if (!/^\d*$/.test(i) || !/^\d*$/.test(f)) return 0n
   const frac = (f + '00').slice(0, 2)
   const cents = BigInt((i || '0') + frac)
   return neg ? -cents : cents

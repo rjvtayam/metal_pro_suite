@@ -142,8 +142,10 @@ async def _dp_billing(session: AsyncSession, project_id) -> Billing:
     )
 
 
-async def _bin(session: AsyncSession, *, role=Role.ADMIN, entity=None, limit=500):
-    return await list_bin(_request(role), session, entity=entity, limit=limit)
+async def _bin(
+    session: AsyncSession, *, role=Role.ADMIN, entity=None, limit=500, offset=0
+):
+    return await list_bin(_request(role), session, entity=entity, limit=limit, offset=offset)
 
 
 # ------------------------------------------------------- round-trips (7) ------
@@ -546,6 +548,76 @@ def test_bin_unauthenticated_api_is_401():
         res = client.get("/api/v1/bin")
         assert res.status_code == 401
         assert res.json()["error"]["code"] == "unauthorized"
+
+
+async def test_bin_offset_windows_are_disjoint_and_complete(db_session):
+    """offset/limit slice the merged list — no row dropped or duplicated."""
+    _, project = await _client_project(db_session, subject="Paged job")
+    deleted: set[uuid.UUID] = set()
+    for _ in range(3):
+        quotation = await _quotation(db_session, project.id)
+        await quotations_service.soft_delete_quotation(db_session, quotation.id)
+        deleted.add(quotation.id)
+
+    first = await _bin(db_session, entity="quotation", limit=2, offset=0)
+    second = await _bin(db_session, entity="quotation", limit=2, offset=2)
+    assert [len(first.items), len(second.items)] == [2, 1]
+    assert {i.id for i in first.items} | {i.id for i in second.items} == deleted
+    # counts stay global — the tab chip reads the same total at any window
+    assert first.counts["quotation"] == second.counts["quotation"] == 3
+
+
+async def test_bin_gate_rechecks_the_account_in_the_db():
+    """require() on /bin: a deactivated user's still-valid token must fail.
+
+    The bin previously authenticated only against the token, so an account an
+    admin had just deactivated kept full access until the JWT expired.
+    """
+    if not await _db_reachable():
+        pytest.skip("PostgreSQL not reachable")
+
+    import httpx
+
+    from app.core.security import create_access_token
+    from app.main import create_app
+    from app.modules.users.models import User, UserRole
+
+    tag = uuid.uuid4().hex[:8]
+    user = User(
+        email=f"bin-gate-{tag}@metalpro.test",
+        password_hash="x",
+        full_name=f"Bin Gate {tag}",
+        role=UserRole.ADMIN,
+        is_active=True,
+    )
+    await engine.dispose()
+    async with SessionLocal() as session:
+        session.add(user)
+        await session.commit()
+    try:
+        headers = {
+            "Authorization": f"Bearer {create_access_token(user_id=user.id, role='admin')}"
+        }
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app()),
+            base_url="http://testserver",
+        ) as client:
+            # a live admin passes the gate
+            res = await client.get("/api/v1/bin", headers=headers)
+            assert res.status_code == 200
+            # deactivate: the SAME token must stop working immediately
+            async with SessionLocal() as session:
+                row = await session.get(User, user.id)
+                row.is_active = False
+                await session.commit()
+            res = await client.get("/api/v1/bin", headers=headers)
+            assert res.status_code == 401
+            assert res.json()["error"]["code"] == "unauthorized"
+    finally:
+        async with SessionLocal() as session:
+            await session.execute(delete(User).where(User.id == user.id))
+            await session.commit()
+        await engine.dispose()
 
 
 def test_bin_specs_match_module_read_permissions():

@@ -51,7 +51,7 @@ export function CocListPage() {
   // Zero-truncation (audit C2): page through the whole register — the status
   // chips, the "X of Y" counter and the filter operate on every COC, never on
   // a single request's capped first page.
-  const { data: cocs = [], isLoading } = useQuery({
+  const { data: cocs = [], isLoading, error: listError } = useQuery({
     queryKey: ['cocs', 'list'],
     queryFn: () => fetchAllPages<CocListItem>((p) => listCocsApiV1CertificatesCocGet(p)),
   })
@@ -243,6 +243,7 @@ export function CocListPage() {
             rows={rows}
             rowKey={(c) => c.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(c) => navigate(`/certificates/coc/${c.id}`)}
             emptyMessage={
               statusFilter

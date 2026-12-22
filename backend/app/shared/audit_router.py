@@ -2,14 +2,16 @@
 
 import csv
 import io
+from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy import Text, cast, func, or_, select
 
-from app.core.db import SessionDep
+from app.core.db import SessionDep, SessionLocal
 from app.core.rbac import require
 from app.modules.users.models import User
 from app.schemas.base import BaseSchema
@@ -17,8 +19,6 @@ from app.shared.audit_models import AuditLog
 from app.shared.audit_targets import build_target_path, resolve_project_ids
 
 router = APIRouter()
-
-_EXPORT_LIMIT = 5000
 
 
 class AuditLogOut(BaseSchema):
@@ -232,7 +232,6 @@ async def list_audit_logs(
 
 @router.get("/export")
 async def export_audit_logs(
-    session: SessionDep,
     entity: str | None = Query(default=None, max_length=64),
     action: str | None = Query(default=None, max_length=64),
     category: str | None = Query(default=None, max_length=32),
@@ -242,11 +241,20 @@ async def export_audit_logs(
     q: str | None = Query(default=None, max_length=120),
     _: object = Depends(require("*")),
 ):
+    """Stream the filtered audit trail as CSV — with no row cap.
+
+    A server-side cursor feeds rows in batches straight into the response
+    body: the export is complete no matter how large the trail grows (the old
+    5,000-row limit silently truncated it) while memory stays bounded to one
+    batch. The stream opens its own session — request-scoped dependencies are
+    torn down before a streamed body finishes, so the export must not borrow
+    the request's session.
+    """
     stmt = _apply_filters(
         select(AuditLog, User.full_name, User.email)
         .outerjoin(User, User.id == AuditLog.actor_id)
         .order_by(AuditLog.created_at.desc())
-        .limit(_EXPORT_LIMIT),
+        .execution_options(yield_per=500),
         entity=entity,
         action=action,
         category=category,
@@ -255,40 +263,54 @@ async def export_audit_logs(
         date_to=date_to,
         q=q,
     )
-    rows = (await session.execute(stmt)).all()
-
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(
-        [
-            "Timestamp",
-            "Actor",
-            "Actor Email",
-            "Action",
-            "Entity",
-            "Reference ID",
-            "Source IP",
-            "Details",
-        ]
-    )
-    for log, full_name, email in rows:
-        writer.writerow(
-            [
-                _csv_safe(log.created_at.isoformat()),
-                _csv_safe(full_name or "Automated System"),
-                _csv_safe(email or ""),
-                _csv_safe(log.action.replace(".", " ").replace("_", " ").title()),
-                _csv_safe(log.entity.replace("_", " ").title()),
-                _csv_safe(log.entity_id or ""),
-                _csv_safe(log.ip or "Internal"),
-                _csv_safe(_summarize_diff_plain(log.diff)),
-            ]
-        )
 
     slug = entity or "all"
     filename = f"metalpro-audit-{slug}-{datetime.now(tz=UTC).date().isoformat()}.csv"
-    return Response(
-        content=buf.getvalue().encode("utf-8-sig"),
+
+    async def _csv_stream() -> AsyncIterator[str]:
+        async with SessionLocal() as stream_session:
+            result = await stream_session.stream(stmt)
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(
+                [
+                    "Timestamp",
+                    "Actor",
+                    "Actor Email",
+                    "Action",
+                    "Entity",
+                    "Reference ID",
+                    "Source IP",
+                    "Details",
+                ]
+            )
+            # UTF-8 BOM first — Excel opens the streamed CSV without mojibake.
+            yield "\ufeff" + buf.getvalue()
+            buf.seek(0)
+            buf.truncate(0)
+            written = 0
+            async for log, full_name, email in result:
+                writer.writerow(
+                    [
+                        _csv_safe(log.created_at.isoformat()),
+                        _csv_safe(full_name or "Automated System"),
+                        _csv_safe(email or ""),
+                        _csv_safe(log.action.replace(".", " ").replace("_", " ").title()),
+                        _csv_safe(log.entity.replace("_", " ").title()),
+                        _csv_safe(log.entity_id or ""),
+                        _csv_safe(log.ip or "Internal"),
+                        _csv_safe(_summarize_diff_plain(log.diff)),
+                    ]
+                )
+                written += 1
+                if written % 200 == 0:  # flush per batch, not per row
+                    yield buf.getvalue()
+                    buf.seek(0)
+                    buf.truncate(0)
+            yield buf.getvalue()
+
+    return StreamingResponse(
+        _csv_stream(),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

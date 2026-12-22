@@ -109,6 +109,9 @@ def require(permission: str):
                 if not row.is_active or row.service_ended_at is not None:
                     raise UnauthorizedError("Account is inactive or its service has ended.")
                 role = row.role
+                # Hand the DB-fresh role back so downstream filters (e.g. the
+                # bin's per-entity view) never act on the token's stale copy.
+                request.state.role = role
         if not has_permission(role, permission):
             raise PermissionDeniedError(f"Missing permission: {permission}")
         return request.state.user

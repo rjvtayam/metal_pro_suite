@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionDep
 from app.core.exceptions import PermissionDeniedError, UnauthorizedError, UnprocessableError
-from app.core.rbac import has_permission
+from app.core.rbac import has_permission, require
 from app.modules.billing.models import Billing
 from app.modules.bom.models import Bom
 from app.modules.clients.models import Client
@@ -209,8 +209,18 @@ async def list_bin(
     session: SessionDep,
     entity: str | None = Query(default=None, max_length=32),
     limit: int = Query(default=500, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: object = Depends(require("dashboard.read")),
 ):
-    """Merged bin listing (D6: filtered by per-entity read permission)."""
+    """Merged bin listing (D6: filtered by per-entity read permission).
+
+    `require` re-validates the account against the database on every call — a
+    deactivated or service-ended user is rejected even while their token is
+    still valid (audit: the bin previously skipped it). The per-entity read
+    filter below then narrows rows to what the role may see. `offset`/`limit`
+    window the merged, date-ordered list; `counts` stay global so tabs and
+    chips remain exact at any window (zero truncation).
+    """
     role = getattr(request.state, "role", None)
     if role is None:
         raise UnauthorizedError("Authentication required.")
@@ -251,8 +261,11 @@ async def list_bin(
                 await session.execute(
                     select(model)
                     .where(model.deleted_at.is_not(None))
-                    .order_by(model.deleted_at.desc())
-                    .limit(limit)
+                    # id breaks deleted_at ties so two windows can never
+                    # overlap or skip a row (paging must be deterministic)
+                    .order_by(model.deleted_at.desc(), model.id.desc())
+                    # the merged window needs each entity's top offset+limit
+                    .limit(limit + offset)
                 )
             ).scalars()
         )
@@ -365,5 +378,5 @@ async def list_bin(
         if actor is not None:
             it.deleted_by = names.get(actor)
 
-    items.sort(key=lambda i: i.deleted_at, reverse=True)
-    return BinOut(items=items[:limit], counts=counts)
+    items.sort(key=lambda i: (i.deleted_at, i.id), reverse=True)
+    return BinOut(items=items[offset : offset + limit], counts=counts)

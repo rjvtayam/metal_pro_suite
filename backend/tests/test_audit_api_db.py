@@ -1,5 +1,7 @@
 """Tests for Audit Trail search, filters, target resolution, actors, and CSV export."""
 
+import csv
+import io
 import socket
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -164,6 +166,66 @@ async def test_audit_trail_filters_actors_and_csv_export():
         await engine.dispose()
         async with SessionLocal() as session:
             await session.execute(delete(AuditLog).where(AuditLog.id.in_(created_logs)))
+            await session.execute(delete(User).where(User.id == actor.id))
+            await session.commit()
+        await engine.dispose()
+
+
+async def test_csv_export_streams_every_row_with_no_cap():
+    """The compliance export must include every matching row.
+
+    It used to slice at 5,000 rows (`_EXPORT_LIMIT`) — silently dropping the
+    rest of the trail (audit H). The endpoint now streams through a
+    server-side cursor with no cap, so >5,000 rows must all arrive.
+    """
+    if not _postgres_listening():
+        pytest.skip("PostgreSQL not reachable")
+
+    total = 5001
+    tag = uuid.uuid4().hex[:8].lower()
+    actor = User(
+        email=f"audit-bulk-{tag}@metalpro.test",
+        password_hash="x",
+        full_name=f"Bulk Auditor {tag}",
+        role=UserRole.ADMIN,
+        is_active=True,
+    )
+    await engine.dispose()
+    async with SessionLocal() as session:
+        session.add(actor)
+        await session.flush()
+        now = datetime.now(tz=UTC)
+        session.add_all(
+            [
+                AuditLog(
+                    actor_id=actor.id,
+                    action="client.updated",
+                    entity="client",
+                    entity_id=str(uuid.uuid4()),
+                    diff={"name": f"Row {i}"},
+                    created_at=now - timedelta(seconds=i),
+                )
+                for i in range(total)
+            ]
+        )
+        await session.commit()
+
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_app()),
+            base_url="http://testserver",
+        ) as client:
+            res = await client.get(
+                f"/api/v1/audit-logs/export?actor_id={actor.id}",
+                headers=_headers(actor.id, role="admin"),
+            )
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("text/csv")
+        parsed = list(csv.reader(io.StringIO(res.text)))
+        assert len(parsed) - 1 == total  # header + every row, not a 5,000 slice
+    finally:
+        async with SessionLocal() as session:
+            await session.execute(delete(AuditLog).where(AuditLog.actor_id == actor.id))
             await session.execute(delete(User).where(User.id == actor.id))
             await session.commit()
         await engine.dispose()

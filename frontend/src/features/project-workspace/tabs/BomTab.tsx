@@ -141,7 +141,7 @@ export function BomTab() {
 
   const canWrite = can(user?.role, 'bom.write')
 
-  const { data: listRes, isLoading } = useListBomsApiV1BomsGet(
+  const { data: listRes, isLoading, error: listError } = useListBomsApiV1BomsGet(
     { project_id: project.id, limit: 500 },
     { query: { queryKey: ['boms', 'tab', project.id] } },
   )
@@ -307,6 +307,7 @@ export function BomTab() {
             rows={rows}
             rowKey={(b) => b.id}
             loading={isLoading}
+            error={listError}
             defaultSort={{ key: 'created', dir: 'desc' }}
             onRowClick={(b) => {
               setSelectedId(b.id)

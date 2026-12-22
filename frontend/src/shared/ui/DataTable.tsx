@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
+import { ApiError } from '../lib/api'
+
 export type SortDir = 'asc' | 'desc'
 export type SortValue = string | number | null | undefined
 
@@ -23,6 +25,12 @@ interface DataTableProps<T> {
   rowKey: (row: T) => string
   loading?: boolean
   emptyMessage?: string
+  /**
+   * The list query failed (audit T2). Renders a loud error state instead of
+   * the misleading "Nothing here yet" empty state — a failed load must never
+   * look like an empty register. Pass react-query's `error` (null when fine).
+   */
+  error?: unknown
   onRowClick?: (row: T) => void
   /**
    * Initial sort (only honoured when that column defines a sortValue).
@@ -37,6 +45,14 @@ interface SortState {
 }
 
 const isEmpty = (v: SortValue): boolean => v === null || v === undefined || v === ''
+
+/** Readable message for a failed list query. */
+function errorText(err: unknown): string {
+  if (err instanceof ApiError) return err.message
+  if (err instanceof Error) return err.message
+  if (typeof err === 'string' && err) return err
+  return 'Unexpected error'
+}
 
 /** Numbers compare numerically; everything else compares naturally. */
 function compareValues(a: SortValue, b: SortValue): number {
@@ -67,6 +83,7 @@ export function DataTable<T>({
   rowKey,
   loading = false,
   emptyMessage = 'Nothing here yet.',
+  error,
   onRowClick,
   defaultSort,
 }: DataTableProps<T>) {
@@ -99,6 +116,26 @@ export function DataTable<T>({
   }
 
   if (rows.length === 0) {
+    if (error != null) {
+      // Failed load ≠ empty register: say so loudly (audit T2).
+      return (
+        <div
+          role="alert"
+          className="rounded-xl border border-dashed border-brand/40 bg-brand-light/40 px-6 py-10 text-center"
+        >
+          <span
+            className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-brand/10"
+            aria-hidden
+          >
+            <span className="h-2 w-2 rounded-full bg-brand" />
+          </span>
+          <p className="text-sm font-medium text-brand">
+            Could not load this list — {errorText(error)}
+          </p>
+          <p className="mt-1 text-xs text-steel">Check your connection, then reload the page.</p>
+        </div>
+      )
+    }
     return (
       <div className="rounded-xl border border-dashed border-line bg-white/70 px-6 py-10 text-center">
         <span

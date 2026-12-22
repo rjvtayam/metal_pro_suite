@@ -79,7 +79,7 @@ export function CocTab() {
   const canWrite = can(user?.role, 'certificate.write')
   const canIssue = can(user?.role, 'certificate.issue')
 
-  const { data: listRes, isLoading } = useListCocsApiV1CertificatesCocGet(
+  const { data: listRes, isLoading, error: listError } = useListCocsApiV1CertificatesCocGet(
     { project_id: project.id, limit: 500 },
     { query: { queryKey: ['cocs', 'tab', project.id] } },
   )
@@ -213,6 +213,7 @@ export function CocTab() {
             rows={rows}
             rowKey={(c) => c.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(c) => {
               setSelectedId(c.id)
               setEditing(false)

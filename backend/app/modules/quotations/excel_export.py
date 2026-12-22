@@ -245,6 +245,12 @@ def _put(
     explicit so no workbook-default index can leak in."""
     cell = ws.cell(row=row, column=col)
     cell.value = value
+    if isinstance(value, str) and value.startswith("="):
+        # openpyxl types a leading "=" as a LIVE formula (data_type "f"), so a
+        # client-supplied name/remark would execute in the recipient's Excel —
+        # spreadsheet formula injection (audit T2). Force text: the cell keeps
+        # the literal string and the file stores it as an inline string.
+        cell.data_type = "s"
     cell.font = font
     cell.alignment = align
     if fmt is not None:

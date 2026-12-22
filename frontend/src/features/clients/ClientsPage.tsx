@@ -160,7 +160,7 @@ export function ClientsPage() {
   })
   const stats = statsRes?.status === 200 ? statsRes.data : undefined
 
-  const { data: listRes, isLoading } = useListClientsApiV1ClientsGet(
+  const { data: listRes, isLoading, error: listError } = useListClientsApiV1ClientsGet(
     {
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
@@ -376,6 +376,7 @@ export function ClientsPage() {
             rows={rows}
             rowKey={(c) => c.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(c) => setSearchParams({ client_id: c.id })}
             emptyMessage={
               term || activeFilter !== 'all'

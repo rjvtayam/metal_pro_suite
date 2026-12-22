@@ -12,4 +12,6 @@ export type ListBinApiV1BinGetParams = {
    * @maximum 500
    */
   limit?: number;
+  /** @minimum 0 */
+  offset?: number;
 };

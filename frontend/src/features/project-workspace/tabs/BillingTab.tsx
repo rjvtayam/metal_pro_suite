@@ -73,7 +73,7 @@ export function BillingTab() {
 
   const canWrite = can(user?.role, 'billing.write')
 
-  const { data: listRes, isLoading } = useListBillingsApiV1BillingsGet(
+  const { data: listRes, isLoading, error: listError } = useListBillingsApiV1BillingsGet(
     { project_id: project.id, limit: 500 },
     { query: { queryKey: ['billings', 'list', project.id] } },
   )
@@ -281,6 +281,7 @@ export function BillingTab() {
             rows={rows}
             rowKey={(b) => b.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(b) => {
               setSelectedId(b.id)
               setCreating(false)

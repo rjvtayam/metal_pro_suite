@@ -142,6 +142,17 @@ describe('toCents', () => {
     expect(toCents('1.239')).toBe(123n)
     expect(toCents('1.999')).toBe(199n)
   })
+
+  it('degrades to zero on malformed input instead of throwing', () => {
+    // BigInt('12e') throws — one bad API value would white-screen the whole
+    // dashboard render (audit T2). A wrong amount beats a blank page.
+    expect(toCents('1.2e5')).toBe(0n)
+    expect(toCents('abc')).toBe(0n)
+    expect(toCents('12a')).toBe(0n)
+    expect(toCents('12.34.56')).toBe(0n)
+    expect(toCents('-')).toBe(0n)
+    expect(toCents('1,000.00')).toBe(0n)
+  })
 })
 
 describe('pctOfCents', () => {

@@ -58,7 +58,7 @@ export function LedgerPage() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<LedgerFilter>('all')
 
-  const { data: res, isLoading } = useArLedgerApiV1BillingsLedgerGet({
+  const { data: res, isLoading, error: listError } = useArLedgerApiV1BillingsLedgerGet({
     query: { queryKey: ['ledger', 'all'] },
   })
   const rows: LedgerRow[] = res?.status === 200 ? res.data : []
@@ -421,6 +421,7 @@ export function LedgerPage() {
             rows={filtered}
             rowKey={(r) => r.project_id}
             loading={isLoading}
+            error={listError}
             onRowClick={(r) => navigate(`/projects/${r.project_id}/billing`)}
             emptyMessage={
               term || filter !== 'all'

@@ -11285,6 +11285,14 @@ export const getExportAuditLogsApiV1AuditLogsExportGetUrl = (params?: ExportAudi
 }
 
 /**
+ * Stream the filtered audit trail as CSV — with no row cap.
+ *
+ * A server-side cursor feeds rows in batches straight into the response
+ * body: the export is complete no matter how large the trail grows (the old
+ * 5,000-row limit silently truncated it) while memory stays bounded to one
+ * batch. The stream opens its own session — request-scoped dependencies are
+ * torn down before a streamed body finishes, so the export must not borrow
+ * the request's session.
  * @summary Export Audit Logs
  */
 export const exportAuditLogsApiV1AuditLogsExportGet = async (params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: Parameters<typeof request>[1]): Promise<exportAuditLogsApiV1AuditLogsExportGetResponse> => {
@@ -11331,7 +11339,17 @@ export type ExportAuditLogsApiV1AuditLogsExportGetQueryResult = NonNullable<Awai
 export type ExportAuditLogsApiV1AuditLogsExportGetQueryError = ErrorType<HTTPValidationError>
 
 
-/** @summary Export Audit Logs */
+/**
+ * Stream the filtered audit trail as CSV — with no row cap.
+ *
+ * A server-side cursor feeds rows in batches straight into the response
+ * body: the export is complete no matter how large the trail grows (the old
+ * 5,000-row limit silently truncated it) while memory stays bounded to one
+ * batch. The stream opens its own session — request-scoped dependencies are
+ * torn down before a streamed body finishes, so the export must not borrow
+ * the request's session.
+ * @summary Export Audit Logs
+ */
 export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
  params: undefined |  ExportAuditLogsApiV1AuditLogsExportGetParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -11342,7 +11360,17 @@ export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<Return
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Export Audit Logs */
+/**
+ * Stream the filtered audit trail as CSV — with no row cap.
+ *
+ * A server-side cursor feeds rows in batches straight into the response
+ * body: the export is complete no matter how large the trail grows (the old
+ * 5,000-row limit silently truncated it) while memory stays bounded to one
+ * batch. The stream opens its own session — request-scoped dependencies are
+ * torn down before a streamed body finishes, so the export must not borrow
+ * the request's session.
+ * @summary Export Audit Logs
+ */
 export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
  params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -11353,12 +11381,32 @@ export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<Return
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Export Audit Logs */
+/**
+ * Stream the filtered audit trail as CSV — with no row cap.
+ *
+ * A server-side cursor feeds rows in batches straight into the response
+ * body: the export is complete no matter how large the trail grows (the old
+ * 5,000-row limit silently truncated it) while memory stays bounded to one
+ * batch. The stream opens its own session — request-scoped dependencies are
+ * torn down before a streamed body finishes, so the export must not borrow
+ * the request's session.
+ * @summary Export Audit Logs
+ */
 export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
  params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Export Audit Logs */
+/**
+ * Stream the filtered audit trail as CSV — with no row cap.
+ *
+ * A server-side cursor feeds rows in batches straight into the response
+ * body: the export is complete no matter how large the trail grows (the old
+ * 5,000-row limit silently truncated it) while memory stays bounded to one
+ * batch. The stream opens its own session — request-scoped dependencies are
+ * torn down before a streamed body finishes, so the export must not borrow
+ * the request's session.
+ * @summary Export Audit Logs
+ */
 export function useExportAuditLogsApiV1AuditLogsExportGet<TData = Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError = ErrorType<HTTPValidationError>>(
  params?: ExportAuditLogsApiV1AuditLogsExportGetParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAuditLogsApiV1AuditLogsExportGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
@@ -11413,6 +11461,13 @@ export const getListBinApiV1BinGetUrl = (params?: ListBinApiV1BinGetParams,) => 
 
 /**
  * Merged bin listing (D6: filtered by per-entity read permission).
+ *
+ * `require` re-validates the account against the database on every call — a
+ * deactivated or service-ended user is rejected even while their token is
+ * still valid (audit: the bin previously skipped it). The per-entity read
+ * filter below then narrows rows to what the role may see. `offset`/`limit`
+ * window the merged, date-ordered list; `counts` stay global so tabs and
+ * chips remain exact at any window (zero truncation).
  * @summary List Bin
  */
 export const listBinApiV1BinGet = async (params?: ListBinApiV1BinGetParams, options?: Parameters<typeof request>[1]): Promise<listBinApiV1BinGetResponse> => {
@@ -11461,6 +11516,13 @@ export type ListBinApiV1BinGetQueryError = ErrorType<HTTPValidationError>
 
 /**
  * Merged bin listing (D6: filtered by per-entity read permission).
+ *
+ * `require` re-validates the account against the database on every call — a
+ * deactivated or service-ended user is rejected even while their token is
+ * still valid (audit: the bin previously skipped it). The per-entity read
+ * filter below then narrows rows to what the role may see. `offset`/`limit`
+ * window the merged, date-ordered list; `counts` stay global so tabs and
+ * chips remain exact at any window (zero truncation).
  * @summary List Bin
  */
 export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
@@ -11475,6 +11537,13 @@ export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinA
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Merged bin listing (D6: filtered by per-entity read permission).
+ *
+ * `require` re-validates the account against the database on every call — a
+ * deactivated or service-ended user is rejected even while their token is
+ * still valid (audit: the bin previously skipped it). The per-entity read
+ * filter below then narrows rows to what the role may see. `offset`/`limit`
+ * window the merged, date-ordered list; `counts` stay global so tabs and
+ * chips remain exact at any window (zero truncation).
  * @summary List Bin
  */
 export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
@@ -11489,6 +11558,13 @@ export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinA
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Merged bin listing (D6: filtered by per-entity read permission).
+ *
+ * `require` re-validates the account against the database on every call — a
+ * deactivated or service-ended user is rejected even while their token is
+ * still valid (audit: the bin previously skipped it). The per-entity read
+ * filter below then narrows rows to what the role may see. `offset`/`limit`
+ * window the merged, date-ordered list; `counts` stay global so tabs and
+ * chips remain exact at any window (zero truncation).
  * @summary List Bin
  */
 export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
@@ -11497,6 +11573,13 @@ export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinA
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Merged bin listing (D6: filtered by per-entity read permission).
+ *
+ * `require` re-validates the account against the database on every call — a
+ * deactivated or service-ended user is rejected even while their token is
+ * still valid (audit: the bin previously skipped it). The per-entity read
+ * filter below then narrows rows to what the role may see. `offset`/`limit`
+ * window the merged, date-ordered list; `counts` stay global so tabs and
+ * chips remain exact at any window (zero truncation).
  * @summary List Bin
  */
 export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinApiV1BinGet>>, TError = ErrorType<HTTPValidationError>>(
@@ -11538,6 +11621,7 @@ export const getHealthzHealthzGetUrl = () => {
 }
 
 /**
+ * Liveness only — cheap, never touches dependencies.
  * @summary Healthz
  */
 export const healthzHealthzGet = async ( options?: Parameters<typeof request>[1]): Promise<healthzHealthzGetResponse> => {
@@ -11584,7 +11668,10 @@ export type HealthzHealthzGetQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type HealthzHealthzGetQueryError = ErrorType<unknown>
 
 
-/** @summary Healthz */
+/**
+ * Liveness only — cheap, never touches dependencies.
+ * @summary Healthz
+ */
 export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHealthzGet>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthzHealthzGet>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -11595,7 +11682,10 @@ export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHe
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Healthz */
+/**
+ * Liveness only — cheap, never touches dependencies.
+ * @summary Healthz
+ */
 export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHealthzGet>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthzHealthzGet>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -11606,18 +11696,175 @@ export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHe
       >, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Healthz */
+/**
+ * Liveness only — cheap, never touches dependencies.
+ * @summary Healthz
+ */
 export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHealthzGet>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthzHealthzGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** @summary Healthz */
+/**
+ * Liveness only — cheap, never touches dependencies.
+ * @summary Healthz
+ */
 export function useHealthzHealthzGet<TData = Awaited<ReturnType<typeof healthzHealthzGet>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthzHealthzGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthzHealthzGetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type readyzReadyzGetResponse200 = {
+  data: unknown
+  status: 200
+}
+
+export type readyzReadyzGetResponseSuccess = (readyzReadyzGetResponse200) & {
+  headers: Headers;
+};
+;
+
+export type readyzReadyzGetResponse = (readyzReadyzGetResponseSuccess)
+
+export const getReadyzReadyzGetUrl = () => {
+
+
+
+
+  return `/readyz`
+}
+
+/**
+ * Readiness: the app can actually serve (plan H6).
+ *
+ * Fails 503 when the database is unreachable or, in bucket mode, when
+ * object storage rejects a signed request — so container healthchecks,
+ * the VM watchdog and uptime monitoring report a dead dependency
+ * instead of a permanent green light.
+ * @summary Readyz
+ */
+export const readyzReadyzGet = async ( options?: Parameters<typeof request>[1]): Promise<readyzReadyzGetResponse> => {
+
+  return request<readyzReadyzGetResponse>(getReadyzReadyzGetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadyzReadyzGetQueryKey = () => {
+    return [
+    `/readyz`
+    ] as const;
+    }
+
+
+export const getReadyzReadyzGetQueryOptions = <TData = Awaited<ReturnType<typeof readyzReadyzGet>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadyzReadyzGetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readyzReadyzGet>>> = ({ signal }) => readyzReadyzGet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReadyzReadyzGetQueryResult = NonNullable<Awaited<ReturnType<typeof readyzReadyzGet>>>
+export type ReadyzReadyzGetQueryError = ErrorType<unknown>
+
+
+/**
+ * Readiness: the app can actually serve (plan H6).
+ *
+ * Fails 503 when the database is unreachable or, in bucket mode, when
+ * object storage rejects a signed request — so container healthchecks,
+ * the VM watchdog and uptime monitoring report a dead dependency
+ * instead of a permanent green light.
+ * @summary Readyz
+ */
+export function useReadyzReadyzGet<TData = Awaited<ReturnType<typeof readyzReadyzGet>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readyzReadyzGet>>,
+          TError,
+          Awaited<ReturnType<typeof readyzReadyzGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Readiness: the app can actually serve (plan H6).
+ *
+ * Fails 503 when the database is unreachable or, in bucket mode, when
+ * object storage rejects a signed request — so container healthchecks,
+ * the VM watchdog and uptime monitoring report a dead dependency
+ * instead of a permanent green light.
+ * @summary Readyz
+ */
+export function useReadyzReadyzGet<TData = Awaited<ReturnType<typeof readyzReadyzGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readyzReadyzGet>>,
+          TError,
+          Awaited<ReturnType<typeof readyzReadyzGet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Readiness: the app can actually serve (plan H6).
+ *
+ * Fails 503 when the database is unreachable or, in bucket mode, when
+ * object storage rejects a signed request — so container healthchecks,
+ * the VM watchdog and uptime monitoring report a dead dependency
+ * instead of a permanent green light.
+ * @summary Readyz
+ */
+export function useReadyzReadyzGet<TData = Awaited<ReturnType<typeof readyzReadyzGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Readiness: the app can actually serve (plan H6).
+ *
+ * Fails 503 when the database is unreachable or, in bucket mode, when
+ * object storage rejects a signed request — so container healthchecks,
+ * the VM watchdog and uptime monitoring report a dead dependency
+ * instead of a permanent green light.
+ * @summary Readyz
+ */
+export function useReadyzReadyzGet<TData = Awaited<ReturnType<typeof readyzReadyzGet>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readyzReadyzGet>>, TError, TData>>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReadyzReadyzGetQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

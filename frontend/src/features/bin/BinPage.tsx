@@ -10,9 +10,8 @@
  * - Restore keeps the row's number (D5) and re-invalidates the entity list
  *   plus the global `['bin']` key the header badge reads.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useListBinApiV1BinGet } from '../../shared/api/generated/endpoints'
 import type { BinItemOut } from '../../shared/api/generated/model'
 import { api, ApiError } from '../../shared/lib/api'
 import { formatDate } from '../../shared/lib/formatters'
@@ -23,6 +22,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge'
 import { Button } from '../../shared/ui/form-controls'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
+import { BIN_QUERY_KEY, fetchBin } from './bin-query'
 
 interface EntityMeta {
   label: string
@@ -74,11 +74,16 @@ export function BinPage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<(typeof TABS)[number]>('all')
 
-  const { data: res, isLoading, error: loadError } = useListBinApiV1BinGet(
-    { limit: 500 },
-    { query: { queryKey: ['bin'], staleTime: 60_000 } },
-  )
-  const bin = res?.status === 200 ? res.data : undefined
+  // Zero-truncation (audit C2): `fetchBin` walks `offset` until a short page
+  // so the bin never drops rows past one request's limit. `counts` come back
+  // whole on every page (the server computes them independently of the
+  // window), so tabs, chips and the banner stay exact at any size. The key is
+  // shared with the header badge — one cache entry, one fetcher.
+  const { data: bin, isLoading, error: loadError } = useQuery({
+    queryKey: BIN_QUERY_KEY,
+    staleTime: 60_000,
+    queryFn: fetchBin,
+  })
   const items = bin?.items ?? []
   const counts = bin?.counts ?? {}
 
@@ -227,12 +232,11 @@ export function BinPage() {
             rows={rows}
             rowKey={(i) => `${i.entity}:${i.id}`}
             loading={isLoading}
+            error={loadError}
             emptyMessage={
-              loadError
-                ? `Could not load the bin — ${msg(loadError) ?? 'please try again.'}`
-                : tab === 'all'
-                  ? 'The bin is empty — nothing has been deleted.'
-                  : `No binned ${ENTITIES[tab]?.label ?? tab} yet.`
+              tab === 'all'
+                ? 'The bin is empty — nothing has been deleted.'
+                : `No binned ${ENTITIES[tab]?.label ?? tab} yet.`
             }
           />
         </div>

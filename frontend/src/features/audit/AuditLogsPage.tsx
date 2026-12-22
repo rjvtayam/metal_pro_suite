@@ -91,7 +91,7 @@ export function AuditLogsPage() {
 
   const isAdmin = user?.role === 'admin'
 
-  const { data: res, isLoading } = useListAuditLogsApiV1AuditLogsGet(
+  const { data: res, isLoading, error: listError } = useListAuditLogsApiV1AuditLogsGet(
     {
       entity: entity || undefined,
       category: category || undefined,
@@ -467,6 +467,7 @@ export function AuditLogsPage() {
             rows={rows}
             rowKey={(r) => r.id}
             loading={isLoading}
+            error={listError}
             onRowClick={(r) => setSelected(r)}
             emptyMessage="No audit entries match these filters."
           />

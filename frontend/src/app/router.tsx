@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { RouteErrorFallback } from './AppErrorBoundary'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
 import { LandingPage } from '../features/landing/LandingPage'
@@ -27,8 +28,8 @@ import {
 
 export const router = createBrowserRouter([
   /* ---- public ---- */
-  { path: '/', element: <LandingPage /> },
-  { path: '/login', element: <LoginPage /> },
+  { path: '/', element: <LandingPage />, errorElement: <RouteErrorFallback /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorFallback /> },
 
   /* ---- protected (pathless layout: RequireAuth + AppShell) ---- */
   {
@@ -37,6 +38,8 @@ export const router = createBrowserRouter([
         <AppShell />
       </RequireAuth>
     ),
+    // one errorElement covers every child route (audit F7)
+    errorElement: <RouteErrorFallback />,
     children: [
       { path: '/dashboard', element: <DashboardRoute /> },
       { path: '/clients', element: <ClientsRoute /> },

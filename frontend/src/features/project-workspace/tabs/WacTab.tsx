@@ -70,7 +70,7 @@ export function WacTab() {
   const canWrite = can(user?.role, 'certificate.write')
   const canIssue = can(user?.role, 'certificate.issue')
 
-  const { data: listRes, isLoading } = useListWacsApiV1CertificatesWacGet(
+  const { data: listRes, isLoading, error: listError } = useListWacsApiV1CertificatesWacGet(
     { project_id: project.id, limit: 500 },
     { query: { queryKey: ['wacs', 'tab', project.id] } },
   )
@@ -219,6 +219,7 @@ export function WacTab() {
             rows={rows}
             rowKey={(w) => w.id}
             loading={isLoading}
+            error={listError}
             defaultSort={{ key: 'created', dir: 'desc' }}
             onRowClick={(w) => {
               setSelectedId(w.id)
