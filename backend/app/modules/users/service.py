@@ -4,6 +4,7 @@ Login: argon2id verify + JWT access token (15 min) bound to an auth_sessions
 row; refresh rotates the session's token hash and logout revokes it.
 """
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
@@ -141,7 +142,12 @@ async def authenticate(
     stmt = select(User).where(User.email == email.lower().strip())
     user = (await session.execute(stmt)).scalar_one_or_none()
 
-    if user is None or not verify_password(password, user.password_hash):
+    # argon2id is deliberately expensive (~100 ms); run it off the event loop
+    # so one login cannot stall every other in-flight request.
+    valid = user is not None and await asyncio.to_thread(
+        verify_password, password, user.password_hash
+    )
+    if not valid:
         raise PermissionDeniedError("Invalid email or password.")
     if user.service_ended_at is not None:
         raise PermissionDeniedError("This account's service has ended. Contact an administrator.")
@@ -362,12 +368,12 @@ async def change_password(
     ip: str | None = None,
 ) -> User:
     user = await get_current_user(session, user_id)
-    if not verify_password(current_password, user.password_hash):
+    if not await asyncio.to_thread(verify_password, current_password, user.password_hash):
         raise PermissionDeniedError("Current password is incorrect.")
     if current_password == new_password:
         raise ConflictError("New password must differ from your current password.")
 
-    user.password_hash = hash_password(new_password)
+    user.password_hash = await asyncio.to_thread(hash_password, new_password)
     await audit.record(
         session,
         actor_id=user.id,
@@ -440,9 +446,10 @@ async def create_user(
     actor_id: UUID | None = None,
 ) -> User:
     await _validate_avatar_media(session, avatar_media_id)
+    hashed = await asyncio.to_thread(hash_password, password)
     user = User(
         email=email.lower().strip(),
-        password_hash=hash_password(password),
+        password_hash=hashed,
         full_name=full_name,
         role=role,
         avatar_media_id=avatar_media_id,
@@ -595,7 +602,7 @@ async def end_own_service(
     ip: str | None = None,
 ) -> User:
     user = await get_current_user(session, user_id)
-    if not verify_password(password, user.password_hash):
+    if not await asyncio.to_thread(verify_password, password, user.password_hash):
         raise PermissionDeniedError("Password is incorrect.")
     await _ensure_not_last_active_admin(session, user)
 
@@ -747,7 +754,7 @@ async def reset_password_with_token(
     ):
         raise UnauthorizedError("Invalid or expired password reset token.")
 
-    user.password_hash = hash_password(new_password)
+    user.password_hash = await asyncio.to_thread(hash_password, new_password)
     await audit.record(
         session,
         actor_id=user.id,

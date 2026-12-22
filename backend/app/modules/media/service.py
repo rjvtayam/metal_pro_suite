@@ -11,6 +11,7 @@ Rules:
     for existence here because there is no FK on that pair.
 """
 
+import asyncio
 import io
 import re
 import uuid
@@ -125,7 +126,8 @@ async def upload_media(
     kind = MediaKind.IMAGE if mime.startswith("image/") else MediaKind.DOCUMENT
     width = height = None
     if kind == MediaKind.IMAGE:
-        width, height = _probe_image(data, mime)
+        # Pillow decode/verify is CPU-bound; keep it off the event loop.
+        width, height = await asyncio.to_thread(_probe_image, data, mime)
 
     name = _clean_name(filename)
     key = storage.build_key(str(kind), name)

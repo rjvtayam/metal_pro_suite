@@ -35,6 +35,7 @@ formulas: openpyxl-written formulas have no cached value, so previews would
 render blanks.
 """
 
+import asyncio
 import io
 import re
 from dataclasses import dataclass, field
@@ -753,7 +754,8 @@ async def export_general(session: AsyncSession, quotation_id: UUID) -> tuple[byt
     """Generated customer sheet → (bytes, download filename)."""
     quotation = await service.get_quotation(session, quotation_id)
     data = await _sheet_data(session, quotation)
-    payload = build_general_workbook(data)
+    # Cell writes + zip compression are pure CPU; keep them off the loop.
+    payload = await asyncio.to_thread(build_general_workbook, data)
     name = _download_name(
         data.client_ref_no or data.quotation_no, _slug(data.subject)
     )

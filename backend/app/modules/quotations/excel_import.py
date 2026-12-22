@@ -22,6 +22,7 @@ Rules:
   * Errors carry cell refs ("F11") so the user can fix the workbook.
 """
 
+import asyncio
 import io
 import re
 from dataclasses import dataclass, field
@@ -404,7 +405,8 @@ async def import_quotation(
             details={"filename": name},
         )
 
-    parsed = parse_workbook(data)
+    # Zip inflate + XML parse of the whole workbook is pure CPU; off-loop.
+    parsed = await asyncio.to_thread(parse_workbook, data)
 
     payload = QuotationCreate(
         project_id=project_id,
