@@ -4,6 +4,10 @@
  * Subscribes to `GET /api/v1/events/stream` with the Bearer token, parses SSE
  * frames over `fetch()` ReadableStream, and invalidates matching TanStack Query
  * keys across all tabs/pages whenever any user commits a mutation.
+ *
+ * Events emitted while the stream is down are lost (SSE has no replay), so
+ * every reconnect after the first triggers a full query invalidation to catch
+ * up on whatever was missed.
  */
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -106,6 +110,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     let controller: AbortController | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
     let attempt = 0
+    let everConnected = false
 
     const scheduleReconnect = () => {
       if (cancelled) return
@@ -163,6 +168,14 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
         attempt = 0
         setStatus('live')
+        if (everConnected) {
+          // This is a reconnect: every domain_change emitted while the stream
+          // was down is gone for good, so the only way to catch up is a full
+          // resync of whatever is on screen.
+          void queryClient.invalidateQueries()
+        } else {
+          everConnected = true
+        }
 
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
