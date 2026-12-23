@@ -1775,17 +1775,20 @@ export function LandingPage() {
               </div>
             </div>
           </Reveal>
-          <div className="mt-10 grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Phone: 2×2 compact grid (the 4 stacked full-width rows read as a
+              wall). Padding, value size and min-height all step down below
+              sm so the pair fits a 360–390px screen without crowding. */}
+          <div className="mt-10 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {FACTS.map((fact, i) => (
               <Reveal key={fact.label} delay={i * 80} className="h-full">
-                <div className="tech-card tech-card-dark flex h-full min-h-[168px] flex-col justify-between rounded-2xl border border-white/12 p-6 text-left shadow-lg shadow-black/25">
+                <div className="tech-card tech-card-dark flex h-full min-h-[150px] flex-col justify-between rounded-2xl border border-white/12 p-4 text-left shadow-lg shadow-black/25 sm:min-h-[168px] sm:p-6">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-white/45 sm:text-[10px] sm:tracking-[0.18em]">
                       {fact.tag}
                     </span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ef3b3f]" />
                   </div>
-                  <div className="my-3 text-4xl font-extrabold tracking-tight text-white sm:text-[2.75rem]">
+                  <div className="my-2 text-3xl font-extrabold tracking-tight text-white sm:my-3 sm:text-[2.75rem]">
                     <CountUp
                       value={fact.value}
                       duration={1100}
