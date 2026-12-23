@@ -250,7 +250,9 @@ export function DashboardGreeting({
             </div>
 
             <div className="mt-2 flex items-center gap-2.5">
-              <h2 className="min-w-0 truncate text-2xl font-extrabold tracking-tight text-white sm:text-[30px] sm:leading-tight">
+              {/* Wrap instead of truncate: on a phone the full name must stay
+                  readable — an ellipsis here hides who is signed in. */}
+              <h2 className="min-w-0 break-words text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-[30px]">
                 {greeting},{' '}
                 <span className="bg-gradient-to-r from-white via-white to-rose-200 bg-clip-text text-transparent">
                   {firstNameOrFull}!
@@ -259,7 +261,7 @@ export function DashboardGreeting({
               <img
                 src={mascotUrl}
                 alt="Metal-Pro Mascot"
-                className="h-14 w-auto shrink-0 select-none object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.72)] sm:h-16"
+                className="h-10 w-auto shrink-0 select-none object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.72)] sm:h-16"
               />
             </div>
 

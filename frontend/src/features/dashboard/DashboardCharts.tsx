@@ -115,7 +115,10 @@ function withAlpha(hex: string, alpha: number): string {
 /** Vertical area gradient with configurable top opacity. */
 function areaGradient(chart: ChartJS, color: string, peakAlpha = 0.16): string | CanvasGradient {
   const { ctx, chartArea } = chart
-  if (!chartArea) return 'transparent'
+  // A zero-sized container reports a non-finite chartArea on the first pass.
+  if (!chartArea || !Number.isFinite(chartArea.bottom) || !Number.isFinite(chartArea.top)) {
+    return 'transparent'
+  }
   const g = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top)
   g.addColorStop(0, withAlpha(color, 0))
   g.addColorStop(1, withAlpha(color, peakAlpha))
@@ -125,7 +128,9 @@ function areaGradient(chart: ChartJS, color: string, peakAlpha = 0.16): string |
 /** Horizontal gradient for dark HUD bars. */
 function horizontalGradient(chart: ChartJS, from: string, to: string): string | CanvasGradient {
   const { ctx, chartArea } = chart
-  if (!chartArea) return to
+  if (!chartArea || !Number.isFinite(chartArea.left) || !Number.isFinite(chartArea.right)) {
+    return to
+  }
   const g = ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0)
   g.addColorStop(0, from)
   g.addColorStop(1, to)
@@ -178,6 +183,17 @@ const lineGlow: Plugin<'line'> = {
   },
 }
 
+/**
+ * Decorative overlay only — it must never take the page down. During the very
+ * first layout pass the radar container can still be zero-sized, which makes
+ * Chart.js hand back non-finite geometry (NaN/Infinity); feeding that to
+ * `createLinearGradient` throws and the error boundary replaces the whole
+ * dashboard. Skip the frame instead and let Chart.js repaint once sized.
+ */
+function isDrawable(p: { x: number; y: number }): boolean {
+  return Number.isFinite(p.x) && Number.isFinite(p.y)
+}
+
 function buildSpectralRadarPlugin(axes: RadarAxis[], scaleMax: number): Plugin<'radar'> {
   return {
     id: 'radarSpectralWeb',
@@ -187,6 +203,11 @@ function buildSpectralRadarPlugin(axes: RadarAxis[], scaleMax: number): Plugin<'
       const { ctx } = chart
       const { xCenter: cx, yCenter: cy } = rScale
       const n = axes.length
+      // Bail out before touching the canvas if the scale has no usable geometry yet.
+      if (!Number.isFinite(cx) || !Number.isFinite(cy)) return
+      for (let i = 0; i < n; i++) {
+        if (!isDrawable(rScale.getPointPositionForValue(i, scaleMax))) return
+      }
 
       ctx.save()
 
@@ -238,6 +259,8 @@ function buildSpectralRadarPlugin(axes: RadarAxis[], scaleMax: number): Plugin<'
       const { xCenter: cx, yCenter: cy } = rScale
       const pts = meta.data
       const n = pts.length
+      // Same zero-size-first-layout guard as beforeDatasetsDraw.
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !pts.every(isDrawable)) return
 
       // Multi-color translucent sector fills radiating from center to each edge
       ctx.save()
