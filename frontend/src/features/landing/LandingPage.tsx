@@ -517,11 +517,19 @@ function Mockup() {
             <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">
               Quotation
             </div>
-            <div className="font-mono text-sm font-bold text-white">QT-2026-0001-R1</div>
+            {/* Status rides beside the document number rather than in the
+                header's right slot: the floating progress-billing chip
+                overlaps that corner at every width (the mockup is a fixed
+                460×430 composition), which used to swallow the badge. The
+                badge keeps the code's line height so the card never grows
+                into the BOM chip below it. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-sm font-bold text-white">QT-2026-0001-R1</span>
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Accepted
+              </span>
+            </div>
           </div>
-          <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            Accepted
-          </span>
         </div>
         <div className="mt-4 space-y-2.5">
           {[
@@ -548,6 +556,21 @@ function Mockup() {
             Total incl. 12% VAT
           </span>
           <span className="font-mono text-base font-bold text-white">₱•,•••.••</span>
+        </div>
+      </div>
+
+      {/* floating: inquiry chip — opens the 5-stage thread
+          (inquiry → quotation → BOM → certificates → billing). Sits in the
+          top-left pocket above the quotation card so it never collides with
+          the progress-billing chip pinned to the top-right corner; kept to a
+          single row so it clears the card's top edge by ~20px. */}
+      <div className="anim-float delay-8 absolute left-0 top-0 rounded-xl border border-white/12 bg-[#17181d]/90 px-4 py-2.5 shadow-xl shadow-black/40 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400" />
+          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
+            Inquiry
+          </span>
+          <span className="font-mono text-xs font-bold text-white">INQ-2026-0042</span>
         </div>
       </div>
 
@@ -1436,10 +1459,21 @@ export function LandingPage() {
                       type="button"
                       onClick={() => setActiveStepIdx(i)}
                       aria-pressed={active}
-                      className="group flex w-full flex-col items-center text-center focus:outline-none"
+                      /* Phone: disc-left timeline with a dashed thread running
+                         into the next step (the stacked centered blocks used
+                         to read as a ladder). md+: the original centered row. */
+                      className="group relative flex w-full items-start gap-4 text-left focus:outline-none md:flex-col md:items-center md:gap-0 md:text-center"
                     >
+                      {i < STEPS.length - 1 && (
+                        /* top-12 = below the 48px disc; h-full lands exactly on
+                           the next disc's center (gap-6 24px + 24px radius) */
+                        <span
+                          aria-hidden
+                          className="absolute left-[23px] top-12 h-full border-l-2 border-dashed border-[#b3141b]/55 md:hidden"
+                        />
+                      )}
                       <div
-                        className={`relative z-10 flex h-14 w-14 items-center justify-center rounded-full border-2 shadow-lg transition duration-300 group-hover:-translate-y-1 ${
+                        className={`relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 shadow-lg transition duration-300 group-hover:-translate-y-1 md:h-14 md:w-14 ${
                           active
                             ? 'border-brand bg-brand text-white shadow-brand/35 ring-4 ring-brand/15'
                             : 'border-brand/40 bg-[#141519] text-[#ff5a60] shadow-brand/10 group-hover:border-brand group-hover:shadow-brand/25'
@@ -1447,17 +1481,21 @@ export function LandingPage() {
                       >
                         <Icon className="h-6 w-6" />
                       </div>
-                      <div
-                        className={`mt-4 text-[11px] font-bold tracking-[0.2em] ${
-                          active ? 'text-brand' : 'text-brand/70'
-                        }`}
-                      >
-                        {step.n}
+                      <div className="min-w-0 md:mt-4">
+                        <div
+                          className={`text-[11px] font-bold tracking-[0.2em] ${
+                            active ? 'text-brand' : 'text-brand/70'
+                          }`}
+                        >
+                          {step.n}
+                        </div>
+                        <h3
+                          className={`mt-1 text-base font-bold ${active ? 'text-brand' : 'text-ink'}`}
+                        >
+                          {step.title}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-steel">{step.copy}</p>
                       </div>
-                      <h3 className={`mt-1 text-base font-bold ${active ? 'text-brand' : 'text-ink'}`}>
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-steel">{step.copy}</p>
                     </button>
                   </Reveal>
                 )
