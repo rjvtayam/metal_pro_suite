@@ -4,6 +4,9 @@ Plan: docs/SOFT_DELETE_PLAN.md
 - D6: the listing is filtered by each entity's read permission; move-to-bin
   and restore stay on the per-module routers (DELETE /{module}/{id} and
   POST /{module}/{id}/restore).
+- D7 (pulled forward from Phase 7, 26 Dec 2026): DELETE /{entity}/{id}
+  permanently removes a binned record — admin only, cascades down the D3
+  tree, and writes one `{entity}.purged` audit row per removed record.
 - One row per deleted record. `restorable` is computed server-side against
   D4 (parent must be live) so the UI can show the reason instead of a
   failing button.
@@ -11,25 +14,34 @@ Plan: docs/SOFT_DELETE_PLAN.md
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionDep
-from app.core.exceptions import PermissionDeniedError, UnauthorizedError, UnprocessableError
+from app.core.exceptions import (
+    ConflictError,
+    PermissionDeniedError,
+    UnauthorizedError,
+    UnprocessableError,
+)
 from app.core.rbac import has_permission, require
-from app.modules.billing.models import Billing
-from app.modules.bom.models import Bom
-from app.modules.clients.models import Client
-from app.modules.coc.models import CocCertificate
+from app.modules.billing.models import Billing, BillingItem, Payment
+from app.modules.bom.models import Bom, BomItem
+from app.modules.clients.models import Client, ClientContact
+from app.modules.coc.models import CocAnnexPhoto, CocCertificate, CocScopeRow
 from app.modules.projects.models import Project
-from app.modules.quotations.models import Quotation
+from app.modules.quotations.models import Quotation, QuotationItem
 from app.modules.users.models import User
 from app.modules.warranty_acceptance.models import WacCertificate
 from app.schemas.base import BaseSchema
+from app.shared import audit
 from app.shared.audit_models import AuditLog
+from app.shared.events import queue_event
+from app.shared.soft_delete import fetch_for_restore
 
 router = APIRouter()
 
@@ -50,6 +62,12 @@ class BinItemOut(BaseSchema):
 class BinOut(BaseSchema):
     items: list[BinItemOut]
     counts: dict[str, int]
+
+
+class PurgeOut(BaseSchema):
+    """Rows removed per entity — the acting UI invalidates exactly these."""
+
+    purged: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -138,6 +156,110 @@ _SPECS: tuple[_Spec, ...] = (
 )
 
 _SPEC_BY_ENTITY = {s.entity: s for s in _SPECS}
+
+# Physical child rows that leave with their parent — they carry no
+# `deleted_at` of their own (D3 stamps only entity rows).
+_ITEM_TABLES: dict[str, tuple[tuple[type, str], ...]] = {
+    "client": ((ClientContact, "client_id"),),
+    "quotation": ((QuotationItem, "quotation_id"),),
+    "bom": ((BomItem, "bom_id"),),
+    "coc": ((CocScopeRow, "coc_id"), (CocAnnexPhoto, "coc_id")),
+    "billing": ((BillingItem, "billing_id"), (Payment, "billing_id")),
+}
+
+# Entity delete order — reverse of the FK edges: every child table before
+# the parent it points at (quotation/bom/... -> project -> client), so the
+# purge never trips a constraint mid-transaction.
+_PURGE_ORDER = ("quotation", "bom", "coc", "wac", "billing", "project", "client")
+
+
+async def _binned_under(
+    session: AsyncSession, model: Any, fk: Any, parent_id: UUID
+) -> list[UUID]:
+    """Ids of the binned children hanging off `parent_id`."""
+    rows = (
+        await session.execute(
+            select(model.id).where(fk == parent_id, model.deleted_at.is_not(None))
+        )
+    ).scalars()
+    return list(rows)
+
+
+async def _live_under(session: AsyncSession, model: Any, fk: Any, parent_id: UUID) -> int:
+    """Count of LIVE children — a binned parent must never have any (D3/D4)."""
+    return int(
+        (
+            await session.execute(
+                select(func.count(model.id)).where(
+                    fk == parent_id, model.deleted_at.is_(None)
+                )
+            )
+        ).scalar_one()
+    )
+
+
+async def _collect_purge_set(
+    session: AsyncSession, spec: _Spec, root: Any
+) -> dict[str, list[UUID]]:
+    """Every binned row that must leave with `root`, keyed by entity.
+
+    D3 (cascade stamp) + D4 (a parent must be live before a child can be
+    restored) keep a binned parent's children in the bin too, so the live
+    guards below should never fire — they are the tripwire that turns an
+    invariant breach into a clean 409 instead of an orphaned row or an FK
+    error. Quotation revisions self-reference via `parent_quotation_id`, so
+    binned revisions of a purged quotation join the set transitively.
+    """
+    ids: dict[str, list[UUID]] = {spec.entity: [root.id]}
+    project_roots: list[UUID] = []
+
+    if spec.entity == "client":
+        live = await _live_under(session, Project, Project.client_id, root.id)
+        if live:
+            raise ConflictError(f"{live} live project(s) still reference this client.")
+        project_roots = await _binned_under(session, Project, Project.client_id, root.id)
+        if project_roots:
+            ids["project"] = project_roots
+    elif spec.entity == "project":
+        project_roots = [root.id]
+
+    if project_roots:
+        for child in (s for s in _SPECS if s.parent == "project"):
+            child_ids: list[UUID] = []
+            for pid in project_roots:
+                live = await _live_under(session, child.model, child.parent_id_col, pid)
+                if live:
+                    raise ConflictError(
+                        f"{live} live {child.entity}(s) still reference a binned project."
+                    )
+                child_ids.extend(
+                    await _binned_under(session, child.model, child.parent_id_col, pid)
+                )
+            if child_ids:
+                ids[child.entity] = child_ids
+
+    if "quotation" in ids:
+        quote_ids = ids["quotation"]
+        while True:
+            refs = (
+                await session.execute(
+                    select(Quotation.id, Quotation.deleted_at).where(
+                        Quotation.parent_quotation_id.in_(quote_ids),
+                        ~Quotation.id.in_(quote_ids),
+                    )
+                )
+            ).all()
+            if not refs:
+                break
+            live = [qid for qid, deleted_at in refs if deleted_at is None]
+            if live:
+                raise ConflictError(
+                    f"{len(live)} live quotation revision(s) still reference this record."
+                )
+            quote_ids = [*quote_ids, *(qid for qid, _ in refs)]
+        ids["quotation"] = quote_ids
+
+    return ids
 
 
 async def _actor_names(session: AsyncSession, actor_ids: set[UUID]) -> dict[UUID, str]:
@@ -380,3 +502,61 @@ async def list_bin(
 
     items.sort(key=lambda i: (i.deleted_at, i.id), reverse=True)
     return BinOut(items=items[offset : offset + limit], counts=counts)
+
+
+@router.delete("/{entity}/{id}", response_model=PurgeOut)
+async def purge_bin_item(
+    session: SessionDep,
+    entity: str,
+    id: UUID,
+    actor: object = Depends(require("*")),  # D7: admin only
+):
+    """Permanently delete a binned record (D7 — admin only).
+
+    Removes the record together with everything the D3 cascade put in the
+    bin with it, writes one `{entity}.purged` audit row per removed record
+    and queues the SSE `purged` events. The record must already be binned,
+    mirroring restore: 404 unknown · 409 still live · 422 unknown entity.
+    """
+    if entity not in _SPEC_BY_ENTITY:
+        raise UnprocessableError(
+            f"Unknown bin entity '{entity}' — expected one of: "
+            f"{', '.join(_SPEC_BY_ENTITY)}."
+        )
+    spec = _SPEC_BY_ENTITY[entity]
+    root = await fetch_for_restore(session, spec.model, id, label=entity.title())
+
+    ids = await _collect_purge_set(session, spec, root)
+
+    # Children first (physical rows, then entity rows) — see _PURGE_ORDER.
+    for name in _PURGE_ORDER:
+        row_ids = ids.get(name)
+        if not row_ids:
+            continue
+        for table, fk_col in _ITEM_TABLES.get(name, ()):
+            await session.execute(delete(table).where(getattr(table, fk_col).in_(row_ids)))
+        model = _SPEC_BY_ENTITY[name].model
+        await session.execute(delete(model).where(model.id.in_(row_ids)))
+
+    actor_id = actor["id"] if isinstance(actor, dict) else None
+    counts = {name: len(row_ids) for name, row_ids in ids.items()}
+    root_project_id = getattr(root, "project_id", None)
+    for name, row_ids in ids.items():
+        for row_id in row_ids:
+            await audit.record(
+                session,
+                actor_id=actor_id,
+                action=f"{name}.purged",
+                entity=name,
+                entity_id=row_id,
+                diff={"purged": counts} if name == entity else {"cascade": True},
+            )
+            queue_event(
+                session,
+                entity=name,
+                action="purged",
+                entity_id=row_id,
+                project_id=root_project_id,
+            )
+    await session.flush()
+    return PurgeOut(purged=counts)

@@ -6,6 +6,10 @@
  *   returns entities the role may read, so hidden tabs never appear).
  * - One-click **Restore** per row; D4-blocked rows show the server-computed
  *   `block_reason` instead of a button ("restore the parent first").
+ * - D7 (admin only): **Delete forever** per row — type-DELETE confirmation,
+ *   then `DELETE /bin/{entity}/{id}` removes the record and everything the
+ *   D3 cascade put in the bin with it (the response lists what went, so the
+ *   right entity caches are invalidated).
  * - `limit: 500` — the zero-truncation rule for every list in the suite.
  * - Restore keeps the row's number (D5) and re-invalidates the entity list
  *   plus the global `['bin']` key the header badge reads.
@@ -15,6 +19,7 @@ import { useState } from 'react'
 import type { BinItemOut } from '../../shared/api/generated/model'
 import { api, ApiError } from '../../shared/lib/api'
 import { formatDate } from '../../shared/lib/formatters'
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
 import { PageBanner } from '../../shared/ui/PageBanner'
 import { Chip, FilterChip, PanelHead } from '../../shared/ui/Panel'
@@ -102,6 +107,25 @@ export function BinPage() {
   const restoreError = msg(restore.error)
   const restoringId = restore.isPending ? restore.variables?.id : undefined
 
+  // D7 (admin only): permanent delete behind a type-DELETE confirmation.
+  const [purgeTarget, setPurgeTarget] = useState<BinItemOut | null>(null)
+  const purge = useMutation({
+    mutationFn: (item: BinItemOut) =>
+      api.delete<{ purged: Record<string, number> }>(`/bin/${item.entity}/${item.id}`),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['bin'] })
+      // A client/project purge empties several tabs at once — invalidate
+      // every entity the server reports as removed.
+      for (const e of Object.keys(res?.purged ?? {})) {
+        const key = ENTITY_QUERY_KEY[e]
+        if (key) void queryClient.invalidateQueries({ queryKey: [key] })
+      }
+      setPurgeTarget(null)
+    },
+  })
+  const purgeError = msg(purge.error)
+  const isAdmin = can(role, '*')
+
   const columns: Column<BinItemOut>[] = [
     {
       key: 'code',
@@ -155,27 +179,55 @@ export function BinPage() {
       render: (i) => {
         const meta = ENTITIES[i.entity]
         const allowed = meta ? can(role, meta.permission) : false
-        if (i.restorable === false) {
-          // D4: parent still in the bin — show the server's reason instead
-          return (
+        const showRestore = allowed && i.restorable !== false
+        const blocked = i.restorable === false
+        // D6: no {module}.write → no Restore; D7: admin always gets Delete
+        // (purge never needs the parent to be live — only restore does).
+        if (!showRestore && !isAdmin) {
+          return blocked ? (
             <span
               className="block text-[11px] leading-snug text-steel"
               title={i.block_reason ?? 'Restore is currently blocked'}
             >
               {i.block_reason ?? 'Restore blocked'}
             </span>
-          )
+          ) : null
         }
-        if (!allowed) return null // D6: no {module}.write → no button
-        const busy = restoringId === i.id
         return (
-          <Button
-            onClick={() => restore.mutate(i)}
-            disabled={restore.isPending}
-            title="Put this record back where it belongs"
-          >
-            {busy ? 'Restoring…' : 'Restore'}
-          </Button>
+          <div className="flex flex-col gap-1">
+            {blocked && (
+              <span
+                className="block text-[11px] leading-snug text-steel"
+                title={i.block_reason ?? 'Restore is currently blocked'}
+              >
+                {i.block_reason ?? 'Restore blocked'}
+              </span>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showRestore && (
+                <Button
+                  onClick={() => restore.mutate(i)}
+                  disabled={restore.isPending}
+                  title="Put this record back where it belongs"
+                >
+                  {restoringId === i.id ? 'Restoring…' : 'Restore'}
+                </Button>
+              )}
+              {isAdmin && (
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    purge.reset()
+                    setPurgeTarget(i)
+                  }}
+                  disabled={purge.isPending}
+                  title="Delete forever — this cannot be undone"
+                >
+                  Delete
+                </Button>
+              )}
+            </div>
+          </div>
         )
       },
     },
@@ -186,7 +238,11 @@ export function BinPage() {
       <PageBanner
         icon={ICON_BIN}
         title="Bin"
-        subtitle="Soft-deleted records from every module — nothing is ever destroyed. Restore a record, or leave it here; its number is never reused."
+        subtitle={
+          isAdmin
+            ? 'Soft-deleted records from every module. Restore a record, or delete it forever — this cannot be undone; its number is never reused.'
+            : 'Soft-deleted records from every module — nothing is ever destroyed. Restore a record, or leave it here; its number is never reused.'
+        }
         stats={[
           { label: 'In the bin', value: isLoading ? '—' : totalCount },
           {
@@ -201,7 +257,7 @@ export function BinPage() {
         ]}
       />
 
-      <div className="tech-card anim-fade-up delay-2 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-2 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_BIN}
           title="Deleted records"
@@ -246,7 +302,40 @@ export function BinPage() {
             {restoreError}
           </p>
         )}
+        {purgeError && (
+          <p className="mt-3 rounded-xl border border-brand/30 bg-brand-light px-3.5 py-2 text-xs font-medium text-brand">
+            {purgeError}
+          </p>
+        )}
       </div>
+
+      <ConfirmDialog
+        open={purgeTarget !== null}
+        title="Delete this record forever?"
+        message={
+          <>
+            <span className="font-mono font-bold text-ink">{purgeTarget?.code}</span>
+            {purgeTarget && (purgeTarget.entity === 'client' || purgeTarget.entity === 'project')
+              ? ' and every record deleted with it'
+              : ''}{' '}
+            will be removed permanently. This cannot be undone — the audit trail keeps the
+            history, but the record itself is gone.
+          </>
+        }
+        confirmLabel="Delete forever"
+        confirmPhrase="DELETE"
+        busy={purge.isPending}
+        error={purgeError}
+        onConfirm={() => {
+          if (purgeTarget) purge.mutate(purgeTarget)
+        }}
+        onCancel={() => {
+          if (!purge.isPending) {
+            purge.reset()
+            setPurgeTarget(null)
+          }
+        }}
+      />
     </div>
   )
 }

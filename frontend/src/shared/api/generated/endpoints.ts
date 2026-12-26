@@ -102,6 +102,7 @@ import type {
   ProjectStatsOut,
   ProjectStatusUpdate,
   ProjectUpdate,
+  PurgeOut,
   QuotationCreate,
   QuotationListOut,
   QuotationOut,
@@ -11701,6 +11702,113 @@ export function useListBinApiV1BinGet<TData = Awaited<ReturnType<typeof listBinA
 
 
 
+
+export type purgeBinItemApiV1BinEntityIdDeleteResponse200 = {
+  data: PurgeOut
+  status: 200
+}
+
+export type purgeBinItemApiV1BinEntityIdDeleteResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type purgeBinItemApiV1BinEntityIdDeleteResponseSuccess = (purgeBinItemApiV1BinEntityIdDeleteResponse200) & {
+  headers: Headers;
+};
+export type purgeBinItemApiV1BinEntityIdDeleteResponseError = (purgeBinItemApiV1BinEntityIdDeleteResponse422) & {
+  headers: Headers;
+};
+
+export type purgeBinItemApiV1BinEntityIdDeleteResponse = (purgeBinItemApiV1BinEntityIdDeleteResponseSuccess | purgeBinItemApiV1BinEntityIdDeleteResponseError)
+
+export const getPurgeBinItemApiV1BinEntityIdDeleteUrl = (entity: string,
+    id: string,) => {
+
+
+
+
+  return `/api/v1/bin/${entity}/${id}`
+}
+
+/**
+ * Permanently delete a binned record (D7 — admin only).
+ *
+ * Removes the record together with everything the D3 cascade put in the
+ * bin with it, writes one `{entity}.purged` audit row per removed record
+ * and queues the SSE `purged` events. The record must already be binned,
+ * mirroring restore: 404 unknown · 409 still live · 422 unknown entity.
+ * @summary Purge Bin Item
+ */
+export const purgeBinItemApiV1BinEntityIdDelete = async (entity: string,
+    id: string, options?: Parameters<typeof request>[1]): Promise<purgeBinItemApiV1BinEntityIdDeleteResponse> => {
+
+  return request<purgeBinItemApiV1BinEntityIdDeleteResponse>(getPurgeBinItemApiV1BinEntityIdDeleteUrl(entity,id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getPurgeBinItemApiV1BinEntityIdDeleteMutationKey = () => ['purgeBinItemApiV1BinEntityIdDelete'] as const;
+
+export const getPurgeBinItemApiV1BinEntityIdDeleteMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>, TError,PurgeBinItemApiV1BinEntityIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>, TError,PurgeBinItemApiV1BinEntityIdDeleteMutationVariables, TContext> => {
+
+const mutationKey = getPurgeBinItemApiV1BinEntityIdDeleteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>, PurgeBinItemApiV1BinEntityIdDeleteMutationVariables> = (props) => {
+          const {entity,id} = props ?? {};
+
+          return  purgeBinItemApiV1BinEntityIdDelete(entity,id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PurgeBinItemApiV1BinEntityIdDeleteMutationResult = NonNullable<Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>>
+
+    export type PurgeBinItemApiV1BinEntityIdDeleteMutationError = ErrorType<HTTPValidationError>
+    export type PurgeBinItemApiV1BinEntityIdDeleteMutationVariables = {entity: string;id: string}
+
+    /**
+ * Permanently delete a binned record (D7 — admin only).
+ *
+ * Removes the record together with everything the D3 cascade put in the
+ * bin with it, writes one `{entity}.purged` audit row per removed record
+ * and queues the SSE `purged` events. The record must already be binned,
+ * mirroring restore: 404 unknown · 409 still live · 422 unknown entity.
+ * @summary Purge Bin Item
+ */
+export const usePurgeBinItemApiV1BinEntityIdDelete = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>, TError,PurgeBinItemApiV1BinEntityIdDeleteMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof purgeBinItemApiV1BinEntityIdDelete>>,
+        TError,
+        PurgeBinItemApiV1BinEntityIdDeleteMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPurgeBinItemApiV1BinEntityIdDeleteMutationOptions(options), queryClient);
+    }
 
 export type healthzHealthzGetResponse200 = {
   data: unknown

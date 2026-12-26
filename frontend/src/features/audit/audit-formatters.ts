@@ -56,19 +56,23 @@ const ACTION_LABELS: Record<string, string> = {
   'client.contact_added': 'Added contact person',
   'client.soft_deleted': 'Moved client to Bin',
   'client.restored': 'Restored client',
+  'client.purged': 'Deleted client forever',
   'project.created': 'Created project',
   'project.status_changed': 'Updated project stage',
   'project.cascade_deleted': 'Moved project to Bin',
   'project.cascade_restored': 'Restored project',
+  'project.purged': 'Deleted project forever',
   'quotation.created': 'Drafted quotation',
   'quotation.revised': 'Revised quotation',
   'quotation.issued': 'Sent quotation',
   'quotation.accepted': 'Accepted quotation',
   'quotation.rejected': 'Rejected quotation',
   'quotation.expired': 'Marked quotation expired',
+  'quotation.purged': 'Deleted quotation forever',
   'bom.created': 'Drafted BOM',
   'bom.items_updated': 'Updated BOM items',
   'bom.status_changed': 'Updated BOM status',
+  'bom.purged': 'Deleted BOM forever',
   'billing.created': 'Drafted billing',
   'billing.header_updated': 'Updated billing header',
   'billing.items_updated': 'Updated billing line items',
@@ -76,16 +80,19 @@ const ACTION_LABELS: Record<string, string> = {
   'billing.approved': 'Approved billing',
   'billing.voided': 'Voided billing',
   'payment.recorded': 'Recorded payment',
+  'billing.purged': 'Deleted billing forever',
   'coc.created': 'Drafted COC',
   'coc.updated': 'Updated COC',
   'coc.issued': 'Issued COC',
   'coc.signed': 'Signed COC',
   'coc.voided': 'Voided COC',
+  'coc.purged': 'Deleted COC forever',
   'wac.created': 'Drafted WAC',
   'wac.updated': 'Updated WAC',
   'wac.issued': 'Issued WAC',
   'wac.signed': 'Signed WAC',
   'wac.voided': 'Voided WAC',
+  'wac.purged': 'Deleted WAC forever',
   'media.uploaded': 'Uploaded file',
   'user.login': 'Signed in',
   'user.created': 'Created staff account',
@@ -167,6 +174,7 @@ export function actionTone(action: string): 'green' | 'blue' | 'amber' | 'red' |
   if (
     action.includes('voided') ||
     action.includes('deleted') ||
+    action.includes('purged') ||
     action.includes('rejected') ||
     action.includes('service_ended')
   ) {

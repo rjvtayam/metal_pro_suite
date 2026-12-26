@@ -162,7 +162,7 @@ export const api = {
     request<T>(path, { method: 'PUT', body: JSON.stringify(data) }),
   patch: <T>(path: string, data: unknown) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(data) }),
-  delete: (path: string) => request<void>(path, { method: 'DELETE' }),
+  delete: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
   /**
    * Authenticated binary fetch (PDF endpoints need the Bearer token, so an
    * <a href> can't reach them). Downloads the file under the given name.

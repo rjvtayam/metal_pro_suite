@@ -105,4 +105,41 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep editing' })).toBeInTheDocument()
   })
+
+  it('gates the confirm action behind an exactly-typed phrase', async () => {
+    setup({ confirmLabel: 'Delete forever', confirmPhrase: 'DELETE' })
+    const confirm = screen.getByRole('button', { name: 'Delete forever' })
+    const input = screen.getByLabelText('Type DELETE to confirm')
+
+    expect(confirm).toBeDisabled()
+
+    await userEvent.type(input, 'delete') // wrong case
+    expect(confirm).toBeDisabled()
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'DELETE')
+    expect(confirm).toBeEnabled()
+
+    await userEvent.type(input, '!')
+    expect(confirm).toBeDisabled()
+  })
+
+  it('resets the typed phrase every time the dialog reopens', async () => {
+    const props = {
+      title: 'Delete forever?',
+      message: 'Gone.',
+      confirmPhrase: 'DELETE',
+      onConfirm: vi.fn(),
+      onCancel: vi.fn(),
+    }
+    const { rerender } = render(<ConfirmDialog open {...props} />)
+    await userEvent.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE')
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+
+    rerender(<ConfirmDialog open={false} {...props} />)
+    rerender(<ConfirmDialog open {...props} />)
+
+    expect(screen.getByLabelText('Type DELETE to confirm')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  })
 })

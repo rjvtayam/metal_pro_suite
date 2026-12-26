@@ -128,6 +128,8 @@ export * from './projectStatsOutByStatus';
 export * from './projectStatus';
 export * from './projectStatusUpdate';
 export * from './projectUpdate';
+export * from './purgeOut';
+export * from './purgeOutPurged';
 export * from './quotationCreate';
 export * from './quotationItemIn';
 export * from './quotationItemOut';

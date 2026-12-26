@@ -98,6 +98,7 @@ def _apply_filters(
                 or_(
                     AuditLog.action.ilike("%.voided"),
                     AuditLog.action.ilike("%.deleted"),
+                    AuditLog.action.ilike("%.purged"),
                     AuditLog.action.ilike("%.rejected"),
                     AuditLog.action.ilike("%.service_ended"),
                 )

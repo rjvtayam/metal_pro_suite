@@ -1,6 +1,6 @@
 # PLAN — Soft Delete & Retrieve (Bin) across all modules + Header Icons
 
-Status: **COMPLETE (14 Dec 2026) — all 6 phases built, gated and E2E-verified. D1/D2 answered by user (12 Dec 2026): "working documents only" — issued/signed/approved records stay locked to the bin and keep using the void flow.**
+Status: **COMPLETE (14 Dec 2026) — all 6 phases built, gated and E2E-verified. D1/D2 answered by user (12 Dec 2026): "working documents only" — issued/signed/approved records stay locked to the bin and keep using the void flow. D7 hard purge pulled forward from Phase 7 (26 Dec 2026, user request): admin-only `DELETE /bin/{entity}/{id}` with a type-DELETE confirmation in the Bin UI.**
 Date: 12 Dec 2026
 Scope: every record page — Clients, Projects, Quotations, BOM, COC, WAC, Billing — plus a global **Bin** in the app header. Notifications icon is rendered but inert until a later project (per user direction).
 
@@ -67,7 +67,7 @@ Give the suite a professional, auditable **move-to-bin → retrieve** lifecycle:
 | D4 | **Restore rules** | Restore 409 if the parent (project → its children, client → its projects) is still in the bin; restore parent first | No orphaned hidden records |
 | D5 | **Numbering** | Restored records keep their numbers; no collisions possible — `document_sequences` is monotonic (`SELECT … FOR UPDATE`), numbers are never reused | House numbering rule |
 | D6 | **Bin read RBAC** | `GET /bin` returns only entities the role can `*.read` (viewer sees all reads; delete/restore buttons hidden without `*.write`) | Reuses coarse permissions; no new permission strings |
-| D7 | **Hard purge** | **Out of scope** for this build (optional Phase 7, admin-only) | User asked for delete + retrieve only |
+| D7 | **Hard purge** | ~~Out of scope (optional Phase 7, admin-only)~~ **Shipped 26 Dec 2026 (user request)**: `DELETE /api/v1/bin/{entity}/{id}` — admin only (`require("*")`), record must already be in the bin (404/409 mirror restore), cascades down the D3 tree + quotation revision chains, one `{entity}.purged` audit row per removed record, SSE `purged` events; UI = per-row "Delete forever" behind a type-DELETE `ConfirmDialog` | User asked for delete + retrieve only (12 Dec), then noticed the missing affordance in the Bin UI and requested it |
 | D8 | **Notifications** | Bell icon renders now, **inert** (`aria-disabled`, tooltip "Coming soon"); full notif feature = separate later project | Per user direction |
 | D9 | **Children** (`bom_items`, `billing_items`, `payments`, coc rows) | No own `deleted_at`, no own bin entry — follow their parent | Keeps schema and bin simple |
 | D10 | **Users & media** | Not in scope (user deactivation exists; attachment unlink exists) | Avoid mixing account/file lifecycle into the record bin |
@@ -94,6 +94,7 @@ ORM: add `SoftDeleteMixin` to `Bom`, `CocCertificate`, `WacCertificate`, `Billin
 | `DELETE /api/v1/{module}/{id}` | Move to bin | 204 | 404 missing/already deleted · 409 per D2 · 403 no `{module}.write` |
 | `POST /api/v1/{module}/{id}/restore` | Retrieve | 200 + entity | 404 · 409 per D4 · 403 |
 | `GET /api/v1/bin?entity=&limit=500` | Bin listing (merged across entities) | 200 `{items, counts}` | 403 |
+| `DELETE /api/v1/bin/{entity}/{id}` | **D7 hard purge** (admin only) — removes the binned record + its D3 tree | 200 `{purged: {entity: n}}` | 404 missing · 409 not in the bin · 422 unknown entity · 403 non-admin |
 
 `{module}` ∈ `clients · projects · quotations · boms · cocs · wacs · billings` (7 modules; clients' DELETE already exists → gains only `/restore`).
 
@@ -152,7 +153,7 @@ Delete → confirm → mutation → TanStack invalidation (entity key + `['bin']
 **Bin page** — `/bin` route (`features/bin/BinPage.tsx`, lazy via `routeElements.tsx`):
 - Tabs: **All · Clients · Projects · Quotations · BOM · COC · WAC · Billing** with count chips (from `counts`)
 - `DataTable` (existing shared component): Code · Title · Status · Project · Deleted (date) · Deleted by · Actions
-- Row actions: **Restore** (primary) — blocked rows show the `block_reason` instead (per D4/D2)
+- Row actions: **Restore** (primary) — blocked rows show the `block_reason` instead (per D4/D2); **Delete forever** (danger, admin only, D7) sits beside Restore (and under the reason on D4-blocked rows — purge never needs a live parent), gated by a type-DELETE phrase in `ConfirmDialog`
 - `limit: 500` (zero truncation), empty states per tab, RBAC-hidden buttons via `can(role, …)`
 
 **Header icons** (`AppShell.tsx` right cluster, before the user block — visible on dashboard and every app page):
@@ -210,7 +211,7 @@ Delete → confirm → mutation → TanStack invalidation (entity key + `['bin']
 ## 8. Non-goals (explicit)
 
 - Notifications/bell **feature** (later project — D8)
-- Hard purge / auto-retention (optional Phase 7 — D7)
+- Auto-retention / scheduled purge (D7's hard purge shipped 26 Dec 2026 as a manual admin action only)
 - Soft delete for users, media, audit logs (D10)
 - Per-page "show deleted" list toggles (retrieval happens in the Bin)
 - Replacing existing **void** flows or the **Archive** (`is_active`) toggle
