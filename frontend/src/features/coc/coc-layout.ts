@@ -104,3 +104,25 @@ export function cocPdfDownloadArgs(
   const suffix = orientation === 'landscape' ? '-landscape' : ''
   return [`/certificates/coc/${cocId}/pdf?orientation=${orientation}`, `${cocNo}${suffix}.pdf`]
 }
+
+/** Exact CSS pixel equivalents of 210mm and 297mm at 96 DPI. */
+export const COC_NATURAL_WIDTH: Record<CocOrientation, number> = {
+  portrait: 794,
+  landscape: 1123,
+}
+
+/**
+ * Computes screen preview scale factor so fixed A4 print sheets fit cleanly
+ * inside tablets (640px-1024px) and compact laptops (1280px-1366px) without
+ * horizontal scrollbar clipping. Phone (<640px) uses mobile-flow CSS instead.
+ */
+export function computeCocPreviewScale(
+  containerWidth: number,
+  viewportWidth: number,
+  orientation: CocOrientation,
+): number {
+  if (viewportWidth < 640 || containerWidth <= 0) return 1
+  const natural = COC_NATURAL_WIDTH[orientation]
+  if (containerWidth >= natural) return 1
+  return Math.max(0.45, (containerWidth - 4) / natural)
+}

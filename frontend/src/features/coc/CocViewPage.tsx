@@ -11,6 +11,7 @@ import { Button, Field, inputClass } from '../../shared/ui/form-controls'
 import { useAuth } from '../auth/auth'
 import { can } from '../auth/permissions'
 import { CocDocument } from './CocDocument'
+import { CocPreviewFrame } from './CocPreviewFrame'
 import { CocOrientationControl } from './CocOrientationControl'
 import { cocPdfDownloadArgs } from './coc-layout'
 import type { Coc, CocOrientation } from './types'
@@ -180,7 +181,7 @@ export function CocViewPage() {
       )}
 
       {showSign && (
-        <div className="tech-card anim-rise mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card anim-rise mt-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:mt-4 sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_PEN}
             title="Sign certificate"
@@ -220,7 +221,7 @@ export function CocViewPage() {
       )}
 
       {showVoid && (
-        <div className="tech-card anim-rise mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card anim-rise mt-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:mt-4 sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_BAN}
             title="Void certificate"
@@ -253,9 +254,9 @@ export function CocViewPage() {
         </div>
       )}
 
-      <div className="anim-fade-up delay-2 mt-4 overflow-x-auto">
+      <CocPreviewFrame orientation={orientation} className="anim-fade-up delay-2 mt-4">
         <CocDocument coc={coc} orientation={orientation} />
-      </div>
+      </CocPreviewFrame>
     </div>
   )
 }

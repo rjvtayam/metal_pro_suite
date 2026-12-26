@@ -100,14 +100,6 @@ function IconX(p: { className?: string }) {
     </svg>
   )
 }
-function IconPin(p: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={p.className} {...stroke}>
-      <path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11Z" />
-      <circle cx="12" cy="10" r="2.5" />
-    </svg>
-  )
-}
 
 /* ------------------------------------------------------------------ data */
 
@@ -161,31 +153,49 @@ const STEPS = [
 
 const FEATURES = [
   {
+    code: '01 · QUOTES',
+    tag: 'CORE',
+    spec: '12% VAT · Frozen at issue',
     title: 'Quotation engine',
     copy: 'Draft, issue, revise and negotiate. Totals freeze at issue; variations roll into the contract — never into the baseline.',
     icon: IconDoc,
   },
   {
+    code: '02 · BOM',
+    tag: 'ENG',
+    spec: 'Auto-superseding revisions',
     title: 'Versioned BOMs',
     copy: 'v1, v2, v3 per project and type. Releasing a new version automatically supersedes the old one — one source of truth.',
     icon: IconLayers,
   },
   {
+    code: '03 · CLOSEOUT',
+    tag: 'QA',
+    spec: '3-page photo annex + WAC',
     title: 'Completion certificates',
     copy: 'Three-page COCs with before/after photo scope tables and a signed Work Acceptance & Warranty certificate.',
     icon: IconAward,
   },
   {
+    code: '04 · LEDGER',
+    tag: 'AR',
+    spec: '19-column AR snapshots',
     title: 'Unified billing',
     copy: 'Downpayment, progress, final and retention release on one ledger with line-matched previous/to-date snapshots.',
     icon: IconWallet,
   },
   {
+    code: '05 · ACCESS',
+    tag: 'RBAC',
+    spec: '6-role API enforcement',
     title: 'Role-based control',
     copy: 'Six roles from estimator to finance. Issue, approve and payment actions are enforced by the API, not just the UI.',
     icon: IconShield,
   },
   {
+    code: '06 · PRECISION',
+    tag: 'MATH',
+    spec: 'Decimal HALF_UP exact',
     title: 'Exact money math',
     copy: 'Decimal end to end — HALF_UP to two places. No floating point, ever. What you see is what the ledger holds.',
     icon: IconCalc,
@@ -265,12 +275,58 @@ const ISSUED_DOCS = [
 ]
 
 const NAV_ITEMS = [
-  { id: 'purpose', label: 'Purpose' },
-  { id: 'workflow', label: 'Workflow' },
-  { id: 'features', label: 'Features' },
-  { id: 'about', label: 'Company' },
-  { id: 'location', label: 'Location' },
-  { id: 'insights', label: 'Insights' },
+  { id: 'purpose', code: '01', label: 'Purpose', desc: 'Single system of record' },
+  { id: 'workflow', code: '02', label: 'Workflow', desc: '5-stage inquiry to cash' },
+  { id: 'features', code: '03', label: 'Features', desc: '6 modules & RBAC matrix' },
+  { id: 'about', code: '04', label: 'Company', desc: 'Letterhead & capabilities' },
+  { id: 'location', code: '05', label: 'Location', desc: 'Calamba live OpenStreetMap' },
+  { id: 'insights', code: '06', label: 'Insights', desc: 'Live YOY trend lines' },
+] as const
+
+const ROLES_OVERVIEW = [
+  {
+    name: 'Admin',
+    stage: 'FULL GOVERNANCE',
+    scope: 'Unrestricted access across workspaces, staff accounts, RBAC assignments, and compliance audit logs.',
+    badge: 'All Modules · Audit',
+  },
+  {
+    name: 'Sales Estimator',
+    stage: 'PRE-AWARD',
+    scope: 'Create clients and projects, author multi-revision quotations, issue client proposals, and initiate drafts.',
+    badge: 'Clients · QT Issue',
+  },
+  {
+    name: 'Engineer',
+    stage: 'TECHNICAL',
+    scope: 'Author and maintain estimating and fabrication Bills of Materials plus technical photo documentation.',
+    badge: 'BOM v1..vN · Docs',
+  },
+  {
+    name: 'Project Manager',
+    stage: 'EXECUTION',
+    scope: 'Advance job stages, issue completion & warranty certificates, and coordinate billing milestones.',
+    badge: 'COC / WAC Issue',
+  },
+  {
+    name: 'Finance',
+    stage: 'TREASURY',
+    scope: 'Review, issue, and approve progress/final billings, record payments, and monitor AR retention balances.',
+    badge: 'Billing Approve · AR',
+  },
+  {
+    name: 'Fabricator',
+    stage: 'SHOP FLOOR',
+    scope: 'Read-only access to released fabrication BOMs, project scopes, and approved job records.',
+    badge: 'Read-Only Spec',
+  },
+] as const
+
+const TRADE_CAPABILITIES = [
+  'Structural Steel Fabrication',
+  'SS304 Custom Metalwork',
+  'Protective Coating Systems',
+  'Site Delivery & Erection',
 ] as const
 
 type SectionId = (typeof NAV_ITEMS)[number]['id'] | ''
@@ -349,9 +405,11 @@ function smoothPath(pts: [number, number][]): string {
 
 function Nav({
   activeSection,
+  scrollProgress,
   onSelectSection,
 }: {
   activeSection: SectionId
+  scrollProgress: number
   onSelectSection: (id: SectionId) => void
 }) {
   const { user } = useAuth()
@@ -364,6 +422,15 @@ function Nav({
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
 
   function jumpTo(id: SectionId) {
     onSelectSection(id)
@@ -380,11 +447,11 @@ function Nav({
     <nav
       className={`anim-fade fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled || mobileOpen
-          ? 'border-b border-white/10 bg-[#0e0f12]/90 shadow-lg shadow-black/20 backdrop-blur-md'
+          ? 'border-b border-white/10 bg-[#0e0f12]/95 shadow-lg shadow-black/25 backdrop-blur-md'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-5 2xl:max-w-7xl">
         <button
           type="button"
           onClick={() => jumpTo('')}
@@ -400,7 +467,7 @@ function Nav({
         </button>
 
         <div className="flex items-center gap-2 lg:gap-3">
-          <div className="hidden items-center gap-1 md:flex">
+          <div className="hidden items-center gap-1 lg:flex">
             {NAV_ITEMS.map((item) => {
               const active = activeSection === item.id
               return (
@@ -427,14 +494,14 @@ function Nav({
           {user ? (
             <Link
               to="/dashboard"
-              className="rounded-full bg-[#b3141b] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/50 active:scale-[.97]"
+              className="rounded-full bg-[#b3141b] px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/50 active:scale-[.97] sm:px-5 sm:text-sm"
             >
               Open dashboard
             </Link>
           ) : (
             <Link
               to="/login"
-              className="rounded-full bg-[#b3141b] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/50 active:scale-[.97]"
+              className="rounded-full bg-[#b3141b] px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/50 active:scale-[.97] sm:px-5 sm:text-sm"
             >
               Sign in
             </Link>
@@ -445,7 +512,11 @@ function Nav({
             onClick={() => setMobileOpen((v) => !v)}
             aria-label="Toggle navigation sections"
             aria-expanded={mobileOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-white/80 transition hover:bg-white/15 md:hidden"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl border transition lg:hidden ${
+              mobileOpen
+                ? 'border-[#ef3b3f]/60 bg-[#b3141b]/20 text-white'
+                : 'border-white/15 bg-white/[0.06] text-white/85 hover:border-white/30 hover:bg-white/15'
+            }`}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
               {mobileOpen ? (
@@ -458,35 +529,169 @@ function Nav({
         </div>
       </div>
 
+      {/* Scroll reading progress bar */}
+      <div className="pointer-events-none h-[2px] w-full bg-white/[0.04]" aria-hidden>
+        <div
+          className="h-full bg-gradient-to-r from-[#b3141b] via-[#ef3b3f] to-[#ff7b80] transition-[width] duration-150"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
+
       {mobileOpen && (
-        <div className="border-t border-white/10 bg-[#0e0f12]/95 px-5 py-3 md:hidden">
-          <div className="flex flex-wrap gap-2">
-            {NAV_ITEMS.map((item) => {
-              const active = activeSection === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => jumpTo(item.id)}
-                  aria-current={active ? 'location' : undefined}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[#b3141b] text-white'
-                      : 'border border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
+        <>
+          <div
+            className="fixed inset-0 top-[66px] z-40 bg-black/75 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
+          <div
+            id="landing-mobile-menu"
+            className="fixed right-3 top-[72px] z-50 w-[64vw] min-w-[228px] max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-[#121318] p-3 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] sm:right-5 sm:w-1/2 sm:max-w-[340px] sm:p-4 lg:hidden"
+          >
+            <div
+              className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+              aria-hidden
+            />
+            <div
+              className="pointer-events-none absolute left-2 top-2 h-2 w-2 rounded-tl border-l border-t border-[#ef3b3f]/65"
+              aria-hidden
+            />
+
+            <div className="mb-2.5 flex items-center justify-between gap-2 pl-1">
+              <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-white/45">
+                Section Directory
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white/65">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Calamba
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {NAV_ITEMS.map((item) => {
+                const active = activeSection === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => jumpTo(item.id)}
+                    aria-current={active ? 'location' : undefined}
+                    className={`group relative flex items-center justify-between gap-2.5 overflow-hidden rounded-xl border px-2.5 py-2 text-left transition sm:px-3 ${
+                      active
+                        ? 'border-[#ef3b3f]/60 bg-gradient-to-r from-[#b3141b]/20 via-[#b3141b]/10 to-white/[0.04] text-white shadow-sm'
+                        : 'border-white/10 bg-white/[0.03] text-white/80 hover:border-white/25 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-[#ef3b3f]"
+                        aria-hidden
+                      />
+                    )}
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-[9.5px] font-extrabold ${
+                          active
+                            ? 'border-[#ef3b3f]/50 bg-[#b3141b] text-white'
+                            : 'border-white/10 bg-white/[0.04] text-white/55 group-hover:border-white/25 group-hover:text-white'
+                        }`}
+                      >
+                        {item.code}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold tracking-tight">
+                          {item.label}
+                        </div>
+                        <div className="truncate font-mono text-[9.5px] text-white/45">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <IconArrow
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                        active ? 'text-[#ff7b80]' : 'text-white/35 group-hover:text-white/80'
+                      }`}
+                    />
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3">
+              <Link
+                to={user ? '/dashboard' : '/login'}
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b3141b] px-4 py-2 text-xs font-bold text-white shadow-md shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
+              >
+                {user ? 'Open dashboard' : 'Sign in to workspace'}
+                <IconArrow className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href="tel:+63495665506"
+                className="inline-flex min-h-[24px] items-center justify-center gap-1.5 font-mono text-[10.5px] font-semibold text-white/55 transition hover:text-white"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                Tel. (049566) 5506
+              </a>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </nav>
   )
 }
 
 /* ------------------------------------------------------------ hero mockup */
+
+function HeroTelemetryCard({
+  eyebrow,
+  status,
+  statusTone,
+  code,
+  meta,
+  accent,
+  positionClass,
+}: {
+  eyebrow: string
+  status: string
+  statusTone: string
+  code: string
+  meta?: string
+  accent: React.ReactNode
+  positionClass: string
+}) {
+  return (
+    <div
+      className={`overflow-hidden rounded-xl border border-white/15 bg-gradient-to-br from-[#191b22]/95 via-[#14161c]/95 to-[#1d1418]/90 px-3.5 py-2.5 shadow-[0_18px_38px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl ${positionClass}`}
+    >
+      <div
+        className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+        aria-hidden
+      />
+      <div
+        className="pointer-events-none absolute left-1.5 top-1.5 h-2 w-2 rounded-tl-[2px] border-l border-t border-white/35"
+        aria-hidden
+      />
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-white/45">
+          {eyebrow}
+        </span>
+        <span
+          className={`rounded border px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-wider ${statusTone}`}
+        >
+          {status}
+        </span>
+      </div>
+      <div className="mt-1.5 flex items-center gap-2">
+        {accent}
+        <span className="font-mono text-xs font-bold tracking-tight text-white">{code}</span>
+        {meta && (
+          <span className="ml-auto pl-2 font-mono text-[11px] font-bold text-[#ff8589]">{meta}</span>
+        )}
+      </div>
+    </div>
+  )
+}
 
 function Mockup() {
   return (
@@ -511,21 +716,27 @@ function Mockup() {
       </svg>
 
       {/* main quotation card */}
-      <div className="sweep anim-rise delay-2 absolute left-0 top-14 w-[86%] overflow-hidden rounded-2xl border border-white/12 bg-white/[0.06] p-5 shadow-2xl shadow-black/50 backdrop-blur-xl">
+      <div className="sweep anim-rise delay-2 absolute left-0 top-[74px] w-[83%] overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#191b22]/90 via-[#15171d]/85 to-[#231418]/80 p-5 shadow-[0_24px_54px_-16px_rgba(0,0,0,0.78)] backdrop-blur-xl">
+        <div
+          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-tl border-l border-t border-[#ef3b3f]/65"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute bottom-2.5 right-2.5 h-2.5 w-2.5 rounded-br border-b border-r border-white/20"
+          aria-hidden
+        />
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">
-              Quotation
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">
+              02 · Quotation
             </div>
-            {/* Status rides beside the document number rather than in the
-                header's right slot: the floating progress-billing chip
-                overlaps that corner at every width (the mockup is a fixed
-                460×430 composition), which used to swallow the badge. The
-                badge keeps the code's line height so the card never grows
-                into the BOM chip below it. */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <span className="font-mono text-sm font-bold text-white">QT-2026-0001-R1</span>
-              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <span className="rounded border border-emerald-400/35 bg-emerald-400/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-300">
                 Accepted
               </span>
             </div>
@@ -552,66 +763,66 @@ function Mockup() {
           ))}
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-          <span className="text-[11px] uppercase tracking-wider text-white/45">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/45">
             Total incl. 12% VAT
           </span>
           <span className="font-mono text-base font-bold text-white">₱•,•••.••</span>
         </div>
       </div>
 
-      {/* floating: inquiry chip — opens the 5-stage thread
-          (inquiry → quotation → BOM → certificates → billing). Sits in the
-          top-left pocket above the quotation card so it never collides with
-          the progress-billing chip pinned to the top-right corner; kept to a
-          single row so it clears the card's top edge by ~20px. */}
-      <div className="anim-float delay-8 absolute left-0 top-0 rounded-xl border border-white/12 bg-[#17181d]/90 px-4 py-2.5 shadow-xl shadow-black/40 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400" />
-          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
-            Inquiry
+      {/* 4 unified HUD telemetry satellite cards positioned cleanly around the main sheet */}
+      <HeroTelemetryCard
+        eyebrow="01 · Inquiry"
+        status="Open"
+        statusTone="border-sky-400/35 bg-sky-400/10 text-sky-300"
+        code="INQ-2026-0042"
+        accent={
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-sky-400/30 bg-sky-400/10">
+            <span className="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
           </span>
-          <span className="font-mono text-xs font-bold text-white">INQ-2026-0042</span>
-        </div>
-      </div>
+        }
+        positionClass="anim-float delay-8 absolute left-0 top-0"
+      />
 
-      {/* floating: billing chip */}
-      <div className="anim-float delay-4 absolute right-0 top-4 rounded-xl border border-white/12 bg-[#17181d]/90 px-4 py-3 shadow-xl shadow-black/40 backdrop-blur">
-        <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/40">
-          Progress billing
-        </div>
-        <div className="mt-1 flex items-center gap-2">
-          <span className="font-mono text-xs font-bold text-white">PB-2026-0001-01</span>
-          <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
-            Approved
+      <HeroTelemetryCard
+        eyebrow="05 · Billing"
+        status="Approved"
+        statusTone="border-emerald-400/35 bg-emerald-400/10 text-emerald-300"
+        code="PB-2026-0001-01"
+        meta="₱•,•••.••"
+        accent={
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#ef3b3f]/40 bg-[#b3141b]/25 font-mono text-[10px] font-bold text-[#ff8b8f]">
+            ₱
           </span>
-        </div>
-        <div className="mt-1 font-mono text-sm font-bold text-[#ff7b80]">₱•,•••.••</div>
-      </div>
+        }
+        positionClass="anim-float delay-4 absolute right-0 top-2"
+      />
 
-      {/* floating: COC chip */}
-      <div className="anim-float-tilt absolute bottom-8 left-2 rounded-xl border border-white/12 bg-[#17181d]/90 px-4 py-3 shadow-xl shadow-black/40 backdrop-blur">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b3141b] text-white">
-            <IconCheck className="h-4 w-4" />
+      <HeroTelemetryCard
+        eyebrow="03 · Fabrication"
+        status="Released"
+        statusTone="border-[#ef3b3f]/40 bg-[#b3141b]/20 text-[#ff8b8f]"
+        code="BOM-2026-0001"
+        accent={
+          <span className="flex h-5 shrink-0 items-center justify-center rounded-md border border-[#ef3b3f]/40 bg-[#b3141b]/25 px-1.5 font-mono text-[9.5px] font-extrabold text-[#ff8b8f]">
+            V2
           </span>
-          <div>
-            <div className="font-mono text-xs font-bold text-white">COC-2026-0001</div>
-            <div className="text-[10px] uppercase tracking-wider text-white/45">
-              Signed &amp; sealed
-            </div>
-          </div>
-        </div>
-      </div>
+        }
+        positionClass="anim-float delay-6 absolute bottom-[52px] right-0"
+      />
 
-      {/* floating: BOM chip */}
-      <div className="anim-float delay-6 absolute bottom-24 right-4 rounded-xl border border-white/12 bg-[#17181d]/90 px-4 py-2.5 shadow-xl shadow-black/40 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <span className="rounded bg-[#b3141b]/25 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#ff8b8f]">
-            v2
+      <HeroTelemetryCard
+        eyebrow="04 · Closeout"
+        status="Signed"
+        statusTone="border-emerald-400/35 bg-emerald-400/10 text-emerald-300"
+        code="COC-2026-0001"
+        accent={
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#b3141b] text-white shadow-sm shadow-[#b3141b]/40">
+            <IconCheck className="h-3.5 w-3.5" />
           </span>
-          <span className="text-xs font-semibold text-white/85">Fabrication BOM released</span>
-        </div>
-      </div>
+        }
+        positionClass="anim-float-tilt absolute bottom-2 left-2"
+      />
     </div>
   )
 }
@@ -670,32 +881,46 @@ function InsightChart({
   const prevVal = prior[activeIdx] ?? prior[prior.length - 1]
 
   return (
-    <div className="lift h-full rounded-2xl border border-line/70 bg-white p-6 shadow-sm">
+    <div className="tech-card lift relative flex h-full flex-col overflow-hidden rounded-2xl border border-line/80 bg-gradient-to-br from-white via-white to-[#f6f8fc] p-4 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.18)] sm:p-6">
+      {/* HUD top-left corner L-bracket */}
+      <span
+        className="pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-tl border-l border-t border-brand/45"
+        aria-hidden
+      />
+      {/* Signature bottom-right diagonal metallic wedge */}
+      <span
+        className="pointer-events-none absolute bottom-0 right-0 h-5 w-12 bg-gradient-to-r from-[#b3141b] to-[#ef3b3f] opacity-85"
+        style={{ clipPath: 'polygon(26% 100%, 52% 28%, 100% 0, 100% 100%)' }}
+        aria-hidden
+      />
+
       {/* letterhead strip: document logo left, trend badge right */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="relative flex items-center justify-between gap-3">
         <img
           src={letterhead}
           alt="Metal-Pro Industrial Products and Services"
           className="h-6 w-auto"
         />
-        <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+        <span className="whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-700">
           {badge}
         </span>
       </div>
-      <h3 className="mt-3 text-sm font-bold tracking-tight text-ink">{title}</h3>
-      <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-steel">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-4 rounded-full bg-[#b3141b]" />
-          2026
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[#9ca3af]" />
-          2025
-        </span>
+      <div className="relative mt-3 flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-extrabold tracking-tight text-ink">{title}</h3>
+        <div className="flex items-center gap-3 text-[11px] font-semibold text-steel">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-3.5 rounded-full bg-[#b3141b]" />
+            2026
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block h-0 w-3.5 border-t-2 border-dashed border-[#9ca3af]" />
+            2025
+          </span>
+        </div>
       </div>
 
       {/* Live telemetry counters */}
-      <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5">
+      <div className="relative mt-3.5 grid grid-cols-2 gap-3 rounded-xl border border-line/60 bg-[#f6f8fc]/90 px-3.5 py-2.5">
         <div>
           <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-steel">
             {kpiLabel}
@@ -729,7 +954,7 @@ function InsightChart({
         </div>
       </div>
 
-      <div className="mt-3">
+      <div className="relative mt-3">
         <svg viewBox="0 0 480 204" className="w-full" role="img" aria-label={ariaLabel}>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -855,17 +1080,28 @@ function InsightChart({
           </text>
         </svg>
       </div>
+
+      <div className="relative mt-auto flex items-center justify-between border-t border-line/55 pt-2.5 pr-8 font-mono text-[10px] font-semibold text-steel">
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+          2026 Actual vs 2025 Benchmark
+        </span>
+        <span className="uppercase tracking-wider text-ink/60">Live Sweep</span>
+      </div>
     </div>
   )
 }
 
 /* ----------------------------------------------------- insights carousel */
 
-type InsightCardConfig = Omit<Parameters<typeof InsightChart>[0], 'activeIdx'>
+type InsightCardConfig = Omit<Parameters<typeof InsightChart>[0], 'activeIdx'> & {
+  shortLabel: string
+}
 
 /** One card per module the suite runs — illustrative landing-page KPIs. */
 const INSIGHT_CARDS: InsightCardConfig[] = [
   {
+    shortLabel: 'Awards',
     title: 'Projects awarded per month',
     badge: '▲ +61% YoY',
     current: AWARDS_SERIES,
@@ -882,6 +1118,7 @@ const INSIGHT_CARDS: InsightCardConfig[] = [
     kpiSuffix: ' jobs',
   },
   {
+    shortLabel: 'Quotes',
     title: 'Quotations issued per month',
     badge: '▲ +33% YoY',
     current: QUOTES_SERIES,
@@ -898,6 +1135,7 @@ const INSIGHT_CARDS: InsightCardConfig[] = [
     kpiSuffix: ' quotes',
   },
   {
+    shortLabel: 'BOMs',
     title: 'BOM versions released',
     badge: '▲ +56% YoY',
     current: BOM_SERIES,
@@ -914,6 +1152,7 @@ const INSIGHT_CARDS: InsightCardConfig[] = [
     kpiSuffix: ' versions',
   },
   {
+    shortLabel: 'COC',
     title: 'Certificates issued (COC)',
     badge: '▲ +43% YoY',
     current: COC_SERIES,
@@ -930,6 +1169,7 @@ const INSIGHT_CARDS: InsightCardConfig[] = [
     kpiSuffix: ' COCs',
   },
   {
+    shortLabel: 'WAC',
     title: 'Work acceptances signed (WAC)',
     badge: '▲ +47% YoY',
     current: WAC_SERIES,
@@ -946,6 +1186,7 @@ const INSIGHT_CARDS: InsightCardConfig[] = [
     kpiSuffix: ' WACs',
   },
   {
+    shortLabel: 'Billing',
     title: 'Billing turnaround (days)',
     badge: '▼ 7d faster YoY',
     current: TURNAROUND_SERIES,
@@ -1006,7 +1247,7 @@ function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
 
   return (
     <div
-      className="mt-10"
+      className="mt-8"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -1014,6 +1255,47 @@ function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
       }}
     >
+      {/* Named module quick-selector strip + cycle state */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="tablist"
+          aria-label="Insight metric modules"
+        >
+          {INSIGHT_CARDS.map((cfg, i) => {
+            const selected = i === index
+            return (
+              <button
+                key={cfg.gradId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => jumpTo(i)}
+                className={`inline-flex min-h-[24px] items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10.5px] font-bold transition ${
+                  selected
+                    ? 'border-[#b3141b] bg-[#b3141b] text-white shadow-sm shadow-[#b3141b]/25'
+                    : 'border-line/70 bg-white text-steel hover:border-brand/45 hover:text-ink'
+                }`}
+              >
+                <span className={selected ? 'text-white/80' : 'text-steel/60'}>
+                  0{i + 1}
+                </span>
+                <span>{cfg.shortLabel}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-steel shadow-2xs">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              paused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
+            }`}
+          />
+          {paused ? 'Paused' : 'Auto-cycling'}
+        </span>
+      </div>
+
       <div
         className="insights-stage"
         role="region"
@@ -1118,6 +1400,8 @@ export function LandingPage() {
   const [purposeFocus, setPurposeFocus] = useState<'legacy' | 'suite'>('suite')
   const [activeStepIdx, setActiveStepIdx] = useState(0)
   const [activeFeatureIdx, setActiveFeatureIdx] = useState(0)
+  const [activeRoleIdx, setActiveRoleIdx] = useState(0)
+  const [scrollProgress, setScrollProgress] = useState(0)
   const [activeDocNo, setActiveDocNo] = useState(ISSUED_DOCS[0].no)
   const [liveMonthIdx, setLiveMonthIdx] = useState(MONTHS.length - 1)
   const [manilaClock, setManilaClock] = useState(() =>
@@ -1131,6 +1415,7 @@ export function LandingPage() {
   )
   const scrollLockUntilRef = useRef(0)
   const activeStep = STEPS[activeStepIdx] ?? STEPS[0]
+  const activeRole = ROLES_OVERVIEW[activeRoleIdx] ?? ROLES_OVERVIEW[0]
   const activeDoc = ISSUED_DOCS.find((d) => d.no === activeDocNo) ?? ISSUED_DOCS[0]
 
   useEffect(() => {
@@ -1161,6 +1446,10 @@ export function LandingPage() {
 
   useEffect(() => {
     const updateActive = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight
+      setScrollProgress(
+        scrollable > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / scrollable) * 100))) : 0,
+      )
       if (Date.now() < scrollLockUntilRef.current) return
       if (window.scrollY < 160) {
         setActiveSection('')
@@ -1190,7 +1479,11 @@ export function LandingPage() {
 
   return (
     <div className="min-h-svh bg-[#0e0f12] text-white antialiased">
-      <Nav activeSection={activeSection} onSelectSection={handleSelectSection} />
+      <Nav
+        activeSection={activeSection}
+        scrollProgress={scrollProgress}
+        onSelectSection={handleSelectSection}
+      />
 
       {/* ------------------------------------------------------------ hero */}
       <header className="relative overflow-hidden">
@@ -1201,7 +1494,7 @@ export function LandingPage() {
           aria-hidden
         />
 
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-32 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-40">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-16 pt-24 sm:gap-14 sm:px-5 sm:pb-24 sm:pt-32 lg:grid-cols-[1.05fr_1fr] lg:pb-20 lg:pt-28 xl:pb-28 xl:pt-36 2xl:max-w-7xl">
           <div>
             <div className="anim-fade-up delay-1 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
               <span className="relative flex h-2 w-2">
@@ -1211,7 +1504,7 @@ export function LandingPage() {
               Project suite · Calamba, Laguna
             </div>
 
-            <h1 className="anim-fade-up delay-2 mt-6 text-4xl font-extrabold leading-[1.06] tracking-tight sm:text-5xl lg:text-[3.6rem]">
+            <h1 className="anim-fade-up delay-2 mt-4 text-3xl font-extrabold leading-[1.08] tracking-tight sm:mt-6 sm:text-5xl lg:text-[3.6rem]">
               Quote. Build.
               <br />
               Certify.{' '}
@@ -1220,16 +1513,16 @@ export function LandingPage() {
               </span>
             </h1>
 
-            <p className="anim-fade-up delay-3 mt-5 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
+            <p className="anim-fade-up delay-3 mt-3.5 max-w-xl text-sm leading-relaxed text-white/60 sm:mt-5 sm:text-lg">
               METAL-PRO unifies quotations, bills of materials, completion certificates and
               progress billing — with exact peso math, versioned documents and role-based
               control from inquiry to collection.
             </p>
 
-            <div className="anim-fade-up delay-4 mt-8 flex flex-wrap items-center gap-4">
+            <div className="anim-fade-up delay-4 mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-4">
               <Link
                 to={user ? '/dashboard' : '/login'}
-                className="group inline-flex items-center gap-2 rounded-full bg-[#b3141b] px-7 py-3.5 text-sm font-bold text-white shadow-xl shadow-[#b3141b]/35 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/55 active:scale-[.97]"
+                className="group inline-flex items-center gap-2 rounded-full bg-[#b3141b] px-5 py-2.5 text-xs font-bold text-white shadow-xl shadow-[#b3141b]/35 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/55 active:scale-[.97] sm:px-7 sm:py-3.5 sm:text-sm"
               >
                 {user ? 'Open dashboard' : 'Sign in to the suite'}
                 <IconArrow className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -1237,13 +1530,13 @@ export function LandingPage() {
               <a
                 href="#workflow"
                 onClick={() => handleSelectSection('workflow')}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-7 py-3.5 text-sm font-semibold text-white/80 transition hover:border-white/45 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-xs font-semibold text-white/80 transition hover:border-white/45 hover:text-white sm:px-7 sm:py-3.5 sm:text-sm"
               >
                 See how it works
               </a>
             </div>
 
-            <div className="anim-fade-up delay-5 mt-10 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-6 text-sm text-white/50">
+            <div className="anim-fade-up delay-5 mt-7 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-xs text-white/50 sm:mt-10 sm:gap-x-8 sm:gap-y-3 sm:pt-6 sm:text-sm">
               <span>
                 <strong className="mr-1.5 font-bold text-white">3</strong> print-ready formats
               </span>
@@ -1253,6 +1546,40 @@ export function LandingPage() {
               <span>
                 <strong className="mr-1.5 font-bold text-white">0</strong> floating-point money
               </span>
+            </div>
+
+            {/* Compact mobile pipeline showcase where full 460×430 Mockup is hidden */}
+            <div className="anim-fade-up delay-5 mt-6 overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#191b22]/95 via-[#14161c]/95 to-[#221318]/90 p-3.5 shadow-xl shadow-black/45 md:hidden">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-white/50">
+                  Live Project Thread
+                </span>
+                <span className="rounded border border-emerald-400/35 bg-emerald-400/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-emerald-300">
+                  QT-2026-0001-R1
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                {[
+                  ['01', 'INQ', 'bg-sky-400'],
+                  ['02', 'QT', 'bg-[#ef3b3f]'],
+                  ['03', 'BOM', 'bg-amber-400'],
+                  ['04', 'COC', 'bg-emerald-400'],
+                  ['05', 'PB', 'bg-[#ff7b80]'],
+                ].map(([n, code, dot]) => (
+                  <div
+                    key={code}
+                    className="flex flex-col items-center rounded-lg border border-white/10 bg-white/[0.04] py-1.5"
+                  >
+                    <div className="flex items-center gap-1">
+                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                      <span className="font-mono text-[8.5px] text-white/45">{n}</span>
+                    </div>
+                    <span className="mt-0.5 font-mono text-[10px] font-extrabold text-white">
+                      {code}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1276,14 +1603,14 @@ export function LandingPage() {
       </header>
 
       {/* ---------------------------------------------------------- purpose */}
-      <section id="purpose" className="scroll-mt-20 bg-white py-20 text-ink">
-        <div className="mx-auto max-w-6xl px-5">
+      <section id="purpose" className="scroll-mt-20 bg-white py-12 text-ink sm:py-20">
+        <div className="mx-auto max-w-6xl px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="mx-auto max-w-3xl text-center">
               <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
                 Our purpose
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">
                 One record for the whole job — inquiry to collection
               </h2>
               <p className="mt-4 text-base leading-relaxed text-steel">
@@ -1297,27 +1624,35 @@ export function LandingPage() {
           </Reveal>
 
           <div className="mt-8 flex justify-center">
-            <div className="inline-flex rounded-full border border-line/70 bg-[#fafafb] p-1">
+            <div className="inline-flex rounded-full border border-slate-200 bg-[#eaedf4] p-1 shadow-inner">
               {(
                 [
                   ['legacy', 'Legacy Spreadsheets'],
                   ['suite', 'METAL-PRO Suite'],
                 ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setPurposeFocus(key)}
-                  aria-pressed={purposeFocus === key}
-                  className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                    purposeFocus === key
-                      ? 'bg-brand text-white shadow-sm'
-                      : 'text-steel hover:text-ink'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              ).map(([key, label]) => {
+                const selected = purposeFocus === key
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPurposeFocus(key)}
+                    aria-pressed={selected}
+                    className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                      selected
+                        ? 'bg-[#141519] text-white shadow-sm'
+                        : 'text-steel hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        selected ? 'bg-[#ef3b3f]' : 'bg-steel/35'
+                      }`}
+                    />
+                    {label}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -1327,40 +1662,65 @@ export function LandingPage() {
                 type="button"
                 onClick={() => setPurposeFocus('legacy')}
                 aria-pressed={purposeFocus === 'legacy'}
-                className={`h-full w-full rounded-2xl border p-7 text-left transition ${
+                className={`tech-card group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border p-4 text-left transition sm:p-7 ${
                   purposeFocus === 'legacy'
-                    ? 'border-brand/50 bg-[#fafafb] ring-2 ring-brand/15'
-                    : 'border-line/70 bg-[#fafafb]/70 opacity-75 hover:opacity-100'
+                    ? 'border-brand/60 bg-white ring-2 ring-brand/15 shadow-lg shadow-brand/10'
+                    : 'border-line/70 bg-[#fafafb]/85 opacity-85 hover:opacity-100'
                 }`}
               >
+                <span
+                  className="pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-tl border-l border-t border-ink/20"
+                  aria-hidden
+                />
+                <span
+                  className="pointer-events-none absolute bottom-0 right-0 h-5 w-12 bg-gradient-to-r from-slate-300/75 to-slate-400/75 opacity-60"
+                  style={{ clipPath: 'polygon(26% 100%, 52% 28%, 100% 0, 100% 100%)' }}
+                  aria-hidden
+                />
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.05] text-steel">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-white text-brand shadow-xs">
                       <IconX className="h-5 w-5" />
                     </span>
-                    <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-steel">
-                      Without a system of record
-                    </h3>
+                    <div>
+                      <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel/75">
+                        01 · Legacy Spreadsheets
+                      </div>
+                      <h3 className="text-sm font-extrabold uppercase tracking-[0.12em] text-ink">
+                        Without a system of record
+                      </h3>
+                    </div>
                   </div>
-                  {purposeFocus === 'legacy' && (
-                    <span className="rounded-full bg-brand-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brand">
+                  {purposeFocus === 'legacy' ? (
+                    <span className="rounded-full border border-brand/25 bg-brand-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brand">
                       Focused
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-line/70 bg-label/70 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase text-steel">
+                      Risky
                     </span>
                   )}
                 </div>
-                <ul className="mt-6 space-y-4">
+                <ul className="mt-5 space-y-2.5">
                   {PAINS.map((t, i) => (
                     <li key={t}>
                       <Reveal
                         delay={140 + i * 70}
-                        className="flex gap-3 text-sm leading-relaxed text-steel"
+                        className="flex items-start gap-3 rounded-xl border border-line/50 bg-[#fafafb] px-3 py-2.5 text-sm leading-relaxed text-steel"
                       >
-                        <IconX className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-brand/25 bg-brand-light text-brand">
+                          <IconX className="h-3.5 w-3.5" />
+                        </span>
                         <span>{t}</span>
                       </Reveal>
                     </li>
                   ))}
                 </ul>
+                <div className="mt-auto pt-5">
+                  <div className="flex items-center justify-between gap-2 border-t border-line/55 pt-3 pr-8 font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
+                    <span>Exposed Risks: Drift · Re-entry · Conflict</span>
+                  </div>
+                </div>
               </button>
             </Reveal>
 
@@ -1369,26 +1729,39 @@ export function LandingPage() {
                 type="button"
                 onClick={() => setPurposeFocus('suite')}
                 aria-pressed={purposeFocus === 'suite'}
-                className={`relative h-full w-full overflow-hidden rounded-2xl bg-[#141519] p-7 text-left text-white transition ${
+                className={`tech-card tech-card-dark relative flex h-full w-full flex-col overflow-hidden rounded-2xl p-4 text-left text-white transition sm:p-7 ${
                   purposeFocus === 'suite'
-                    ? 'ring-2 ring-[#ef3b3f] shadow-xl shadow-[#b3141b]/15'
-                    : 'opacity-80 hover:opacity-100'
+                    ? 'ring-2 ring-[#ef3b3f] shadow-xl shadow-[#b3141b]/20'
+                    : 'opacity-85 hover:opacity-100'
                 }`}
               >
-                <div className="hero-grid absolute inset-0 opacity-60" aria-hidden />
-                <div
-                  className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#b3141b]/30 blur-3xl"
+                <span
+                  className="pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-tl border-l border-t border-[#ef3b3f]/65"
                   aria-hidden
                 />
-                <div className="relative">
+                <span
+                  className="pointer-events-none absolute bottom-0 right-0 h-5 w-12 bg-gradient-to-r from-[#b3141b] to-[#ef3b3f] opacity-90"
+                  style={{ clipPath: 'polygon(26% 100%, 52% 28%, 100% 0, 100% 100%)' }}
+                  aria-hidden
+                />
+                <div
+                  className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#b3141b]/30 blur-3xl"
+                  aria-hidden
+                />
+                <div className="relative flex flex-1 flex-col">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#b3141b] text-white">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b3141b] text-white shadow-md shadow-[#b3141b]/40">
                         <IconCheck className="h-5 w-5" />
                       </span>
-                      <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-white/70">
-                        With METAL-PRO Suite
-                      </h3>
+                      <div>
+                        <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#ff8b8f]">
+                          02 · System of Record
+                        </div>
+                        <h3 className="text-sm font-extrabold uppercase tracking-[0.12em] text-white">
+                          With METAL-PRO Suite
+                        </h3>
+                      </div>
                     </div>
                     {purposeFocus === 'suite' && (
                       <span className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
@@ -1396,19 +1769,26 @@ export function LandingPage() {
                       </span>
                     )}
                   </div>
-                  <ul className="mt-6 space-y-4">
+                  <ul className="mt-5 space-y-2.5">
                     {ANSWERS.map((t, i) => (
                       <li key={t}>
                         <Reveal
                           delay={220 + i * 70}
-                          className="flex gap-3 text-sm leading-relaxed text-white/75"
+                          className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm leading-relaxed text-white/80"
                         >
-                          <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-emerald-400/30 bg-emerald-400/15 text-emerald-300">
+                            <IconCheck className="h-3.5 w-3.5" />
+                          </span>
                           <span>{t}</span>
                         </Reveal>
                       </li>
                     ))}
                   </ul>
+                  <div className="mt-auto pt-5">
+                    <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3 pr-8 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300/90">
+                      <span>Built-in Safeguard: Exact Math · Full Audit Trail</span>
+                    </div>
+                  </div>
                 </div>
               </button>
             </Reveal>
@@ -1417,14 +1797,14 @@ export function LandingPage() {
       </section>
 
       {/* -------------------------------------------------------- workflow */}
-      <section id="workflow" className="scroll-mt-20 bg-[#f4f4f6] py-20 text-ink">
-        <div className="mx-auto max-w-6xl px-5">
+      <section id="workflow" className="scroll-mt-20 border-y border-slate-200/80 bg-[#eaedf4] py-12 text-ink sm:py-20">
+        <div className="mx-auto max-w-6xl px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="mx-auto max-w-2xl text-center">
               <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
                 The workflow
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">
                 One continuous thread, inquiry to cash
               </h2>
               <p className="mt-4 text-base leading-relaxed text-steel">
@@ -1509,7 +1889,7 @@ export function LandingPage() {
 
           {/* Interactive stage detail bar paired seamlessly with the pickaxe robot GIF */}
           <Reveal delay={160}>
-            <div className="mt-10 grid items-center gap-6 rounded-2xl border border-line/70 bg-white p-6 shadow-sm md:grid-cols-[1.25fr_auto]">
+            <div className="mt-7 grid items-center gap-4 rounded-2xl border border-line/70 bg-white p-4 shadow-sm sm:mt-10 sm:gap-6 sm:p-6 md:grid-cols-[1.25fr_auto]">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-brand px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
@@ -1559,15 +1939,15 @@ export function LandingPage() {
       </section>
 
       {/* -------------------------------------------------------- features */}
-      <section id="features" className="scroll-mt-20 bg-white py-20 text-ink">
-        <div className="mx-auto max-w-6xl px-5">
+      <section id="features" className="scroll-mt-20 bg-white py-12 text-ink sm:py-20">
+        <div className="mx-auto max-w-6xl px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
               <div className="max-w-2xl">
                 <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
                   Built for the trade
                 </div>
-                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">
                   Everything the office needs — nothing it doesn&rsquo;t
                 </h2>
               </div>
@@ -1589,7 +1969,7 @@ export function LandingPage() {
             </div>
           </Reveal>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid gap-4 sm:mt-12 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {FEATURES.map((f, i) => {
               const Icon = f.icon
               const active = activeFeatureIdx === i
@@ -1599,91 +1979,206 @@ export function LandingPage() {
                     type="button"
                     onClick={() => setActiveFeatureIdx(i)}
                     aria-pressed={active}
-                    className={`lift group flex h-full w-full flex-col rounded-2xl border p-6 text-left transition ${
+                    className={`tech-card lift group relative flex h-full w-full flex-col overflow-hidden rounded-2xl border bg-gradient-to-br from-white via-white to-[#f5f7fb] p-4 text-left transition sm:p-6 ${
                       active
-                        ? 'border-brand bg-white shadow-lg shadow-brand/10 ring-2 ring-brand/15'
-                        : 'border-line/70 bg-[#fafafb] hover:border-brand/40'
+                        ? 'border-brand/70 shadow-[0_18px_38px_-18px_rgba(179,20,27,0.34)] ring-2 ring-brand/15'
+                        : 'border-line/70 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12)] hover:border-brand/45'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl transition duration-300 ${
-                          active
-                            ? 'scale-105 bg-brand text-white'
-                            : 'bg-brand-light text-brand group-hover:scale-110 group-hover:bg-brand group-hover:text-white'
-                        }`}
-                      >
-                        <Icon className="h-5.5 w-5.5" />
+                    {/* HUD top-left corner L-bracket */}
+                    <span
+                      className={`pointer-events-none absolute left-2.5 top-2.5 h-2.5 w-2.5 rounded-tl border-l border-t transition-colors ${
+                        active ? 'border-brand/70' : 'border-ink/15 group-hover:border-brand/45'
+                      }`}
+                      aria-hidden
+                    />
+                    {/* Signature diagonal corner sheen */}
+                    <span
+                      className={`pointer-events-none absolute bottom-0 right-0 h-5 w-12 transition-opacity ${
+                        active
+                          ? 'bg-gradient-to-r from-[#b3141b] to-[#ef3b3f] opacity-90'
+                          : 'bg-gradient-to-r from-slate-300/70 to-slate-400/70 opacity-45 group-hover:from-[#b3141b]/75 group-hover:to-[#ef3b3f]/75 group-hover:opacity-80'
+                      }`}
+                      style={{ clipPath: 'polygon(26% 100%, 52% 28%, 100% 0, 100% 100%)' }}
+                      aria-hidden
+                    />
+
+                    <div className="relative flex items-center justify-between gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition duration-300 ${
+                            active
+                              ? 'scale-105 border-brand bg-brand text-white shadow-md shadow-brand/25'
+                              : 'border-brand/25 bg-[#fff2f3] text-brand group-hover:scale-105 group-hover:border-brand group-hover:bg-brand group-hover:text-white'
+                          }`}
+                        >
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <span className="h-5 w-px shrink-0 bg-line/70" aria-hidden />
+                        <span className="truncate font-mono text-[10px] font-extrabold uppercase tracking-[0.14em] text-steel">
+                          {f.code}
+                        </span>
                       </div>
-                      {active && (
-                        <span className="rounded-full bg-brand-light px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brand">
+
+                      {active ? (
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand/25 bg-brand-light px-2.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-brand">
+                          <span className="h-1.5 w-1.5 rounded-full bg-brand" />
                           Selected
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-line/70 bg-label/70 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-steel transition group-hover:border-brand/30 group-hover:text-brand">
+                          {f.tag}
                         </span>
                       )}
                     </div>
-                    <h3 className={`mt-4 text-base font-bold ${active ? 'text-brand' : 'text-ink'}`}>
+
+                    <h3
+                      className={`relative mt-4 text-base font-extrabold tracking-tight ${
+                        active ? 'text-brand' : 'text-ink'
+                      }`}
+                    >
                       {f.title}
                     </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-steel">{f.copy}</p>
+                    <p className="relative mt-1.5 text-sm leading-relaxed text-steel">{f.copy}</p>
+
+                    <div className="relative mt-auto pt-4">
+                      <div className="flex items-center justify-between gap-2 border-t border-line/55 pt-2.5 pr-7 font-mono text-[10.5px] font-semibold text-ink/75">
+                        <span className="flex min-w-0 items-center gap-1.5 truncate">
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              active ? 'bg-brand' : 'bg-steel/45 group-hover:bg-brand'
+                            }`}
+                          />
+                          <span className="truncate">{f.spec}</span>
+                        </span>
+                        <IconArrow
+                          className={`h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                            active ? 'text-brand' : 'text-steel/60 group-hover:text-brand'
+                          }`}
+                        />
+                      </div>
+                    </div>
                   </button>
                 </Reveal>
               )
             })}
           </div>
+          {/* 6 Enforced RBAC Roles interactive governance matrix */}
+          <Reveal delay={140}>
+            <div className="tech-card tech-card-dark mt-6 rounded-2xl border border-white/10 p-4 text-white shadow-xl sm:mt-8 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff7b80]">
+                    Server-Enforced RBAC Matrix
+                  </div>
+                  <h3 className="mt-1 text-base font-extrabold tracking-tight text-white sm:text-lg">
+                    Six distinct roles · every API route &amp; button guarded
+                  </h3>
+                </div>
+                <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">
+                  {activeRole.badge}
+                </span>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-1.5 sm:gap-2">
+                {ROLES_OVERVIEW.map((r, idx) => {
+                  const selected = idx === activeRoleIdx
+                  return (
+                    <button
+                      key={r.name}
+                      type="button"
+                      onClick={() => setActiveRoleIdx(idx)}
+                      aria-pressed={selected}
+                      className={`inline-flex min-h-[24px] items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-[11px] font-bold transition ${
+                        selected
+                          ? 'border-[#ef3b3f] bg-[#b3141b] text-white shadow-sm shadow-[#b3141b]/40'
+                          : 'border-white/10 bg-white/[0.04] text-white/65 hover:border-white/25 hover:text-white'
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${selected ? 'bg-white' : 'bg-[#ef3b3f]/75'}`}
+                      />
+                      {r.name}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-white/45">
+                    {activeRole.stage} AUTHORITY
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-white/80 sm:text-sm">
+                    {activeRole.scope}
+                  </p>
+                </div>
+                <span className="shrink-0 self-start rounded-md border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] font-bold text-white/80 sm:self-auto">
+                  {activeRole.name}
+                </span>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* ------------------------------------------------------------ about */}
-      <section id="about" className="scroll-mt-20 bg-[#f4f4f6] py-20 text-ink">
-        <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[1.1fr_1fr]">
+      <section id="about" className="relative scroll-mt-20 overflow-hidden bg-[#121318] py-12 text-white sm:py-20">
+        <div className="hero-grid absolute inset-0 opacity-50" aria-hidden />
+        <div
+          className="pointer-events-none absolute -right-24 top-12 h-80 w-80 rounded-full bg-[#b3141b]/20 blur-[110px]"
+          aria-hidden
+        />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 lg:grid-cols-[1.1fr_1fr] 2xl:max-w-7xl">
           <div>
             <Reveal>
-              <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
+              <div className="text-xs font-bold uppercase tracking-[0.24em] text-[#ff5a60]">
                 The company
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:mt-3 sm:text-4xl">
                 Metal-Pro Industrial Products and Services
               </h2>
             </Reveal>
             <Reveal delay={90}>
-              <p className="mt-4 text-base leading-relaxed text-steel">
+              <p className="mt-4 text-base leading-relaxed text-white/70">
                 A Calamba-based industrial contractor handling steel fabrication and
                 installation, protective coating systems, and delivery &amp; erection for
                 commercial and industrial clients.
               </p>
-              <p className="mt-3 text-base leading-relaxed text-steel">
+              <p className="mt-3 text-base leading-relaxed text-white/70">
                 This suite is that work&rsquo;s paper trail made software — the same quotations,
                 certificates and billings the company issues every day, produced, versioned and
                 signed on one record instead of scattered files.
               </p>
             </Reveal>
             <Reveal delay={180}>
-              <div className="mt-6 flex items-center gap-3 rounded-xl border border-line/70 bg-white px-4 py-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-light text-brand">
+              <div className="mt-6 flex items-center gap-3 rounded-xl border border-white/12 bg-white/[0.05] px-4 py-3 backdrop-blur-sm">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#b3141b]/25 text-[#ff7b80] ring-1 ring-[#ef3b3f]/30">
                   <IconAward className="h-4 w-4" />
                 </span>
                 <div>
-                  <div className="text-sm font-bold text-ink">Elmer E. Donato</div>
-                  <div className="text-xs text-steel">General Manager, Metal-Pro</div>
+                  <div className="text-sm font-bold text-white">Elmer E. Donato</div>
+                  <div className="text-xs text-white/60">General Manager, Metal-Pro</div>
                 </div>
               </div>
             </Reveal>
             <Reveal delay={260}>
-              <div className="mt-5 flex flex-wrap gap-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-white px-3.5 py-1.5 font-semibold text-steel">
-                  <IconPin className="h-3.5 w-3.5 text-brand" />
-                  Calamba, Laguna
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-white px-3.5 py-1.5 font-semibold text-steel">
-                  <IconArrow className="h-3.5 w-3.5 text-brand" />
-                  Quotation → Certificate → Billing
-                </span>
+              <div className="mt-5 flex flex-wrap gap-2 text-xs">
+                {TRADE_CAPABILITIES.map((cap) => (
+                  <span
+                    key={cap}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 font-semibold text-white/85"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                    {cap}
+                  </span>
+                ))}
               </div>
             </Reveal>
           </div>
 
           <Reveal delay={140}>
-            <div className="lift rounded-3xl border border-line/70 bg-white p-7 shadow-2xl shadow-black/5">
+            <div className="lift rounded-2xl border border-white/15 bg-white p-4 text-ink shadow-[0_28px_60px_-20px_rgba(0,0,0,0.65)] sm:rounded-3xl sm:p-7">
               <img
                 src={letterhead}
                 alt="Metal-Pro Industrial Products and Services"
@@ -1732,15 +2227,15 @@ export function LandingPage() {
       <LocationMapSection />
 
       {/* -------------------------------------------------------- insights */}
-      <section id="insights" className="scroll-mt-20 bg-[#f4f4f6] py-20 text-ink">
-        <div className="mx-auto max-w-6xl px-5">
+      <section id="insights" className="scroll-mt-20 border-t border-slate-200/80 bg-gradient-to-b from-[#edf0f6] to-[#e6eaf2] py-12 text-ink sm:py-20">
+        <div className="mx-auto max-w-6xl px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div className="max-w-2xl">
                 <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
                   Performance insights
                 </div>
-                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">
                   The trend line from inquiry to collection
                 </h2>
                 <p className="mt-3 text-base leading-relaxed text-steel">
@@ -1768,10 +2263,10 @@ export function LandingPage() {
       </section>
 
       {/* ----------------------------------------------------------- facts */}
-      <section className="relative overflow-hidden bg-[#141519] py-16">
+      <section className="relative overflow-hidden bg-[#141519] py-10 sm:py-16">
         <div className="hero-grid absolute inset-0 opacity-60" aria-hidden />
         <div className="absolute -top-20 left-1/3 h-56 w-56 rounded-full bg-[#b3141b]/25 blur-[90px]" aria-hidden />
-        <div className="relative mx-auto max-w-6xl px-5">
+        <div className="relative mx-auto max-w-6xl px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col items-center justify-center gap-2 text-center">
               <div className="text-xs font-bold uppercase tracking-[0.24em] text-[#ff5a60]">
@@ -1785,14 +2280,14 @@ export function LandingPage() {
           <div className="mt-10 grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {FACTS.map((fact, i) => (
               <Reveal key={fact.label} delay={i * 80} className="h-full">
-                <div className="tech-card tech-card-dark flex h-full min-h-[150px] flex-col justify-between rounded-2xl border border-white/12 p-4 text-left shadow-lg shadow-black/25 sm:min-h-[168px] sm:p-6">
+                <div className="tech-card tech-card-dark flex h-full min-h-[120px] flex-col justify-between rounded-2xl border border-white/12 p-3.5 text-left shadow-lg shadow-black/25 sm:min-h-[168px] sm:p-6">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-white/45 sm:text-[10px] sm:tracking-[0.18em]">
                       {fact.tag}
                     </span>
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ef3b3f]" />
                   </div>
-                  <div className="my-2 text-3xl font-extrabold tracking-tight text-white sm:my-3 sm:text-[2.75rem]">
+                  <div className="my-1.5 text-2xl font-extrabold tracking-tight text-white sm:my-3 sm:text-[2.75rem]">
                     <CountUp
                       value={fact.value}
                       duration={1100}
@@ -1811,10 +2306,10 @@ export function LandingPage() {
       </section>
 
       {/* ------------------------------------------------------------- CTA */}
-      <section className="bg-white py-20 text-ink">
-        <div className="mx-auto max-w-6xl px-5">
+      <section className="bg-[#eaedf4] py-12 text-ink sm:py-20">
+        <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <Reveal>
-            <div className="relative overflow-hidden rounded-3xl border border-[#8d1016]/40 bg-gradient-to-br from-[#6d0c11] via-[#a31219] to-[#c41921] p-8 text-white shadow-2xl shadow-[#8d1016]/30 sm:p-11 lg:p-12">
+            <div className="relative overflow-hidden rounded-2xl border border-[#8d1016]/40 bg-gradient-to-br from-[#6d0c11] via-[#a31219] to-[#c41921] p-5 text-white shadow-2xl shadow-[#8d1016]/30 sm:rounded-3xl sm:p-11 lg:p-12">
               <div className="hero-grid absolute inset-0 opacity-35" aria-hidden />
               <div
                 className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/12 blur-3xl"
@@ -1831,7 +2326,7 @@ export function LandingPage() {
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                     Metal-Pro Suite · Barandal, Calamba
                   </div>
-                  <h2 className="mt-4 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+                  <h2 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight sm:mt-4 sm:text-4xl">
                     Ready to run your next project?
                   </h2>
                   <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
@@ -1890,6 +2385,17 @@ export function LandingPage() {
 
       {/* ---------------------------------------------------------- footer */}
       <Footer />
+
+      {scrollProgress > 12 && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Back to top"
+          className="anim-fade fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-[#141519]/90 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white shadow-xl shadow-black/40 backdrop-blur transition hover:border-[#ef3b3f] hover:bg-[#b3141b]"
+        >
+          ↑ Top
+        </button>
+      )}
     </div>
   )
 }
@@ -1899,7 +2405,7 @@ function Footer() {
 
   return (
     <footer className="border-t border-white/10 bg-[#0e0f12] py-12 text-white/45">
-      <div className="mx-auto max-w-6xl px-5">
+      <div className="mx-auto max-w-6xl px-5 2xl:max-w-7xl">
         <div className="flex flex-col justify-between gap-10 md:flex-row">
           <Reveal>
             <div className="max-w-sm">
@@ -1912,6 +2418,13 @@ function Footer() {
                 The project suite of Metal-Pro Industrial Products and Services — quotations,
                 bills of materials, certificates and billing held in one auditable record.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-white/60">
+                <span>Barandal, Calamba, Laguna</span>
+                <span>·</span>
+                <a href="tel:+63495665506" className="transition hover:text-white">
+                  Tel. (049566) 5506
+                </a>
+              </div>
             </div>
           </Reveal>
           <Reveal delay={90}>
@@ -1934,6 +2447,11 @@ function Footer() {
                   <li>
                     <a href="#features" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Features
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#insights" className="inline-flex min-h-[24px] items-center transition hover:text-white">
+                      Insights
                     </a>
                   </li>
                 </ul>

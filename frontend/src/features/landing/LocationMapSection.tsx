@@ -61,7 +61,18 @@ export function LocationMapSection() {
   const [scope, setScope] = useState<ZoomScope>('city')
   const [layer, setLayer] = useState<OsmLayer>('mapnik')
   const [activeZone, setActiveZone] = useState<string>(FACILITY_LOCATION.serviceAreas[0])
+  const [copiedAddr, setCopiedAddr] = useState(false)
   const [now, setNow] = useState(() => new Date())
+
+  async function copyAddress() {
+    try {
+      await navigator.clipboard.writeText(FACILITY_LOCATION.address)
+      setCopiedAddr(true)
+      window.setTimeout(() => setCopiedAddr(false), 1800)
+    } catch {
+      /* ignore clipboard unavailability */
+    }
+  }
 
   function selectZone(zone: string) {
     setActiveZone(zone)
@@ -82,15 +93,15 @@ export function LocationMapSection() {
   const ops = getManilaOpsStatus(now)
 
   return (
-    <section id="location" className="scroll-mt-20 bg-white py-20 text-ink">
-      <div className="mx-auto max-w-6xl px-5">
+    <section id="location" className="scroll-mt-20 bg-white py-12 text-ink sm:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
         <Reveal>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="max-w-2xl">
               <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
                 Operations base &amp; live map
               </div>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">
                 Barandal, Calamba, Laguna — serving CALABARZON &amp; NCR
               </h2>
               <p className="mt-3 text-base leading-relaxed text-steel">
@@ -120,7 +131,7 @@ export function LocationMapSection() {
           </div>
         </Reveal>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-12 lg:items-stretch">
+        <div className="mt-6 grid gap-4 sm:mt-10 sm:gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* --------------------------------------- interactive OpenStreetMap (equal height) */}
           <Reveal delay={60} className="flex h-full flex-col lg:col-span-7">
             <div className="flex h-full flex-1 flex-col overflow-hidden rounded-2xl border border-line/70 bg-[#fafafb] shadow-sm">
@@ -208,7 +219,7 @@ export function LocationMapSection() {
                 </div>
               </div>
 
-              <div className="relative min-h-[380px] w-full flex-1 overflow-hidden bg-[#e9ecef]">
+              <div className="relative min-h-[260px] w-full flex-1 overflow-hidden bg-[#e9ecef] sm:min-h-[380px]">
                 <iframe
                   title="Metal-Pro Barandal, Calamba OpenStreetMap location"
                   src={embedUrl}
@@ -254,7 +265,7 @@ export function LocationMapSection() {
 
           {/* ------------------------------------ regional HQ & exact address card */}
           <Reveal delay={140} className="flex h-full flex-col lg:col-span-5">
-            <div className="relative flex h-full flex-1 flex-col justify-between overflow-hidden rounded-2xl bg-[#141519] p-7 text-white shadow-xl shadow-black/15">
+            <div className="relative flex h-full flex-1 flex-col justify-between overflow-hidden rounded-2xl bg-[#141519] p-4 text-white shadow-xl shadow-black/15 sm:p-7">
               <div className="hero-grid absolute inset-0 opacity-60" aria-hidden />
               <div
                 className="absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#b3141b]/30 blur-3xl"
@@ -272,6 +283,13 @@ export function LocationMapSection() {
                   <p className="mt-2 text-sm leading-relaxed text-white/75">
                     {FACILITY_LOCATION.address}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => void copyAddress()}
+                    className="mt-2.5 inline-flex min-h-[24px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white/80 transition hover:border-white/35 hover:text-white"
+                  >
+                    {copiedAddr ? 'Address copied ✓' : 'Copy HQ address'}
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4 sm:grid-cols-2">
