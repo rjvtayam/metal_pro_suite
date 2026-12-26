@@ -168,7 +168,7 @@ export function LocationMapSection() {
                         type="button"
                         onClick={() => setScope(val)}
                         aria-pressed={scope === val}
-                        className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                        className={`rounded-md inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                           scope === val
                             ? 'bg-white text-ink shadow-sm'
                             : 'text-steel hover:text-ink'
@@ -195,7 +195,7 @@ export function LocationMapSection() {
                         type="button"
                         onClick={() => setLayer(val)}
                         aria-pressed={layer === val}
-                        className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                        className={`rounded-md inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                           layer === val
                             ? 'bg-white text-ink shadow-sm'
                             : 'text-steel hover:text-ink'
@@ -225,7 +225,7 @@ export function LocationMapSection() {
                     href="https://www.openstreetmap.org/copyright"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium text-ink hover:underline"
+                    className="inline-flex min-h-[24px] items-center font-medium text-ink hover:underline"
                   >
                     OpenStreetMap contributors
                   </a>
@@ -235,7 +235,7 @@ export function LocationMapSection() {
                     href={fullMapUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-steel transition hover:text-ink"
+                    className="inline-flex min-h-[24px] items-center text-steel transition hover:text-ink"
                   >
                     Open full map ↗
                   </a>
@@ -243,7 +243,7 @@ export function LocationMapSection() {
                     href={directionsUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-brand transition hover:underline"
+                    className="inline-flex min-h-[24px] items-center text-brand transition hover:underline"
                   >
                     Get directions ↗
                   </a>
@@ -281,7 +281,7 @@ export function LocationMapSection() {
                     </div>
                     <a
                       href={FACILITY_LOCATION.phoneHref}
-                      className="mt-1 block font-mono text-xs font-semibold text-white hover:text-[#ff8b8f]"
+                      className="mt-1 block min-h-[24px] leading-6 font-mono text-xs font-semibold text-white hover:text-[#ff8b8f]"
                     >
                       {FACILITY_LOCATION.phoneDisplay}
                     </a>
@@ -294,7 +294,7 @@ export function LocationMapSection() {
                       href={FACILITY_LOCATION.websiteHref}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-1 block truncate font-mono text-xs font-semibold text-white hover:text-[#ff8b8f]"
+                      className="mt-1 block min-h-[24px] truncate leading-6 font-mono text-xs font-semibold text-white hover:text-[#ff8b8f]"
                     >
                       {FACILITY_LOCATION.websiteDisplay}
                     </a>

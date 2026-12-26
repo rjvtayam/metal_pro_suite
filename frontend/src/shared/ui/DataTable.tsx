@@ -193,7 +193,7 @@ export function DataTable<T>({
                           : 'descending'
                         : 'none'
                   }
-                  className={`px-3.5 py-2.5 text-left font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-steel ${col.className ?? ''}`}
+                  className={`px-3.5 py-1.5 text-left font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-steel ${col.className ?? ''}`}
                 >
                   {sortable ? (
                     <button
@@ -206,7 +206,7 @@ export function DataTable<T>({
                             : 'Sorted descending — click to reset'
                           : 'Sort ascending'
                       }
-                      className={`inline-flex items-center gap-1.5 transition-colors ${
+                      className={`inline-flex min-h-[24px] items-center gap-1.5 transition-colors ${
                         active ? 'text-brand' : 'hover:text-ink'
                       }`}
                     >

@@ -449,7 +449,7 @@ export function LoginPage() {
                       type="checkbox"
                       checked={rememberEmail}
                       onChange={(e) => setRememberEmail(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-line accent-brand"
+                      className="h-6 w-6 rounded border-line accent-brand"
                     />
                     Remember email
                   </label>
@@ -457,7 +457,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-xs font-semibold text-brand transition hover:text-brand-dark hover:underline"
+                    className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand transition hover:text-brand-dark hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -555,14 +555,14 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('signin')}
-                    className="font-semibold text-steel transition hover:text-ink"
+                    className="inline-flex min-h-[24px] items-center font-semibold text-steel transition hover:text-ink"
                   >
                     ← Back to sign in
                   </button>
                   <button
                     type="button"
                     onClick={() => switchMode('reset')}
-                    className="font-semibold text-brand transition hover:underline"
+                    className="inline-flex min-h-[24px] items-center font-semibold text-brand transition hover:underline"
                   >
                     Have a reset token?
                   </button>
@@ -640,14 +640,14 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('signin')}
-                    className="font-semibold text-steel transition hover:text-ink"
+                    className="inline-flex min-h-[24px] items-center font-semibold text-steel transition hover:text-ink"
                   >
                     ← Back to sign in
                   </button>
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="font-semibold text-brand transition hover:underline"
+                    className="inline-flex min-h-[24px] items-center font-semibold text-brand transition hover:underline"
                   >
                     Request a new token
                   </button>
@@ -657,7 +657,10 @@ export function LoginPage() {
           </div>
 
           <p className="anim-fade-up delay-4 mt-5 text-center text-xs">
-            <Link to="/" className="font-medium text-steel transition hover:text-brand">
+            <Link
+              to="/"
+              className="inline-flex min-h-[24px] items-center font-medium text-steel transition hover:text-brand"
+            >
               ← Back to METAL-PRO overview
             </Link>
           </p>

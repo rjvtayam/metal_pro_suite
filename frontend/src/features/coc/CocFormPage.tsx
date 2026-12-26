@@ -354,7 +354,7 @@ function CocFormInner({
                   defaultCertificationText(values.subject, values.completion_date),
                 )
               }
-              className="mt-1 text-xs font-medium text-brand hover:underline"
+              className="mt-1 inline-flex min-h-[24px] items-center text-xs font-medium text-brand hover:underline"
             >
               Use standard wording
             </button>

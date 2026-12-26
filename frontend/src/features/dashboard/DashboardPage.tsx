@@ -162,7 +162,7 @@ function HudModeToggle<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             aria-pressed={active}
-            className={`rounded-md px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+            className={`rounded-md inline-flex min-h-[24px] items-center px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
               active ? 'bg-white text-[#141519] shadow-sm' : 'text-white/55 hover:text-white'
             }`}
           >

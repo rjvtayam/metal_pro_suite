@@ -118,7 +118,7 @@ export function AuditDetailDrawer({ entry, onClose }: AuditDetailDrawerProps) {
                   <button
                     type="button"
                     onClick={copyId}
-                    className="text-[11px] font-semibold text-brand transition hover:underline"
+                    className="inline-flex min-h-[24px] items-center text-[11px] font-semibold text-brand transition hover:underline"
                   >
                     {copiedId ? 'Copied' : 'Copy ID'}
                   </button>

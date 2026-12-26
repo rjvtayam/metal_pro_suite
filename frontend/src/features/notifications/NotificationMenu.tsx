@@ -327,7 +327,7 @@ export function NotificationMenu() {
                 type="button"
                 disabled={unreadCount === 0 || busy}
                 onClick={() => markAll.mutate()}
-                className="text-[11px] font-semibold text-brand transition hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[24px] items-center text-[11px] font-semibold text-brand transition hover:underline disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {markAll.isPending ? 'Marking…' : 'Mark all read'}
               </button>
@@ -344,7 +344,7 @@ export function NotificationMenu() {
                         ? 'Exit selection mode'
                         : 'Select notifications to mark read or delete'
                     }
-                    className={`flex h-[18px] w-[18px] items-center justify-center rounded border transition disabled:opacity-40 ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border transition disabled:opacity-40 ${
                       selectionMode
                         ? 'border-[#141519] bg-[#141519] text-white'
                         : 'border-line/80 bg-white text-steel hover:border-ink/40 hover:text-ink'
@@ -441,7 +441,7 @@ export function NotificationMenu() {
                   setConfirmClearAll(false)
                 }}
                 aria-pressed={tab === key}
-                className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                className={`rounded-full inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                   tab === key
                     ? 'bg-[#141519] text-white'
                     : 'text-steel hover:bg-label hover:text-ink'
@@ -627,7 +627,7 @@ export function NotificationMenu() {
                 closeMenu()
                 navigate('/settings')
               }}
-              className="font-medium text-steel transition hover:text-ink"
+              className="inline-flex min-h-[24px] items-center font-medium text-steel transition hover:text-ink"
             >
               Alert preferences
             </button>
@@ -637,7 +637,7 @@ export function NotificationMenu() {
                 closeMenu()
                 navigate(can(user?.role, '*') ? '/audit' : '/dashboard')
               }}
-              className="font-semibold text-brand transition hover:underline"
+              className="inline-flex min-h-[24px] items-center font-semibold text-brand transition hover:underline"
             >
               {can(user?.role, '*') ? 'View Audit Trail →' : 'Go to Dashboard →'}
             </button>

@@ -317,7 +317,7 @@ export function AuditLogsPage() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="text-xs font-semibold text-brand transition hover:underline"
+                  className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand transition hover:underline"
                 >
                   Reset filters
                 </button>

@@ -281,7 +281,7 @@ export function DashboardComparison({
                       if (g === 'year') setRightTab('annual')
                     }}
                     aria-pressed={active}
-                    className={`rounded-md px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                    className={`rounded-md inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                       active ? 'bg-white text-[#141519] shadow-sm' : 'text-white/60 hover:text-white'
                     }`}
                   >
@@ -310,7 +310,7 @@ export function DashboardComparison({
                     type="button"
                     onClick={() => onModeChange(opt.value)}
                     aria-pressed={active}
-                    className={`rounded-md px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                    className={`rounded-md inline-flex min-h-[24px] items-center px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                       active ? 'bg-brand text-white shadow-sm' : 'text-white/55 hover:text-white'
                     }`}
                   >
@@ -326,7 +326,7 @@ export function DashboardComparison({
                 type="button"
                 onClick={() => onAnchorChange(stepAnchorDate(anchorDate, grain, -1))}
                 aria-label={`Previous ${grain}`}
-                className="rounded-md p-1 text-white/65 transition hover:bg-white/10 hover:text-white"
+                className="rounded-md inline-flex min-h-[24px] min-w-[24px] items-center justify-center p-1 text-white/65 transition hover:bg-white/10 hover:text-white"
               >
                 <Icon d={ICON_PREV} className="h-3.5 w-3.5" />
               </button>
@@ -334,7 +334,7 @@ export function DashboardComparison({
                 type="button"
                 onClick={() => onAnchorChange(todayIso)}
                 disabled={isAtToday}
-                className="px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/75 transition hover:text-white disabled:opacity-40"
+                className="inline-flex min-h-[24px] items-center px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/75 transition hover:text-white disabled:opacity-40"
               >
                 Current
               </button>
@@ -343,7 +343,7 @@ export function DashboardComparison({
                 onClick={() => onAnchorChange(nextIso)}
                 disabled={!canStepNext}
                 aria-label={`Next ${grain}`}
-                className="rounded-md p-1 text-white/65 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+                className="rounded-md inline-flex min-h-[24px] min-w-[24px] items-center justify-center p-1 text-white/65 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
               >
                 <Icon d={ICON_NEXT} className="h-3.5 w-3.5" />
               </button>
@@ -449,7 +449,7 @@ export function DashboardComparison({
                     type="button"
                     onClick={() => setChartMetric(tab.value)}
                     aria-pressed={active}
-                    className={`rounded-md px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                    className={`rounded-md inline-flex min-h-[24px] items-center px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                       active ? 'bg-white text-[#141519]' : 'text-white/55 hover:text-white'
                     }`}
                   >
@@ -478,7 +478,7 @@ export function DashboardComparison({
               <button
                 type="button"
                 onClick={() => setRightTab('matrix')}
-                className={`rounded-md px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                className={`rounded-md inline-flex min-h-[24px] items-center px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                   rightTab === 'matrix' ? 'bg-white text-[#141519]' : 'text-white/55 hover:text-white'
                 }`}
               >
@@ -487,7 +487,7 @@ export function DashboardComparison({
               <button
                 type="button"
                 onClick={() => setRightTab('annual')}
-                className={`rounded-md px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
+                className={`rounded-md inline-flex min-h-[24px] items-center px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                   rightTab === 'annual' ? 'bg-white text-[#141519]' : 'text-white/55 hover:text-white'
                 }`}
               >

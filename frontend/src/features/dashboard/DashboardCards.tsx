@@ -196,7 +196,7 @@ export function ProjectPipelineCard({
         right={
           <Link
             to="/projects"
-            className="text-xs font-semibold text-brand transition hover:underline"
+            className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand transition hover:underline"
           >
             View all ({totalProjects}) →
           </Link>
@@ -347,7 +347,7 @@ export function CollectionHealthCard({
           canReadBilling ? (
             <Link
               to="/billing/ledger"
-              className="text-xs font-semibold text-brand transition hover:underline"
+              className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand transition hover:underline"
             >
               AR Ledger →
             </Link>
@@ -460,7 +460,7 @@ export function CertificatesWatchCard({
         right={
           <Link
             to="/certificates/coc"
-            className="text-xs font-semibold text-brand transition hover:underline"
+            className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand transition hover:underline"
           >
             All COCs →
           </Link>
@@ -639,7 +639,7 @@ export function LiveActivityCard({
             <Link
               key={s.to}
               to={s.to}
-              className="text-[11px] font-semibold text-white/75 transition hover:text-white"
+              className="inline-flex min-h-[24px] items-center text-[11px] font-semibold text-white/75 transition hover:text-white"
             >
               {s.label}
             </Link>

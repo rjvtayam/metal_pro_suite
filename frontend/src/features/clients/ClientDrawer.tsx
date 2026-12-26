@@ -319,7 +319,7 @@ export function ClientDrawer({
                     <button
                       type="button"
                       onClick={() => setAddingContact((v) => !v)}
-                      className="text-xs font-semibold text-brand hover:underline"
+                      className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand hover:underline"
                     >
                       {addingContact ? 'Cancel' : '+ Add contact'}
                     </button>
@@ -375,7 +375,7 @@ export function ClientDrawer({
                   <button
                     type="button"
                     onClick={() => navigate(`/projects?client_id=${detail.id}`)}
-                    className="text-xs font-semibold text-brand hover:underline"
+                    className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand hover:underline"
                   >
                     Filter in Projects →
                   </button>

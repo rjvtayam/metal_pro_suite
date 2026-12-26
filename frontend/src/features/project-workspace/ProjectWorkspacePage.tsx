@@ -664,7 +664,7 @@ export function ProjectOverview() {
             right={
               canWrite ? (
                 <label
-                  className={`cursor-pointer text-xs font-semibold text-brand hover:underline ${
+                  className={`cursor-pointer inline-flex min-h-[24px] items-center text-xs font-semibold text-brand hover:underline ${
                     coverUploading ? 'pointer-events-none opacity-50' : ''
                   }`}
                 >
@@ -710,7 +710,7 @@ export function ProjectOverview() {
               <button
                 type="button"
                 onClick={() => onNavigateTab('billing')}
-                className="text-xs font-semibold text-brand hover:underline"
+                className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand hover:underline"
               >
                 Open Billing →
               </button>
@@ -824,7 +824,7 @@ export function ProjectOverview() {
           <div className="mt-4 border-t border-line/50 pt-3">
             <Link
               to={`/clients?client_id=${client.id}`}
-              className="text-xs font-semibold text-brand hover:underline"
+              className="inline-flex min-h-[24px] items-center text-xs font-semibold text-brand hover:underline"
             >
               Inspect contacts &amp; profile in Clients →
             </Link>

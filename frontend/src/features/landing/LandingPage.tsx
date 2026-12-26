@@ -1076,10 +1076,14 @@ function InsightsCarousel({ liveMonthIdx }: { liveMonthIdx: number }) {
               onClick={() => jumpTo(i)}
               aria-label={`Show insight ${i + 1}: ${cfg.title}`}
               aria-current={i === index ? 'true' : undefined}
-              className={`h-2 rounded-full transition-all duration-300 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none ${
-                i === index ? 'w-6 bg-[#b3141b]' : 'w-2 bg-line hover:bg-steel/60'
-              }`}
-            />
+              className="group flex h-6 w-6 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+            >
+              <span
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  i === index ? 'w-6 bg-[#b3141b]' : 'w-2 bg-line group-hover:bg-steel/60'
+                }`}
+              />
+            </button>
           ))}
         </div>
         <button
@@ -1530,7 +1534,7 @@ export function LandingPage() {
                       key={s.n}
                       type="button"
                       onClick={() => setActiveStepIdx(idx)}
-                      className={`rounded-full px-3 py-1 font-mono text-[10px] font-bold uppercase transition ${
+                      className={`rounded-full inline-flex min-h-[24px] items-center px-3 py-1 font-mono text-[10px] font-bold uppercase transition ${
                         activeStepIdx === idx
                           ? 'bg-[#141519] text-white'
                           : 'bg-label text-steel hover:text-ink'
@@ -1918,17 +1922,17 @@ function Footer() {
                 </div>
                 <ul className="mt-3 space-y-2 text-xs">
                   <li>
-                    <a href="#purpose" className="transition hover:text-white">
+                    <a href="#purpose" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Purpose
                     </a>
                   </li>
                   <li>
-                    <a href="#workflow" className="transition hover:text-white">
+                    <a href="#workflow" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Workflow
                     </a>
                   </li>
                   <li>
-                    <a href="#features" className="transition hover:text-white">
+                    <a href="#features" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Features
                     </a>
                   </li>
@@ -1940,17 +1944,17 @@ function Footer() {
                 </div>
                 <ul className="mt-3 space-y-2 text-xs">
                   <li>
-                    <a href="#about" className="transition hover:text-white">
+                    <a href="#about" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       About Metal-Pro
                     </a>
                   </li>
                   <li>
-                    <a href="#location" className="transition hover:text-white">
+                    <a href="#location" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Location &amp; map
                     </a>
                   </li>
                   <li>
-                    <Link to={user ? '/dashboard' : '/login'} className="transition hover:text-white">
+                    <Link to={user ? '/dashboard' : '/login'} className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       {user ? 'Open dashboard' : 'Sign in'}
                     </Link>
                   </li>
