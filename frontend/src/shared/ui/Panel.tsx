@@ -104,7 +104,7 @@ export function OrbitalIcon({
 }) {
   const t = STAT_TONES[tone]
   return (
-    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+    <span className="relative flex h-8 w-8 shrink-0 items-center justify-center sm:h-10 sm:w-10">
       <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full -rotate-45" aria-hidden>
         <circle
           cx="20"
@@ -127,13 +127,13 @@ export function OrbitalIcon({
         />
       </svg>
       <span
-        className={`relative flex h-7 w-7 items-center justify-center rounded-full shadow-[0_3px_10px_rgba(15,23,42,0.14)] ring-1 ${
+        className={`relative flex h-5 w-5 items-center justify-center rounded-full shadow-[0_3px_10px_rgba(15,23,42,0.14)] ring-1 sm:h-7 sm:w-7 ${
           dark
             ? 'bg-[#1c1e24] text-white ring-white/15'
             : `bg-white ${t.text} ring-black/[0.05]`
         }`}
       >
-        <Icon d={icon} className="h-3.5 w-3.5" />
+        <Icon d={icon} className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
       </span>
     </span>
   )
@@ -160,13 +160,13 @@ export function PanelHead({
 }) {
   const t = STAT_TONES[tone]
   return (
-    <div className="relative flex flex-wrap items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2.5">
+    <div className="relative flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <span className="flex min-w-0 items-center gap-2 sm:gap-2.5">
         {orbital ? (
           <OrbitalIcon icon={icon} tone={tone} dark={dark} />
         ) : (
           <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition group-hover:bg-brand-light group-hover:text-brand ${
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition group-hover:bg-brand-light group-hover:text-brand sm:h-8 sm:w-8 ${
               dark ? 'bg-white/10 text-white/75' : 'bg-label text-steel'
             }`}
           >
@@ -181,7 +181,7 @@ export function PanelHead({
         )}
         <span className="min-w-0">
           <h2
-            className={`truncate text-[13px] font-extrabold uppercase tracking-wider ${
+            className={`truncate text-xs font-extrabold uppercase tracking-wider sm:text-[13px] ${
               dark ? 'text-white' : 'text-ink'
             }`}
           >
@@ -189,7 +189,7 @@ export function PanelHead({
           </h2>
           {subtitle && (
             <p
-              className={`truncate text-[11px] leading-tight ${
+              className={`truncate text-[10px] leading-tight sm:text-[11px] ${
                 dark ? 'text-white/50' : t.sub
               }`}
             >
@@ -222,7 +222,7 @@ export function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.1em] transition-colors ${
+      className={`flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.08em] transition-colors sm:gap-1.5 sm:px-3 sm:py-1 sm:text-[10px] sm:tracking-[0.1em] ${
         active
           ? 'border-brand bg-brand text-white shadow-sm'
           : count === 0
@@ -396,39 +396,43 @@ export function StatTile({
 
   return (
     <div
-      className={`anim-fade-up relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-br from-white via-white to-[#f6f9ff] p-5 transition-all duration-200 ${t.cardBorder} ${t.cardGlow} ${
+      className={`anim-fade-up relative flex flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-br from-white via-white to-[#f6f9ff] p-3 transition-all duration-200 sm:rounded-2xl sm:p-5 ${t.cardBorder} ${t.cardGlow} ${
         delay ? `delay-${delay}` : ''
       } ${className}`}
     >
       <HudDecor tone={tone} />
 
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="relative flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <span className={`shrink-0 ${t.text}`}>
-              <Icon d={tileIcon} className="h-3.5 w-3.5" />
+              <Icon d={tileIcon} className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             </span>
-            <span className="h-3.5 w-px shrink-0 bg-line/70" aria-hidden />
-            <span className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink/90">
+            <span className="h-3 w-px shrink-0 bg-line/70 sm:h-3.5" aria-hidden />
+            <span className="truncate text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-ink/90 sm:text-[11px] sm:tracking-[0.12em]">
               {label}
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <div className="text-[26px] font-black leading-none tracking-tight text-ink tabular-nums">
-              {loading ? <span className="skeleton inline-block h-7 w-28 rounded" /> : value}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-3 sm:gap-2.5">
+            <div className="text-base font-black leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
+              {loading ? (
+                <span className="skeleton inline-block h-5 w-20 rounded sm:h-7 sm:w-28" />
+              ) : (
+                value
+              )}
             </div>
             {!loading && badge && (
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide ${t.pill}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold tracking-wide sm:gap-1.5 sm:px-2.5 sm:text-[10.5px] ${t.pill}`}
               >
                 <span
-                  className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-white ${t.checkBg}`}
+                  className={`flex h-3 w-3 shrink-0 items-center justify-center rounded-full text-white sm:h-3.5 sm:w-3.5 ${t.checkBg}`}
                   aria-hidden
                 >
                   <svg
                     viewBox="0 0 12 12"
-                    className="h-2.5 w-2.5"
+                    className="h-2 w-2 sm:h-2.5 sm:w-2.5"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth={2}
@@ -448,10 +452,10 @@ export function StatTile({
       </div>
 
       {hasFooter && (
-        <div className="relative mt-4">
+        <div className="relative mt-2.5 sm:mt-4">
           {clampedPct !== undefined && (
             <div
-              className="mb-3 h-2.5 w-full overflow-hidden rounded-full bg-[#e4e9f2] ring-1 ring-inset ring-black/[0.04]"
+              className="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e4e9f2] ring-1 ring-inset ring-black/[0.04] sm:mb-3 sm:h-2.5"
               aria-hidden
             >
               {loading ? (
@@ -465,15 +469,15 @@ export function StatTile({
             </div>
           )}
           {sublabel && (
-            <div className="flex items-center gap-2 text-[11.5px] font-medium text-ink/75">
+            <div className="flex items-center gap-1.5 text-[10px] font-medium text-ink/75 sm:gap-2 sm:text-[11.5px]">
               <span className={`shrink-0 ${t.text}`} aria-hidden>
-                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current">
+                <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current sm:h-3.5 sm:w-3.5">
                   <path d="M12 2 4 5.5v5.3c0 4.9 3.4 9.5 8 10.7 4.6-1.2 8-5.8 8-10.7V5.5L12 2Zm-1.2 12.6-2.9-2.9 1.2-1.2 1.7 1.7 4-4 1.2 1.2-5.2 5.2Z" />
                 </svg>
               </span>
-              <span className="h-3 w-px shrink-0 bg-line/70" aria-hidden />
+              <span className="h-2.5 w-px shrink-0 bg-line/70 sm:h-3" aria-hidden />
               <span className="min-w-0 flex-1 truncate">
-                {loading ? <span className="skeleton inline-block h-3 w-32 rounded" /> : sublabel}
+                {loading ? <span className="skeleton inline-block h-3 w-24 rounded sm:w-32" /> : sublabel}
               </span>
               {!loading && comparisonChip ? (
                 <span

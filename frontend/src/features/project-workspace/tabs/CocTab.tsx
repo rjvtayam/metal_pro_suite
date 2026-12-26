@@ -37,6 +37,7 @@ import type { CocListOut, CocOut, CocUpdate } from '../../../shared/api/generate
 import { useAuth } from '../../auth/auth'
 import { can } from '../../auth/permissions'
 import { CocDocument } from '../../coc/CocDocument'
+import { CocPreviewFrame } from '../../coc/CocPreviewFrame'
 import { CocOrientationControl } from '../../coc/CocOrientationControl'
 import { cocPdfDownloadArgs } from '../../coc/coc-layout'
 import type { CocOrientation } from '../../coc/types'
@@ -170,7 +171,7 @@ export function CocTab() {
       </div>
 
       {/* Register */}
-      <div className="tech-card anim-fade-up delay-3 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_COC}
           title="COC register"
@@ -428,9 +429,9 @@ function CocDetail({
       {editing && isDraft ? (
         <CocEditor coc={coc} onCancel={() => onEditingChange(false)} onSaved={refresh} />
       ) : (
-        <div className="mt-4 overflow-x-auto">
+        <CocPreviewFrame orientation={orientation} className="mt-4">
           <CocDocument coc={coc} orientation={orientation} />
-        </div>
+        </CocPreviewFrame>
       )}
 
       {/* Move to bin — confirmed, then the certificate leaves the register */}

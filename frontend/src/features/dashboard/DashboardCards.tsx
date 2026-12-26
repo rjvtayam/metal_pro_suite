@@ -44,7 +44,7 @@ const ICON_PULSE = <path d="M3 12h4l3-7 4 14 3-7h4" />
 function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`tech-card flex h-full flex-col rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] ${className}`}
+      className={`tech-card flex h-full flex-col rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5 ${className}`}
     >
       {children}
     </div>

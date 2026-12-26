@@ -50,7 +50,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`rounded px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${styles[variant]}`}
+      className={`rounded px-2.5 py-1 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-1.5 sm:text-sm ${styles[variant]}`}
     >
       {children}
     </button>
@@ -81,4 +81,4 @@ export function Field({
 }
 
 export const inputClass =
-  'w-full rounded border border-line bg-white px-2.5 py-1.5 text-sm text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand/30'
+  'w-full rounded border border-line bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand/30 sm:px-2.5 sm:py-1.5 sm:text-sm'

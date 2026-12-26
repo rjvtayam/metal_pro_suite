@@ -303,10 +303,10 @@ export function NotificationMenu() {
         <div
           role="dialog"
           aria-label="Notifications feed"
-          className="anim-fade absolute right-0 top-10 z-50 w-80 overflow-hidden rounded-2xl border border-line/80 bg-white shadow-2xl shadow-black/15 sm:w-[410px]"
+          className="anim-fade fixed inset-x-2.5 top-[52px] z-50 w-auto overflow-hidden rounded-2xl border border-line/80 bg-white shadow-2xl shadow-black/15 sm:inset-x-auto sm:absolute sm:right-0 sm:top-10 sm:w-[410px]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-line/60 bg-[#fafafb] px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-line/60 bg-[#fafafb] px-3 py-2 sm:px-4 sm:py-3">
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-ink">
                 Notifications
@@ -541,7 +541,7 @@ export function NotificationMenu() {
                 return (
                   <div
                     key={item.key}
-                    className={`group flex items-start gap-2.5 px-3.5 py-2.5 transition ${
+                    className={`group flex items-start gap-2 px-3 py-2 transition sm:gap-2.5 sm:px-3.5 sm:py-2.5 ${
                       checked
                         ? 'bg-brand-light/40'
                         : !item.is_read
@@ -620,7 +620,7 @@ export function NotificationMenu() {
           </div>
 
           {/* Footer link */}
-          <div className="flex items-center justify-between border-t border-line/60 bg-[#fafafb] px-4 py-2.5 text-[11px]">
+          <div className="flex items-center justify-between border-t border-line/60 bg-[#fafafb] px-3 py-2 text-[11px] sm:px-4 sm:py-2.5">
             <button
               type="button"
               onClick={() => {

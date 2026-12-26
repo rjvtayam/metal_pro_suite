@@ -66,7 +66,7 @@ const columns: Column<ClientOut>[] = [
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-light text-xs font-bold text-brand">
           {c.name.slice(0, 1).toUpperCase()}
         </span>
-        <span className="min-w-0">
+        <span className="min-w-0 max-w-[160px] lg:max-w-[150px] xl:max-w-none">
           <span className="block truncate font-semibold text-ink">{c.name}</span>
           <span className="block font-mono text-[11px] text-steel">{c.client_code}</span>
         </span>
@@ -108,11 +108,13 @@ const columns: Column<ClientOut>[] = [
   {
     key: 'tin',
     header: 'TIN',
+    className: 'hidden xl:table-cell',
     render: (c) => <span className="font-mono text-xs text-steel">{c.tin ?? '—'}</span>,
   },
   {
     key: 'contact',
     header: 'Contact',
+    className: 'hidden lg:table-cell',
     render: (c) => (
       <div className="min-w-0 text-xs">
         <div className="text-steel">{c.phone ?? '—'}</div>
@@ -215,7 +217,7 @@ export function ClientsPage() {
       />
 
       {/* ---------------------------------------------------- row 1 — KPI tiles */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatTile
           label="Registered clients"
           value={stats ? stats.total : total}
@@ -266,7 +268,7 @@ export function ClientsPage() {
       </section>
 
       {showForm && canWrite && (
-        <div className="tech-card anim-rise rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card anim-rise rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_USER_PLUS}
             title="New client"
@@ -282,7 +284,7 @@ export function ClientsPage() {
         </div>
       )}
 
-      <div className="tech-card anim-fade-up delay-2 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-2 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_USERS}
           title="Client directory"

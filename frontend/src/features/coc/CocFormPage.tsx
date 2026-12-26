@@ -88,7 +88,7 @@ export function CocFormPage({ mode }: CocFormPageProps) {
 
   if (mode === 'edit' && (isLoading || !existing)) {
     return (
-      <div className="tech-card anim-fade-up rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <div className="skeleton h-8 w-64 rounded-lg" />
         <div className="mt-5 space-y-3">
           <div className="skeleton h-10 w-full rounded" />
@@ -268,7 +268,7 @@ function CocFormInner({
       />
 
       <form
-        className="tech-card anim-fade-up delay-2 mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]"
+        className="tech-card anim-fade-up delay-2 mt-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:mt-4 sm:rounded-2xl sm:p-5"
         onSubmit={(e) => {
           e.preventDefault()
           if (valid && !mutation.isPending && !uploading) mutation.mutate()

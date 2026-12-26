@@ -499,7 +499,7 @@ export function UsersPage() {
         />
       )}
 
-      <div className="tech-card anim-fade-up delay-2 mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-2 mt-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:mt-4 sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_SHIELD}
           title="Staff directory"
@@ -568,8 +568,8 @@ export function UsersPage() {
 
         {/* Filter bar */}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative w-full sm:w-auto">
               <svg
                 viewBox="0 0 24 24"
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-steel"
@@ -589,7 +589,7 @@ export function UsersPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search staff…"
                 aria-label="Search staff directory"
-                className={`${COMPACT_FILTER_CLASS} w-44 pl-7`}
+                className={`${COMPACT_FILTER_CLASS} w-full pl-7 sm:w-44`}
               />
             </div>
 
@@ -597,7 +597,7 @@ export function UsersPage() {
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as '' | UserRole)}
               aria-label="Filter by role"
-              className={`${COMPACT_FILTER_CLASS} w-44`}
+              className={`${COMPACT_FILTER_CLASS} w-full sm:w-44`}
             >
               <option value="">All roles</option>
               {ROLES.map((r) => (

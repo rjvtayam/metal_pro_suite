@@ -193,7 +193,7 @@ export function DataTable<T>({
                           : 'descending'
                         : 'none'
                   }
-                  className={`px-3.5 py-1.5 text-left font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-steel ${col.className ?? ''}`}
+                  className={`px-2.5 py-1.5 text-left font-mono text-[9px] font-bold uppercase tracking-[0.1em] text-steel sm:px-3.5 sm:text-[10px] sm:tracking-[0.12em] ${col.className ?? ''}`}
                 >
                   {sortable ? (
                     <button
@@ -233,7 +233,7 @@ export function DataTable<T>({
               {columns.map((col, idx) => (
                 <td
                   key={col.key}
-                  className={`px-3.5 py-2.5 align-top transition-shadow ${
+                  className={`px-2.5 py-2 text-xs align-top transition-shadow sm:px-3.5 sm:py-2.5 sm:text-sm ${
                     idx === 0 ? 'group-hover:shadow-[inset_3px_0_0_#b3141b]' : ''
                   } ${col.className ?? ''}`}
                 >

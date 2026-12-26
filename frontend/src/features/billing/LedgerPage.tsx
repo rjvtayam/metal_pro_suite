@@ -219,7 +219,7 @@ export function LedgerPage() {
       />
 
       {/* ---------------------------------------------------- row 1 — KPI tiles */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatTile
           label="Contract portfolio"
           value={formatCurrency(centsToString(contractCents))}
@@ -279,7 +279,7 @@ export function LedgerPage() {
       </section>
 
       {/* ------------------------------- row 2 — portfolio recovery allocation bar */}
-      <div className="tech-card anim-fade-up delay-2 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-2 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xs font-bold uppercase tracking-wider text-ink">
@@ -335,7 +335,7 @@ export function LedgerPage() {
       </div>
 
       {/* -------------------------------------- row 3 — project AR balances table */}
-      <div className="tech-card anim-fade-up delay-3 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_LEDGER}
           title="Project AR balances"

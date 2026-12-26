@@ -333,7 +333,7 @@ function AppShellLayout() {
   return (
     <div className="flex min-h-svh">
       {/* ------------------------------------------- desktop rail (>= lg) */}
-      <aside className="anim-slide-right sticky top-0 hidden h-svh w-56 shrink-0 flex-col overflow-y-auto border-r border-line/70 bg-white lg:flex">
+      <aside className="anim-slide-right sticky top-0 hidden h-svh w-48 shrink-0 flex-col overflow-y-auto border-r border-line/70 bg-white lg:flex xl:w-56">
         <SidebarBody />
       </aside>
 
@@ -356,7 +356,7 @@ function AppShellLayout() {
 
       {/* --------------------------------------------------------- main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="anim-fade sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-line/70 bg-white/85 px-3 backdrop-blur sm:px-4 lg:px-6">
+        <header className="anim-fade sticky top-0 z-30 flex h-12 items-center justify-between gap-2 border-b border-line/70 bg-white/85 px-2.5 backdrop-blur sm:h-14 sm:px-4 lg:px-6 2xl:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
@@ -407,8 +407,10 @@ function AppShellLayout() {
             </NavLink>
           </div>
         </header>
-        <main className="flex-1 p-3 sm:p-4 lg:p-6">
-          <Outlet />
+        <main className="flex-1 p-2.5 sm:p-4 lg:p-6 2xl:px-8">
+          <div className="mx-auto w-full max-w-[1600px]">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

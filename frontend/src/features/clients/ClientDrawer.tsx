@@ -134,7 +134,7 @@ export function ClientDrawer({
       aria-label="Client details"
     >
       <div
-        className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-line/70 bg-[#f6f6f8] shadow-2xl"
+        className="flex h-full w-full flex-col overflow-y-auto border-l border-line/70 bg-[#f6f6f8] shadow-2xl sm:max-w-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* -------------------------------------------- dark HUD drawer header */}
@@ -205,7 +205,7 @@ export function ClientDrawer({
         </div>
 
         {/* ------------------------------------------------------- body cards */}
-        <div className="flex-1 space-y-4 p-5">
+        <div className="flex-1 space-y-3 p-3.5 sm:space-y-4 sm:p-5">
           {!detail ? (
             <div className="space-y-3">
               <div className="skeleton h-32 rounded-2xl" />

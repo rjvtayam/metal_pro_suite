@@ -138,14 +138,14 @@ function PasswordInput({
 function RepairDroidBadge() {
   return (
     <div
-      className="pointer-events-none absolute -top-[88px] right-4 z-20 select-none"
+      className="pointer-events-none absolute -top-[58px] right-3 z-20 select-none sm:-top-[88px] sm:right-4"
       aria-hidden
     >
       <img
         src={repairDroidUrl}
         alt=""
         loading="eager"
-        className="droid-working h-24 w-auto object-contain drop-shadow-[0_8px_12px_rgba(15,15,20,0.16)]"
+        className="droid-working h-16 w-auto object-contain drop-shadow-[0_8px_12px_rgba(15,15,20,0.16)] sm:h-24"
       />
     </div>
   )
@@ -237,7 +237,7 @@ export function LoginPage() {
   return (
     <div className="flex min-h-svh bg-white">
       {/* -------------------------------------------------- animated left brand */}
-      <aside className="relative hidden w-[38%] max-w-xl overflow-hidden bg-[#0c0d10] md:flex lg:w-[40%]">
+      <aside className="relative hidden w-[36%] max-w-xl overflow-hidden bg-[#0c0d10] md:flex xl:w-[40%]">
         <div className="hero-grid hero-grid-animated absolute inset-0 opacity-80" aria-hidden />
         <div
           className="anim-gradient-pan absolute inset-0 bg-[radial-gradient(ellipse_at_24%_75%,rgb(179_20_27/0.48),transparent_58%)]"
@@ -252,7 +252,7 @@ export function LoginPage() {
           aria-hidden
         />
 
-        <div className="relative flex h-full w-full flex-col justify-between p-8 lg:p-10">
+        <div className="relative flex h-full w-full flex-col justify-between p-6 lg:p-7 xl:p-10">
           <Link to="/" className="anim-fade-up inline-flex items-center">
             <Logo
               tone="dark"
@@ -326,7 +326,7 @@ export function LoginPage() {
       </aside>
 
       {/* --------------------------- white workspace: mascot + auth form card */}
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-white p-5 sm:p-8">
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden bg-white p-3.5 sm:p-8">
         <div
           className="auth-orb-1 pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#b3141b]/[0.05] blur-3xl"
           aria-hidden
@@ -338,7 +338,7 @@ export function LoginPage() {
 
         <div className="relative z-10 flex w-full max-w-4xl items-center justify-center gap-1 xl:gap-2">
           {/* Thumbs-up Metal-Pro engineer mascot standing cleanly in the white area beside the form */}
-          <div className="anim-fade-up hidden shrink-0 flex-col items-center lg:flex">
+          <div className="anim-fade-up hidden shrink-0 flex-col items-center xl:flex">
             <div className="relative flex items-end justify-center">
               <div
                 className="pointer-events-none absolute bottom-1 h-4 w-44 rounded-full bg-black/10 blur-md"
@@ -353,9 +353,9 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="mt-20 w-full max-w-md md:mt-16 lg:-ml-4">
+          <div className="mt-12 w-full max-w-md sm:mt-16 md:mt-0 xl:-ml-4">
             {/* Compact header for mobile screens below md */}
-            <div className="anim-fade-up mb-16 flex items-center justify-center gap-3 md:hidden">
+            <div className="anim-fade-up mb-11 flex items-center justify-center gap-3 sm:mb-16 md:hidden">
               <Logo
                 tone="light"
                 markClass="h-9 w-9"
@@ -365,7 +365,7 @@ export function LoginPage() {
               />
             </div>
 
-            <div className="anim-scale-in relative overflow-visible rounded-2xl border border-line/70 bg-white p-7 shadow-[0_24px_60px_-22px_rgba(15,15,20,0.18)] sm:p-8">
+            <div className="anim-scale-in relative overflow-visible rounded-2xl border border-line/70 bg-white p-5 shadow-[0_24px_60px_-22px_rgba(15,15,20,0.18)] sm:p-8">
               <RepairDroidBadge />
 
               {/* Header badge */}

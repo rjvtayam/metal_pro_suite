@@ -64,9 +64,9 @@ export function AuditDetailDrawer({ entry, onClose }: AuditDetailDrawerProps) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <aside className="anim-fade flex h-full w-full max-w-lg flex-col border-l border-line/80 bg-white shadow-2xl">
+      <aside className="anim-fade flex h-full w-full flex-col border-l border-line/80 bg-white shadow-2xl sm:max-w-lg">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-line/60 bg-[#fafafb] px-5 py-4">
+        <div className="flex items-start justify-between gap-2.5 border-b border-line/60 bg-[#fafafb] px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={actionTone(entry.action)}>{formatActionLabel(entry.action)}</Badge>
@@ -90,7 +90,7 @@ export function AuditDetailDrawer({ entry, onClose }: AuditDetailDrawerProps) {
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5 sm:space-y-5 sm:px-5 sm:py-5">
           {/* Who & Where cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line/60 bg-[#fafafb] p-3.5">
@@ -213,7 +213,7 @@ export function AuditDetailDrawer({ entry, onClose }: AuditDetailDrawerProps) {
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center justify-between border-t border-line/60 bg-[#fafafb] px-5 py-3">
+        <div className="flex items-center justify-between border-t border-line/60 bg-[#fafafb] px-3.5 py-2.5 sm:px-5 sm:py-3">
           <span className="text-[11px] text-steel">Append-only compliance record</span>
           {entry.target_path && (
             <Button

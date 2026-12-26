@@ -70,14 +70,14 @@ function MoneyMetricCard({
   const prev = metric ? formatCurrency(metric.previous) : '₱0.00'
   const deltaNum = Number(metric?.delta ?? 0)
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5">
+    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3.5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/55">
           {title}
         </span>
         {metric && <DeltaPill pctChange={metric.pct_change} isPositive={deltaNum > 0} />}
       </div>
-      <div className={`mt-2 text-lg font-extrabold tabular-nums ${accentClass}`}>{cur}</div>
+      <div className={`mt-1.5 text-sm font-extrabold tabular-nums sm:mt-2 sm:text-lg ${accentClass}`}>{cur}</div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-white/50">
         <span className="truncate">Prior ({previousLabel}): {prev}</span>
         {metric && (
@@ -105,14 +105,14 @@ function CountMetricCard({
   const prev = metric?.previous ?? 0
   const delta = metric?.delta ?? 0
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-3.5">
+    <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3.5">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/55">
           {title}
         </span>
         {metric && <DeltaPill pctChange={metric.pct_change} isPositive={delta > 0} />}
       </div>
-      <div className={`mt-2 text-lg font-extrabold tabular-nums ${accentClass}`}>{cur}</div>
+      <div className={`mt-1.5 text-sm font-extrabold tabular-nums sm:mt-2 sm:text-lg ${accentClass}`}>{cur}</div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-white/50">
         <span className="truncate">Prior ({previousLabel}): {prev}</span>
         {metric && (
@@ -251,7 +251,7 @@ export function DashboardComparison({
   return (
     <section
       aria-label="Weekly, monthly, and yearly analytics comparison"
-      className="tech-card tech-card-dark rounded-2xl border border-white/10 p-5 text-white shadow-[0_14px_34px_-18px_rgba(0,0,0,0.72)]"
+      className="tech-card tech-card-dark rounded-xl border border-white/10 p-3.5 text-white shadow-[0_14px_34px_-18px_rgba(0,0,0,0.72)] sm:rounded-2xl sm:p-5"
     >
       <PanelHead
         icon={ICON_COMPARE}
@@ -365,7 +365,7 @@ export function DashboardComparison({
       />
 
       {/* Row A: 4 Summary Variance Cards */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 xl:grid-cols-4">
         {canReadBilling ? (
           <>
             <MoneyMetricCard
@@ -424,8 +424,8 @@ export function DashboardComparison({
       </div>
 
       {/* Row B: Dual-Period Bucket Chart + Variance Matrix / Annual Benchmark */}
-      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="rounded-xl border border-white/10 bg-black/20 p-4 xl:col-span-7">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-12">
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3 sm:p-4 xl:col-span-7">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-white/85">
@@ -469,7 +469,7 @@ export function DashboardComparison({
           />
         </div>
 
-        <div className="flex flex-col rounded-xl border border-white/10 bg-black/20 p-4 xl:col-span-5">
+        <div className="flex flex-col rounded-xl border border-white/10 bg-black/20 p-3 sm:p-4 xl:col-span-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="font-mono text-[11px] font-bold uppercase tracking-wider text-white/85">
               {rightTab === 'matrix' ? 'Period Variance Matrix' : 'Multi-Year Annual Benchmark'}

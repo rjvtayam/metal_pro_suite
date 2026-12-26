@@ -175,7 +175,7 @@ export function ProjectWorkspacePage() {
   return (
     <div className="space-y-4">
       {/* ---------------------------------------- dark HUD project hero banner */}
-      <section className="anim-fade-up relative overflow-hidden rounded-2xl border border-white/10 bg-[#141519] px-5 py-5 text-white shadow-[0_14px_34px_-18px_rgba(15,15,20,0.68)] sm:px-6">
+      <section className="anim-fade-up relative overflow-hidden rounded-xl border border-white/10 bg-[#141519] px-3.5 py-3.5 text-white shadow-[0_14px_34px_-18px_rgba(15,15,20,0.68)] sm:rounded-2xl sm:px-6 sm:py-5">
         <div className="hero-grid absolute inset-0 opacity-65" aria-hidden />
         <div
           className="anim-gradient-pan absolute inset-0 bg-[radial-gradient(ellipse_at_88%_10%,rgb(179_20_27/0.32),transparent_56%)]"
@@ -293,7 +293,7 @@ export function ProjectWorkspacePage() {
                   </span>
                 )}
               </div>
-              <h1 className="mt-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+              <h1 className="mt-1.5 text-base font-extrabold tracking-tight text-white sm:mt-2 sm:text-2xl">
                 {project.subject}
               </h1>
               <p className="mt-1 text-xs text-white/60 sm:text-sm">
@@ -329,7 +329,7 @@ export function ProjectWorkspacePage() {
       </section>
 
       {/* -------------------------------------- 5-stage visual lifecycle stepper */}
-      <div className="tech-card rounded-2xl border border-line/60 bg-white px-5 py-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white px-3.5 py-2.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:px-5 sm:py-3.5">
         {project.status === 'cancelled' ? (
           <div className="flex items-center justify-between gap-3 text-xs">
             <span className="font-semibold text-brand">
@@ -394,7 +394,7 @@ export function ProjectWorkspacePage() {
       {/* -------------------------------------------------- segmented tab bar */}
       <nav
         aria-label="Project workspace modules"
-        className="flex flex-wrap items-center gap-1 rounded-2xl border border-line/60 bg-white p-1.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]"
+        className="flex flex-wrap items-center gap-1 rounded-xl border border-line/60 bg-white p-1 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-1.5"
       >
         {tabs.map((tab) => (
           <NavLink
@@ -554,7 +554,7 @@ export function ProjectOverview() {
       {/* ----------------------------------------- left col: workflow + specs */}
       <div className="space-y-4 lg:col-span-7">
         {/* Workflow Readiness Cards */}
-        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_DOC}
             title="Workflow modules"
@@ -592,7 +592,7 @@ export function ProjectOverview() {
         </div>
 
         {/* Job Details & Inline Editor */}
-        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_CLIPBOARD}
             title="Job specifications & scope"
@@ -656,7 +656,7 @@ export function ProjectOverview() {
       {/* ---------------------------------- right col: photo, finance, client */}
       <div className="space-y-4 lg:col-span-5">
         {/* Project Photo Card — same card shell/width as its neighbours */}
-        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_IMAGE}
             title="Project photo"
@@ -684,7 +684,7 @@ export function ProjectOverview() {
             }
           />
 
-          <div className="mt-4 h-[248px] overflow-hidden rounded-xl border border-dashed border-line bg-label/30">
+          <div className="mt-3 h-[180px] overflow-hidden rounded-xl border border-dashed border-line bg-label/30 sm:mt-4 sm:h-[248px]">
             {project.cover_media_id ? (
               <MediaThumb
                 mediaId={project.cover_media_id}
@@ -701,7 +701,7 @@ export function ProjectOverview() {
         </div>
 
         {/* Financial Snapshot Card */}
-        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_MONEY}
             title="Financial ledger summary"
@@ -771,7 +771,7 @@ export function ProjectOverview() {
         </div>
 
         {/* Client Snapshot Card */}
-        <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+        <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
           <PanelHead
             icon={ICON_BUILDING}
             title="Client record"

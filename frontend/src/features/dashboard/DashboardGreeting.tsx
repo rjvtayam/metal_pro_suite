@@ -120,7 +120,7 @@ export function DashboardGreeting({
   return (
     <section
       aria-label="Dashboard greeting and controls"
-      className="anim-fade-up relative overflow-hidden rounded-2xl border border-white/10 bg-[#111216] px-6 py-7 text-white shadow-[0_22px_52px_-22px_rgba(10,12,18,0.85)] sm:px-8 sm:py-8"
+      className="anim-fade-up relative overflow-hidden rounded-xl border border-white/10 bg-[#111216] px-3.5 py-4 text-white shadow-[0_22px_52px_-22px_rgba(10,12,18,0.85)] sm:rounded-2xl sm:px-8 sm:py-8"
     >
       {/* Architectural backdrop layers */}
       <div className="hero-grid absolute inset-0 opacity-60" aria-hidden />
@@ -240,7 +240,7 @@ export function DashboardGreeting({
         </div>
 
         {/* --------------------------------------- Tier 2: Hero greeting & CTAs */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="h-3 w-0.5 rounded-full bg-[#ef3b3f]" aria-hidden />
@@ -252,7 +252,7 @@ export function DashboardGreeting({
             <div className="mt-2 flex items-center gap-2.5">
               {/* Wrap instead of truncate: on a phone the full name must stay
                   readable — an ellipsis here hides who is signed in. */}
-              <h2 className="min-w-0 break-words text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-[30px]">
+              <h2 className="min-w-0 break-words text-lg leading-tight font-extrabold tracking-tight text-white sm:text-[30px]">
                 {greeting},{' '}
                 <span className="bg-gradient-to-r from-white via-white to-rose-200 bg-clip-text text-transparent">
                   {firstNameOrFull}!
@@ -261,7 +261,7 @@ export function DashboardGreeting({
               <img
                 src={mascotUrl}
                 alt="Metal-Pro Mascot"
-                className="h-10 w-auto shrink-0 select-none object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.72)] sm:h-16"
+                className="h-8 w-auto shrink-0 select-none object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.72)] sm:h-16"
               />
             </div>
 
@@ -298,15 +298,15 @@ export function DashboardGreeting({
 
         {/* --------------------------------------- Tier 3: Live operational rail */}
         {loading && !summary ? (
-          <div className="grid gap-3 border-t border-white/[0.08] pt-5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="skeleton-dark h-16 rounded-xl" />
-            <div className="skeleton-dark h-16 rounded-xl" />
-            <div className="skeleton-dark h-16 rounded-xl" />
-            {canReadBilling && <div className="skeleton-dark h-16 rounded-xl" />}
+          <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3.5 sm:gap-3 sm:pt-5 lg:grid-cols-4">
+            <div className="skeleton-dark h-14 rounded-xl sm:h-16" />
+            <div className="skeleton-dark h-14 rounded-xl sm:h-16" />
+            <div className="skeleton-dark h-14 rounded-xl sm:h-16" />
+            {canReadBilling && <div className="skeleton-dark h-14 rounded-xl sm:h-16" />}
           </div>
         ) : (
           <div
-            className={`grid gap-3 border-t border-white/[0.08] pt-5 sm:grid-cols-2 ${
+            className={`grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3.5 sm:gap-3 sm:pt-5 ${
               canReadBilling ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
             }`}
           >
@@ -318,7 +318,7 @@ export function DashboardGreeting({
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" aria-hidden />
               </div>
               <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-lg font-extrabold tabular-nums text-white">
+                <span className="text-sm font-extrabold tabular-nums text-white sm:text-lg">
                   {activeProjects}
                 </span>
                 <span className="text-xs text-white/60">
@@ -342,7 +342,7 @@ export function DashboardGreeting({
               </div>
               <div className="mt-1.5 flex items-baseline gap-2">
                 <span
-                  className={`text-lg font-extrabold tabular-nums ${
+                  className={`text-sm font-extrabold tabular-nums sm:text-lg ${
                     pending > 0 ? 'text-amber-300' : 'text-emerald-300'
                   }`}
                 >
@@ -364,7 +364,7 @@ export function DashboardGreeting({
                 <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-hidden />
               </div>
               <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-lg font-extrabold tabular-nums text-white">
+                <span className="text-sm font-extrabold tabular-nums text-white sm:text-lg">
                   {quotesWindow + certsWindow}
                 </span>
                 <span className="text-xs text-white/60">
@@ -388,7 +388,7 @@ export function DashboardGreeting({
                   />
                 </div>
                 <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="text-lg font-extrabold tabular-nums text-white">
+                  <span className="text-sm font-extrabold tabular-nums text-white sm:text-lg">
                     {outstandingLabel}
                   </span>
                   <span className="text-xs text-white/60">

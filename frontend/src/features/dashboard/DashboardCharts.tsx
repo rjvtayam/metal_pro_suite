@@ -503,7 +503,7 @@ export function ModuleRadar({
   const spectralRadarPlugin = buildSpectralRadarPlugin(axes, scaleMax)
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col">
+    <div className="flex h-full min-h-[250px] flex-col sm:min-h-[300px]">
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         {/* left panel: overall progress header + per-module breakdown */}
         <div className="flex shrink-0 flex-col rounded-xl border border-white/10 bg-white/[0.03] p-3 md:w-[214px]">
@@ -563,7 +563,7 @@ export function ModuleRadar({
 
         {/* radar canvas with crisp multi-line sans labels and ample margin */}
         <div
-          className="relative min-h-[245px] min-w-0 flex-1"
+          className="relative min-h-[200px] min-w-0 flex-1 sm:min-h-[245px]"
           role="img"
           aria-label={aria}
         >
@@ -829,7 +829,7 @@ export function FlowChart({
   }
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col">
+    <div className="flex h-full min-h-[250px] flex-col sm:min-h-[300px]">
       {/* 7 interactive series selector cards */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {series.map((s) => {
@@ -855,7 +855,7 @@ export function FlowChart({
               onClick={() => toggleSeries(s.label)}
               aria-pressed={!isHidden}
               title={isHidden ? `Show ${s.label}` : `Hide ${s.label}`}
-              className={`relative overflow-hidden rounded-xl border px-3 py-2 text-left transition ${
+              className={`relative overflow-hidden rounded-xl border px-2.5 py-1.5 text-left transition sm:px-3 sm:py-2 ${
                 isHidden
                   ? 'border-white/[0.06] bg-white/[0.015] opacity-40 hover:opacity-65'
                   : 'border-white/10 bg-white/[0.035] hover:border-white/20 hover:bg-white/[0.06]'
@@ -892,7 +892,7 @@ export function FlowChart({
       </div>
 
       {/* main chart viewport */}
-      <div className="relative mt-2 min-h-[195px] flex-1">
+      <div className="relative mt-2 min-h-[165px] flex-1 sm:min-h-[195px]">
         <div
           className="absolute inset-0"
           role="img"
@@ -1102,32 +1102,32 @@ export function CashflowChart({
   })).filter((x) => x.cents > 0n)
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col">
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/55">
-            <span className="h-2 w-2 rounded-full bg-[#3b82f6]" />
+    <div className="flex h-full min-h-[250px] flex-col sm:min-h-[300px]">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-white/55 sm:gap-1.5 sm:text-[10px]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#3b82f6] sm:h-2 sm:w-2" />
             Billed
           </div>
-          <div className="mt-1 truncate font-mono text-sm font-extrabold tabular-nums text-white">
+          <div className="mt-1 truncate font-mono text-xs font-extrabold tabular-nums text-white sm:text-sm">
             {formatCurrency(centsToString(billedCents))}
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/55">
-            <span className="h-2 w-2 rounded-full bg-[#10b981]" />
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-white/55 sm:gap-1.5 sm:text-[10px]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10b981] sm:h-2 sm:w-2" />
             Collected
           </div>
-          <div className="mt-1 truncate font-mono text-sm font-extrabold tabular-nums text-emerald-300">
+          <div className="mt-1 truncate font-mono text-xs font-extrabold tabular-nums text-emerald-300 sm:text-sm">
             {formatCurrency(centsToString(collectedCents))}
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="truncate text-[9px] font-bold uppercase tracking-wider text-white/55 sm:text-[10px]">
             Window delta
           </div>
           <div
-            className={`mt-1 truncate font-mono text-sm font-extrabold tabular-nums ${
+            className={`mt-1 truncate font-mono text-xs font-extrabold tabular-nums sm:text-sm ${
               gapCents > 0n ? 'text-amber-300' : 'text-emerald-300'
             }`}
           >
@@ -1137,7 +1137,7 @@ export function CashflowChart({
         </div>
       </div>
 
-      <div className="relative mt-3 min-h-[190px] flex-1">
+      <div className="relative mt-2.5 min-h-[165px] flex-1 sm:mt-3 sm:min-h-[190px]">
         <div
           className="absolute inset-0"
           role="img"
@@ -1382,35 +1382,35 @@ export function TeamAndPortfolioChart({
   const totalActions = roleCounts.reduce((n, r) => n + r.actions_in_window, 0)
 
   return (
-    <div className="flex h-full min-h-[300px] flex-col">
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+    <div className="flex h-full min-h-[250px] flex-col sm:min-h-[300px]">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="truncate text-[9px] font-bold uppercase tracking-wider text-white/55 sm:text-[10px]">
             Active accounts
           </div>
-          <div className="mt-1 font-mono text-sm font-extrabold tabular-nums text-white">
+          <div className="mt-1 font-mono text-xs font-extrabold tabular-nums text-white sm:text-sm">
             {activeUsers}/{totalUsers}
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="truncate text-[9px] font-bold uppercase tracking-wider text-white/55 sm:text-[10px]">
             Active in window
           </div>
-          <div className="mt-1 font-mono text-sm font-extrabold tabular-nums text-blue-300">
+          <div className="mt-1 font-mono text-xs font-extrabold tabular-nums text-blue-300 sm:text-sm">
             {activeInWindow} {activeInWindow === 1 ? 'user' : 'users'}
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+        <div className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-1.5 sm:px-3 sm:py-2">
+          <div className="truncate text-[9px] font-bold uppercase tracking-wider text-white/55 sm:text-[10px]">
             Audit events
           </div>
-          <div className="mt-1 font-mono text-sm font-extrabold tabular-nums text-[#ff7b80]">
+          <div className="mt-1 font-mono text-xs font-extrabold tabular-nums text-[#ff7b80] sm:text-sm">
             {totalActions}
           </div>
         </div>
       </div>
 
-      <div className="relative mt-3 min-h-[190px] flex-1">
+      <div className="relative mt-2.5 min-h-[165px] flex-1 sm:mt-3 sm:min-h-[190px]">
         <div
           className="absolute inset-0"
           role="img"
@@ -1609,7 +1609,7 @@ export function PeriodComparisonChart({
 
   return (
     <div className="flex flex-col">
-      <div className="relative h-[240px] w-full">
+      <div className="relative h-[190px] w-full sm:h-[240px]">
         <Bar data={data} options={options} />
       </div>
 

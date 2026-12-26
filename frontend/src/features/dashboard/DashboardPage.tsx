@@ -130,7 +130,7 @@ const COLOR_BY_MODULE: Record<string, string> = {
 function DarkCard({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`tech-card tech-card-dark rounded-2xl border border-white/10 p-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.65)] ${className}`}
+      className={`tech-card tech-card-dark rounded-xl border border-white/10 p-3.5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.65)] sm:rounded-2xl sm:p-5 ${className}`}
     >
       {children}
     </div>
@@ -308,7 +308,7 @@ export function DashboardPage() {
       />
 
       {/* ---------------------------------------------------- row 1 — KPI tiles */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <StatTile
           label="Contract portfolio"
           value={money(contractCents)}
@@ -404,7 +404,7 @@ export function DashboardPage() {
       </section>
 
       {/* ----------------------------------------- row 2 — dark HUD flow + radar */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-2">
         <Reveal>
           <DarkCard className="flex h-full flex-col">
             <PanelHead
@@ -481,7 +481,7 @@ export function DashboardPage() {
       </section>
 
       {/* --------------------- row 2b — financial cashflow + team & clients HUD */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-2">
         <Reveal className="h-full">
           <DarkCard className="flex h-full flex-col">
             <PanelHead
@@ -574,8 +574,8 @@ export function DashboardPage() {
       </Reveal>
 
       {/* ------------------------- row 3 — needs action + project pipeline */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Reveal className="lg:col-span-5">
+      <section className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-12">
+        <Reveal className="xl:col-span-5">
           <div id="dashboard-action-queue" className="h-full">
             <ActionQueueCard
               items={summary?.action_queue ?? []}
@@ -585,7 +585,7 @@ export function DashboardPage() {
           </div>
         </Reveal>
 
-        <Reveal delay={70} className="lg:col-span-7">
+        <Reveal delay={70} className="xl:col-span-7">
           <ProjectPipelineCard
             pipelineCounts={summary?.pipeline_counts ?? {}}
             recentProjects={summary?.recent_projects ?? []}
@@ -596,7 +596,7 @@ export function DashboardPage() {
       </section>
 
       {/* ------------ row 4 — collection + closeout + commercial + live feed */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
         <Reveal className="h-full">
           <CollectionHealthCard
             contractTotal={summary?.contract_total ?? '0.00'}

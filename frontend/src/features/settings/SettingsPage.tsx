@@ -313,7 +313,7 @@ function AccountSection({
 
   return (
     <div className="space-y-4">
-      <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_USER}
           title="Staff Profile"
@@ -421,7 +421,7 @@ function AccountSection({
       </div>
 
       {/* Service Standing & Account End-of-Service (Non-Deletion) */}
-      <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_SHIELD}
           title="Service Standing & Offboarding"
@@ -562,7 +562,7 @@ function SecuritySection({ onSignOut }: { onSignOut: () => void }) {
   }
 
   return (
-    <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+    <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
       <PanelHead
         icon={ICON_SHIELD}
         title="Password & Access Security"
@@ -652,7 +652,7 @@ function PreferencesSection({
   onReset: () => void
 }) {
   return (
-    <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+    <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
       <PanelHead
         icon={ICON_SLIDERS}
         title="Workspace & Notification Preferences"
@@ -812,7 +812,7 @@ function SystemSection({
 }) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Manila'
   return (
-    <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+    <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
       <PanelHead
         icon={ICON_CPU}
         title="System & Telemetry Diagnostics"
@@ -890,7 +890,7 @@ function MailSettingsSection({ defaultRecipient }: { defaultRecipient: string })
 
   if (isLoading || !initial) {
     return (
-      <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <div className="skeleton h-40 w-full rounded-xl" />
       </div>
     )
@@ -993,7 +993,7 @@ function MailSettingsForm({
 
   return (
     <div className="space-y-4">
-      <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_MAIL}
           title="Outbound SMTP Email Delivery"
@@ -1158,7 +1158,7 @@ function MailSettingsForm({
       </div>
 
       {/* Send Test Email */}
-      <div className="tech-card rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_MAIL}
           title="Verify Live Email Delivery"

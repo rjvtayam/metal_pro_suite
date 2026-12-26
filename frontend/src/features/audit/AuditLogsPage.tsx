@@ -190,7 +190,7 @@ export function AuditLogsPage() {
       key: 'time',
       header: 'Timestamp',
       render: (r) => (
-        <span className="whitespace-nowrap text-xs font-medium text-steel">
+        <span className="whitespace-normal text-xs font-medium text-steel xl:whitespace-nowrap">
           {new Date(r.created_at).toLocaleString('en-PH', {
             month: 'short',
             day: '2-digit',
@@ -224,10 +224,11 @@ export function AuditLogsPage() {
       header: 'Action',
       render: (r) => <Badge tone={actionTone(r.action)}>{formatActionLabel(r.action)}</Badge>,
     },
-    {
-      key: 'entity',
-      header: 'Record',
-      render: (r) => {
+  {
+    key: 'entity',
+    header: 'Record',
+    className: 'hidden lg:table-cell',
+    render: (r) => {
         const ref = extractEntityReference(r)
         return (
           <div className="min-w-0">
@@ -245,7 +246,7 @@ export function AuditLogsPage() {
       render: (r) => (
         <span
           title={formatReadableSummary(r)}
-          className="block max-w-[320px] truncate text-xs text-steel"
+          className="block max-w-[140px] truncate text-xs text-steel md:max-w-[170px] lg:max-w-[175px] xl:max-w-[320px]"
         >
           {formatReadableSummary(r)}
         </span>
@@ -306,7 +307,7 @@ export function AuditLogsPage() {
         }
       />
 
-      <div className="tech-card anim-fade-up delay-2 mt-4 rounded-2xl border border-line/60 bg-white p-5 shadow-[0_1px_3px_rgba(15,15,20,0.06)]">
+      <div className="tech-card anim-fade-up delay-2 mt-3 rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:mt-4 sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_AUDIT}
           title="Recorded activity"
@@ -374,8 +375,8 @@ export function AuditLogsPage() {
 
         {/* Left: uniform Search (with icon), Event category, Staff actor · Right: Date range */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-steel">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative w-full sm:w-auto">
               <svg
                 viewBox="0 0 24 24"
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-steel"
@@ -395,7 +396,7 @@ export function AuditLogsPage() {
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search logs…"
                 aria-label="Search audit logs"
-                className={`${COMPACT_CONTROL_CLASS} w-40 pl-7`}
+                className={`${COMPACT_CONTROL_CLASS} w-full pl-7 sm:w-40`}
               />
             </div>
 
@@ -406,7 +407,7 @@ export function AuditLogsPage() {
                 setPage(0)
               }}
               aria-label="Filter by event category"
-              className={`${COMPACT_CONTROL_CLASS} w-40`}
+              className={`${COMPACT_CONTROL_CLASS} min-w-0 flex-1 sm:w-40 sm:flex-none`}
             >
               {CATEGORY_FILTERS.map((c) => (
                 <option key={c.value || 'all'} value={c.value}>
@@ -422,7 +423,7 @@ export function AuditLogsPage() {
                 setPage(0)
               }}
               aria-label="Filter by staff actor"
-              className={`${COMPACT_CONTROL_CLASS} w-40`}
+              className={`${COMPACT_CONTROL_CLASS} min-w-0 flex-1 sm:w-40 sm:flex-none`}
             >
               <option value="">All staff members</option>
               {actors.map((a) => (
@@ -433,7 +434,7 @@ export function AuditLogsPage() {
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Date range:</span>
             <input
               type="date"
@@ -444,7 +445,7 @@ export function AuditLogsPage() {
                 setPage(0)
               }}
               aria-label="From date"
-              className={`${COMPACT_CONTROL_CLASS} w-[136px]`}
+              className={`${COMPACT_CONTROL_CLASS} min-w-0 flex-1 sm:w-[136px] sm:flex-none`}
             />
             <span>to</span>
             <input
@@ -456,7 +457,7 @@ export function AuditLogsPage() {
                 setPage(0)
               }}
               aria-label="To date"
-              className={`${COMPACT_CONTROL_CLASS} w-[136px]`}
+              className={`${COMPACT_CONTROL_CLASS} min-w-0 flex-1 sm:w-[136px] sm:flex-none`}
             />
           </div>
         </div>
