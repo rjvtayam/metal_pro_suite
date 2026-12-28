@@ -2467,6 +2467,16 @@ function Footer() {
                     </a>
                   </li>
                   <li>
+                    <Link
+                      to="/company-profile"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[24px] items-center gap-1 transition hover:text-white"
+                    >
+                      Company Profile <span aria-hidden>↗</span>
+                    </Link>
+                  </li>
+                  <li>
                     <a href="#location" className="inline-flex min-h-[24px] items-center transition hover:text-white">
                       Location &amp; map
                     </a>
