@@ -1,5 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 
+const CompanyProfilePage = lazy(() =>
+  import('../features/company/CompanyProfilePage').then((m) => ({
+    default: m.CompanyProfilePage,
+  })),
+)
 const DashboardPage = lazy(() =>
   import('../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
@@ -76,6 +81,17 @@ function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageFallback />}>{children}</Suspense>
 }
 
+function PublicFallback() {
+  return <div className="min-h-screen bg-[#0c0e13]" aria-hidden="true" />
+}
+
+export function CompanyProfileRoute() {
+  return (
+    <Suspense fallback={<PublicFallback />}>
+      <CompanyProfilePage />
+    </Suspense>
+  )
+}
 export function DashboardRoute() {
   return <Lazy><DashboardPage /></Lazy>
 }

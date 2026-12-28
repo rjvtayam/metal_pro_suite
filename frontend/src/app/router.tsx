@@ -15,6 +15,7 @@ import {
   CocListRoute,
   CocTabRoute,
   CocViewRoute,
+  CompanyProfileRoute,
   DashboardRoute,
   LedgerRoute,
   ProjectOverviewRoute,
@@ -29,6 +30,11 @@ import {
 export const router = createBrowserRouter([
   /* ---- public ---- */
   { path: '/', element: <LandingPage />, errorElement: <RouteErrorFallback /> },
+  {
+    path: '/company-profile',
+    element: <CompanyProfileRoute />,
+    errorElement: <RouteErrorFallback />,
+  },
   { path: '/login', element: <LoginPage />, errorElement: <RouteErrorFallback /> },
 
   /* ---- protected (pathless layout: RequireAuth + AppShell) ---- */
