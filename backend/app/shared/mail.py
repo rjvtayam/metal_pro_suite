@@ -1,4 +1,9 @@
-"""SMTP email delivery and branded HTML/plaintext message builders."""
+"""SMTP email delivery and branded HTML/plaintext message builders.
+
+Two transports behind one dispatch: the Resend HTTP API (port 443) when
+``RESEND_API_KEY`` is set — required on Render Free, which blocks SMTP ports
+25/465/587 — and smtplib otherwise (self-hosted moves, plan D8).
+"""
 
 import asyncio
 import html
@@ -11,7 +16,13 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import Literal
 
+import httpx
+
+from app.core.config import settings
+
 logger = logging.getLogger(__name__)
+
+RESEND_API_URL = "https://api.resend.com/emails"
 
 
 @dataclass(frozen=True)
@@ -276,6 +287,76 @@ def build_test_message(cfg: MailConfig, *, recipient: str) -> tuple[str, str, st
     )
 
 
+def mail_ready(cfg: MailConfig) -> bool:
+    """True when outbound email can be dispatched via either Resend API or SMTP."""
+    return bool(settings.resend_api_key.strip()) or (cfg.enabled and bool(cfg.host.strip()))
+
+
+def resend_sender(cfg: MailConfig) -> str:
+    """From-header for the Resend path: EMAIL_FROM wins, else the SMTP sender."""
+    raw = (settings.email_from or cfg.from_email).strip()
+    if not raw:
+        raise RuntimeError("No sender address: set EMAIL_FROM (or SMTP from_email).")
+    if "<" in raw:  # already "Name <addr>" — hand it to Resend verbatim
+        return raw
+    return formataddr((cfg.from_name, raw))
+
+
+def build_resend_test_message(cfg: MailConfig, *, recipient: str) -> tuple[str, str, str]:
+    """Test mail for the Resend API path (the SMTP button cannot work on Render)."""
+    stamp = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
+    sender = resend_sender(cfg)
+    subject = "METAL-PRO Suite — Resend API Test"
+    text_body = (
+        f"This is a test email from METAL-PRO Suite sent to {recipient} at {stamp}.\n"
+        "Transport: Resend HTTP API (port 443)\n"
+        f"Sender: {sender}\n"
+    )
+    body_html = (
+        "<p>Resend HTTP API delivery is working correctly.</p>"
+        '<ul style="font-size:13px;color:#3f3f46;">'
+        f"<li><strong>Recipient:</strong> {html.escape(recipient)}</li>"
+        f"<li><strong>Sender:</strong> {html.escape(sender)}</li>"
+        "<li><strong>Transport:</strong> Resend HTTP API (port 443)</li>"
+        f"<li><strong>Timestamp:</strong> {html.escape(stamp)}</li>"
+        "</ul>"
+    )
+    return (
+        subject,
+        text_body,
+        _wrap_html(
+            heading="Resend API Test",
+            preheader="Outbound email via the Resend HTTP API is working.",
+            body_html=body_html,
+        ),
+    )
+
+
+async def _send_resend(
+    cfg: MailConfig,
+    *,
+    to_email: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> None:
+    payload = {
+        "from": resend_sender(cfg),
+        "to": [to_email],
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+    }
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.post(
+            RESEND_API_URL,
+            json=payload,
+            headers={"Authorization": f"Bearer {settings.resend_api_key.strip()}"},
+        )
+    if resp.status_code >= 400:
+        raise RuntimeError(f"Resend API returned {resp.status_code}: {resp.text[:300]}")
+
+
 def _send_sync(
     cfg: MailConfig,
     *,
@@ -318,6 +399,17 @@ async def dispatch_email(
     text_body: str,
     html_body: str,
 ) -> None:
+    # Phase 5 / D8: RESEND_API_KEY set -> HTTP API over port 443 (Render Free
+    # blocks SMTP ports); otherwise the smtplib path below (self-hosted).
+    if settings.resend_api_key.strip():
+        await _send_resend(
+            cfg,
+            to_email=to_email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+        )
+        return
     if not cfg.enabled or not cfg.host.strip():
         raise RuntimeError("SMTP delivery is not enabled or SMTP host is blank.")
     await asyncio.to_thread(
@@ -348,4 +440,4 @@ async def safe_dispatch_email(
             html_body=html_body,
         )
     except Exception:
-        logger.exception("SMTP delivery failed for recipient %s (%s)", to_email, subject)
+        logger.exception("Email delivery failed for recipient %s (%s)", to_email, subject)

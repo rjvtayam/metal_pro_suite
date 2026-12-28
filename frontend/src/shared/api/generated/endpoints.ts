@@ -10987,6 +10987,101 @@ export const useTestMailSettingsApiV1AdminMailSettingsTestPost = <TError = Error
       return useMutation(getTestMailSettingsApiV1AdminMailSettingsTestPostMutationOptions(options), queryClient);
     }
 
+export type testResendTransportApiV1AdminMailSettingsTestResendPostResponse200 = {
+  data: SendTestEmailOut
+  status: 200
+}
+
+export type testResendTransportApiV1AdminMailSettingsTestResendPostResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type testResendTransportApiV1AdminMailSettingsTestResendPostResponseSuccess = (testResendTransportApiV1AdminMailSettingsTestResendPostResponse200) & {
+  headers: Headers;
+};
+export type testResendTransportApiV1AdminMailSettingsTestResendPostResponseError = (testResendTransportApiV1AdminMailSettingsTestResendPostResponse422) & {
+  headers: Headers;
+};
+
+export type testResendTransportApiV1AdminMailSettingsTestResendPostResponse = (testResendTransportApiV1AdminMailSettingsTestResendPostResponseSuccess | testResendTransportApiV1AdminMailSettingsTestResendPostResponseError)
+
+export const getTestResendTransportApiV1AdminMailSettingsTestResendPostUrl = () => {
+
+
+
+
+  return `/api/v1/admin/mail-settings/test-resend`
+}
+
+/**
+ * Phase 5 / D8: verify the Resend HTTP API path (SMTP is blocked on Render Free).
+ * @summary Test Resend Transport
+ */
+export const testResendTransportApiV1AdminMailSettingsTestResendPost = async (sendTestEmailIn: SendTestEmailIn, options?: Parameters<typeof request>[1]): Promise<testResendTransportApiV1AdminMailSettingsTestResendPostResponse> => {
+
+  return request<testResendTransportApiV1AdminMailSettingsTestResendPostResponse>(getTestResendTransportApiV1AdminMailSettingsTestResendPostUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendTestEmailIn)
+  }
+);}
+
+
+
+
+
+export const getTestResendTransportApiV1AdminMailSettingsTestResendPostMutationKey = () => ['testResendTransportApiV1AdminMailSettingsTestResendPost'] as const;
+
+export const getTestResendTransportApiV1AdminMailSettingsTestResendPostMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>, TError,TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+): UseMutationOptions<Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>, TError,TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables, TContext> => {
+
+const mutationKey = getTestResendTransportApiV1AdminMailSettingsTestResendPostMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>, TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  testResendTransportApiV1AdminMailSettingsTestResendPost(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestResendTransportApiV1AdminMailSettingsTestResendPostMutationResult = NonNullable<Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>>
+    export type TestResendTransportApiV1AdminMailSettingsTestResendPostMutationBody = BodyType<SendTestEmailIn>
+    export type TestResendTransportApiV1AdminMailSettingsTestResendPostMutationError = ErrorType<HTTPValidationError>
+    export type TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables = {data: BodyType<SendTestEmailIn>}
+
+    /**
+ * Phase 5 / D8: verify the Resend HTTP API path (SMTP is blocked on Render Free).
+ * @summary Test Resend Transport
+ */
+export const useTestResendTransportApiV1AdminMailSettingsTestResendPost = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>, TError,TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables, TContext>, request?: SecondParameter<typeof request>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof testResendTransportApiV1AdminMailSettingsTestResendPost>>,
+        TError,
+        TestResendTransportApiV1AdminMailSettingsTestResendPostMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTestResendTransportApiV1AdminMailSettingsTestResendPostMutationOptions(options), queryClient);
+    }
+
 export type streamEventsApiV1EventsStreamGetResponse200 = {
   data: unknown
   status: 200

@@ -323,12 +323,11 @@ Local work, CI-green on `main`. No public surface yet.
 ### Phase 5 — email + CORS cutover (~30 min)
 1. Create the **Resend** account (free, no card), add the sending domain, verify DNS
    (SPF/DKIM), grab the API key → `RESEND_API_KEY` + `EMAIL_FROM` in Render env (§6).
-2. Wire the Resend HTTP transport into `app/shared/mail.py` (env-gated: `RESEND_API_KEY` set →
-   API path, else `SMTP_*` → smtplib) and send a **test mail** through the app's test-send
-   flow — port 443, works on Render Free by construction. Note: the `smtp_settings` "test
-   connection" button is SMTP-only and **cannot work on Render Free** (ports blocked) — it
-   stays for self-hosted moves; the API path needs its own test affordance (small Phase 5
-   code item).
+2. ✅ **code shipped** — the Resend HTTP transport is wired into `app/shared/mail.py`
+   (env-gated: `RESEND_API_KEY` set → API path, else `SMTP_*` → smtplib) with its own
+   test affordance `POST /api/v1/admin/mail-settings/test-resend` (the `smtp_settings`
+   "test connection" button is SMTP-only and **cannot work on Render Free** — ports
+   blocked — and stays for self-hosted moves). Live send pending step 1's key.
 3. Backend: narrow `ALLOWED_ORIGINS`/`ALLOWED_HOSTS` to the real hosts, update
    `FRONTEND_BASE_URL`/`INTERNAL_BASE_URL` → redeploy.
 4. Frontend: `VITE_API_BASE=https://api.<Render-IP>.nip.io` → redeploy.

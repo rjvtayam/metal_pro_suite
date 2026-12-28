@@ -85,6 +85,14 @@ class Settings(BaseSettings):
     smtp_from_email: str = "noreply@metalpro-industrial.com"
     smtp_from_name: str = "METAL-PRO Suite"
 
+    # Phase 5 / D8: Resend HTTP API over port 443 — Render Free blocks SMTP
+    # ports 25/465/587 entirely, so production mail cannot use smtplib.
+    # Non-empty key switches dispatch_email to the API path; empty keeps the
+    # SMTP path (self-hosted moves). Sender lives on a Resend-verified domain.
+    resend_api_key: str = ""
+    # "Display Name <addr>" or a bare address (e.g. noreply@metalpro-industrial.com).
+    email_from: str = ""
+
     @property
     def is_production(self) -> bool:
         # Case-insensitive so the conventional ENVIRONMENT/ENV=Production

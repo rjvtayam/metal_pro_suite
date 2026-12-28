@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.db import SessionDep
 from app.core.rbac import require
-from app.modules.mail_settings import service
+from app.modules.mail_settings import resend, service
 from app.modules.mail_settings.schemas import (
     SendTestEmailIn,
     SendTestEmailOut,
@@ -40,3 +40,13 @@ async def test_mail_settings(
     _: object = Depends(require("*")),
 ):
     return await service.send_test_email(session, recipient=str(payload.recipient))
+
+
+@router.post("/test-resend", response_model=SendTestEmailOut)
+async def test_resend_transport(
+    payload: SendTestEmailIn,
+    session: SessionDep,
+    _: object = Depends(require("*")),
+):
+    """Phase 5 / D8: verify the Resend HTTP API path (SMTP is blocked on Render Free)."""
+    return await resend.send_resend_test(session, recipient=str(payload.recipient))
