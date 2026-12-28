@@ -315,8 +315,8 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Sheet1"
-    for col, width in COL_WIDTHS.items():
-        ws.column_dimensions[col].width = width
+    for col_letter, width in COL_WIDTHS.items():
+        ws.column_dimensions[col_letter].width = width
 
     ref = data.client_ref_no or data.quotation_no
 
@@ -332,8 +332,9 @@ def build_general_workbook(data: GeneralSheet) -> bytes:
     closure_row = row          # blank row that closes the table box
     total_row = row + 1        # "Total Amount"
 
-    has_figure = bool(data.figure_png)
-    figure_geom = _figure_geometry(data.figure_png) if has_figure else None
+    figure_png = data.figure_png
+    has_figure = bool(figure_png)
+    figure_geom = _figure_geometry(figure_png) if figure_png is not None else None
     figure_row = total_row + FIGURE_ROW_OFFSET if has_figure else None
     band = figure_geom[2] if figure_geom else 0
     if data.figure_caption:

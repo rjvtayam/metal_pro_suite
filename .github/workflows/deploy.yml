@@ -1,16 +1,14 @@
 name: Deploy
 
-# Ship the backend when CI goes green on main (docs/DEPLOYMENT_PLAN.md P0-9,
-# §8). Triggered by the CI workflow's completion — not a bare push — so a red
-# suite never reaches the VM. Order matters (audit H7): build the new image,
-# run migrations as a one-shot container against the live database, and only
-# then swap containers — a failed migration fails the step while the previous
-# container keeps serving. The VM checks out the exact SHA CI verified, so
-# racing pushes cannot deploy an unreviewed commit (audit H14). The frontend
-# deploys itself through Vercel on the same push.
+# Trigger Render backend deployment only after CI succeeds on main
+# (docs/DEPLOYMENT_PLAN.md P0-9, §8). Render Free builds backend/Dockerfile,
+# runs `alembic upgrade head`, runs idempotent admin bootstrap if env vars
+# are present, and swaps traffic only when `/healthz` answers 200. The
+# frontend deploys automatically via Vercel on push to main.
 #
-# No workflow_dispatch: a manual run would bypass CI's verdict. To redeploy,
-# re-run the completed CI-triggered run instead.
+# Optional secret: RENDER_DEPLOY_HOOK_URL (if Render auto-deploy on push is
+# off and you want CI-gated deploys instead). When unset, the job logs a clean
+# no-op so branch pushes never fail.
 
 on:
   workflow_run:
@@ -20,7 +18,6 @@ on:
 
 concurrency:
   group: deploy-production
-  # Never interrupt a half-finished deploy.
   cancel-in-progress: false
 
 permissions:
@@ -28,39 +25,19 @@ permissions:
 
 jobs:
   backend:
-    name: deploy backend → Oracle VM
+    name: deploy backend → Render
     runs-on: ubuntu-latest
-    # workflow_run fires on failed CI too — only a green suite deploys.
     if: github.event.workflow_run.conclusion == 'success'
 
     steps:
-      - name: Check out the commit CI just verified
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-
-      - name: Deploy over SSH (build → migrate → swap the verified SHA)
+      - name: Trigger Render Deploy Hook (when configured)
         env:
-          VM_HOST: ${{ secrets.VM_HOST }}
-          VM_USER: ${{ secrets.VM_USER }}
-          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           set -euo pipefail
-          # Secrets are added in plan Phase 4; until then this is a no-op so
-          # main keeps deploying the frontend while the VM is being provisioned.
-          if [ -z "${VM_HOST:-}" ] || [ -z "${VM_SSH_KEY:-}" ]; then
-            echo "VM deploy secrets not configured yet — skipping backend deploy." >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${RENDER_DEPLOY_HOOK_URL:-}" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL not configured — skipping webhook (Render auto-deploy on main handles deploys)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          mkdir -p ~/.ssh
-          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
-          # checkout -B pins local main to the CI-verified SHA (detached or
-          # stale local state cannot drift the deploy). Migrations run in a
-          # one-shot container BEFORE the swap; --wait fails the step if the
-          # new container never goes healthy instead of leaving it crash-looping.
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            "${VM_USER:-ubuntu}@${VM_HOST}" \
-            "set -eu; cd /opt/metalpro; git fetch origin; git checkout -B main ${HEAD_SHA}; docker compose -f deploy/docker-compose.yml build; docker compose -f deploy/docker-compose.yml run --rm app alembic upgrade head; docker compose -f deploy/docker-compose.yml up -d --remove-orphans --wait --wait-timeout 300"
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Triggered Render production deploy cleanly." >> "$GITHUB_STEP_SUMMARY"

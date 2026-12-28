@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from 'react'
 import { useGetMediaApiV1MediaMediaIdGet } from '../../shared/api/generated/endpoints'
+import { apiUrl } from '../../shared/lib/api'
 
 export function MediaThumb({
   mediaId,
@@ -28,7 +29,8 @@ export function MediaThumb({
       enabled: Boolean(mediaId) && !knownUrl,
     },
   })
-  const url = knownUrl || (res?.status === 200 ? res.data.url : undefined)
+  const rawUrl = knownUrl || (res?.status === 200 ? res.data.url : undefined)
+  const url = rawUrl ? apiUrl(rawUrl) : undefined
   if (!url) {
     return <>{fallback ?? <span className="text-[8pt] text-[#6D6E71]">…</span>}</>
   }

@@ -345,7 +345,8 @@ def parse_workbook(data: bytes) -> ParsedQuotation:
     # total is VAT-inclusive (Σ × 1.12); older working files store the net Σ.
     cached_total = _money(ws.cell(row=total_row, column=6).value, out.total_cell)
     computed = sum(
-        (i.qty * i.unit_price).quantize(MONEY, rounding=ROUND_HALF_UP) for i in out.items
+        ((i.qty * i.unit_price).quantize(MONEY, rounding=ROUND_HALF_UP) for i in out.items),
+        Decimal("0"),
     ).quantize(MONEY, rounding=ROUND_HALF_UP)
     vat_inclusive = (computed * (Decimal("1") + VAT_RATE)).quantize(
         MONEY, rounding=ROUND_HALF_UP

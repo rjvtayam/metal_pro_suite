@@ -92,6 +92,8 @@ async def get_settings_out(session: AsyncSession) -> SmtpSettingsOut:
         frontend_base_url=cfg.frontend_base_url,
         source="database" if row is not None else "env",
         updated_at=row.updated_at if row is not None else None,
+        resend_configured=bool(settings.resend_api_key.strip()),
+        email_from=(settings.email_from or cfg.from_email).strip(),
     )
 
 
@@ -118,7 +120,9 @@ async def upsert_settings(
     row.from_email = str(payload.from_email).strip().lower()
     row.from_name = payload.from_name.strip()
     row.frontend_base_url = payload.frontend_base_url.strip().rstrip("/")
-    resolved_actor = actor_id if (actor_id and await session.get(User, actor_id)) else None
+    resolved_actor: UUID | None = None
+    if actor_id is not None and await session.get(User, actor_id) is not None:
+        resolved_actor = actor_id
     row.updated_by = resolved_actor
 
     if "password" in payload.model_fields_set and payload.password is not None:
@@ -148,6 +152,11 @@ async def upsert_settings(
 
 
 async def send_test_email(session: AsyncSession, *, recipient: str) -> SendTestEmailOut:
+    if settings.resend_api_key.strip():
+        from app.modules.mail_settings.resend import send_resend_test
+
+        return await send_resend_test(session, recipient=recipient)
+
     cfg = await resolve_mail_config(session)
     if not cfg.enabled or not cfg.host:
         return SendTestEmailOut(

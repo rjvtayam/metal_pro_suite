@@ -10,4 +10,5 @@ export interface NotificationListOut {
   items: NotificationItemOut[];
   unread_count: number;
   urgent_count: number;
+  total_count?: number;
 }

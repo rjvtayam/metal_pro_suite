@@ -251,6 +251,7 @@ async def list_notifications(
         items=filtered[:limit],
         unread_count=unread_count,
         urgent_count=urgent_count,
+        total_count=len(all_items),
     )
 
 

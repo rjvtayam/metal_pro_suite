@@ -1,7 +1,7 @@
 export const COMPANY_PROFILE_INFO = {
   legalName: 'Metal-Pro Industrial Products and Services',
   shortName: 'METAL-PRO',
-  tagline: 'Industrial Products & Services',
+  tagline: 'Industrial Fabrication & Site Engineering',
   generalManager: 'Elmer E. Donato',
   managerTitle: 'General Manager',
   operationsAddress:
@@ -9,17 +9,25 @@ export const COMPANY_PROFILE_INFO = {
   registeredAddress:
     'Block 35, Lot 16, Seattle St., Calamba Hills, Bo. Barandal, Calamba City, Laguna 4027',
   plusCode: '644C+6V Calamba, Laguna',
+  lat: 14.205563,
+  lng: 121.122187,
   phoneDisplay: '(049) 566-5506',
-  phoneRaw: '(049566) 5506',
   phoneHref: 'tel:+63495665506',
   emailDisplay: 'admin@metalpro-industrial.com',
   emailHref: 'mailto:admin@metalpro-industrial.com',
   websiteDisplay: 'metalpro-industrial.com',
   operatingHours: 'Monday – Saturday · 08:00 AM – 05:00 PM PHT',
   coverageZones: [
-    'Calamba & Laguna Industrial Parks',
-    'CALABARZON Manufacturing Corridor',
+    'Calamba & Cabuyao Industrial Parks',
+    'Santa Rosa, Binan & Laguna Technopark',
+    'Batangas & Sto. Tomas Industrial Corridor',
     'Metro Manila & NCR Commercial Sites',
+  ],
+  vendorHighlights: [
+    'VAT-Registered Billing & Itemized Quotations',
+    'On-Site Technical Survey & Load Detailing',
+    'Industrial Park HSE & Hot-Work Readiness',
+    'Before/After Photo Closeout & Signed Warranty',
   ],
 } as const
 
@@ -38,17 +46,21 @@ export const CAPABILITY_PILLARS: CapabilityPillar[] = [
   {
     id: 'structural-steel',
     code: '01 · STRUCTURAL',
-    tag: 'FABRICATION',
+    tag: 'HEAVY STEEL',
     title: 'Structural Steel Fabrication',
     summary:
-      'Shop-fabricated primary and secondary steel framing engineered for dimensional fit-up, weld integrity, and rapid field erection.',
-    materials: ['Wide-Flange & Channel Sections', 'Structural Tubulars & Angles', 'Anchor & Base Plates'],
-    deliverables: [
-      'Canopies, loading bay overhangs & warehouse trusses',
-      'Mezzanine decks, industrial platforms & catwalks',
-      'Pipe racks, equipment skids & heavy support frames',
+      'Shop-fabricated primary and secondary steel framing built for dimensional accuracy, structural weld integrity, and rapid field erection.',
+    materials: [
+      'Wide-Flange Beams & C-Channels',
+      'Structural Tubulars, Plates & Angles',
+      'Base Plates, Gussets & Anchor Bolts',
     ],
-    applications: 'Manufacturing facilities, logistics hubs & commercial complexes',
+    deliverables: [
+      'Loading bay canopies, roof trusses & warehouse extensions',
+      'Mezzanine floor decks, access stairs & inspection catwalks',
+      'Overhead pipe racks, equipment skids & heavy machine bases',
+    ],
+    applications: 'Manufacturing facilities, logistics hubs, cold-chain bays & commercial structures',
   },
   {
     id: 'stainless-metalwork',
@@ -56,14 +68,18 @@ export const CAPABILITY_PILLARS: CapabilityPillar[] = [
     tag: 'CUSTOM METAL',
     title: 'SS304 Custom Metalwork',
     summary:
-      'Hygienic and corrosion-resistant stainless steel fabrication tailored for cleanrooms, production lines, and demanding industrial floors.',
-    materials: ['SS304 Sheet & Plate', 'Sanitary Grade Tubing', 'Brushed & Satin Finishes'],
-    deliverables: [
-      'Cleanroom worktables, pass-throughs & utility enclosures',
-      'Machine safety guards, hoppers, chutes & industrial louvers',
-      'Custom stainless trolleys, drainage grates & curbing',
+      'Hygienic, corrosion-resistant stainless steel fabrication custom-fitted for cleanrooms, production lines, and heavy washdown environments.',
+    materials: [
+      'Food & Cleanroom Grade SS304 Sheet & Plate',
+      'Sanitary Seamless & Welded SS Tubing',
+      'Hairline, Satin & Pickled-Passivated Finishes',
     ],
-    applications: 'Food & beverage lines, electronics plants & laboratory zones',
+    deliverables: [
+      'Cleanroom worktables, pass-through cabinets & utility sinks',
+      'Conveyor safety guards, hoppers, chutes & factory louvers',
+      'Custom stainless carts, floor drainage grates & wall curbing',
+    ],
+    applications: 'Food & beverage processing, semiconductor plants, pharma & laboratory zones',
   },
   {
     id: 'protective-coatings',
@@ -71,14 +87,18 @@ export const CAPABILITY_PILLARS: CapabilityPillar[] = [
     tag: 'COATINGS',
     title: 'Protective Coating Systems',
     summary:
-      'Multi-coat surface preparation and industrial finish application designed to extend asset service life in humid and high-wear environments.',
-    materials: ['Zinc-Rich / Red Oxide Primers', 'Industrial Epoxy Systems', 'Polyurethane Topcoats'],
-    deliverables: [
-      'Controlled surface cleaning, degreasing & mill-scale prep',
-      'Multi-layer shop primer and intermediate barrier builds',
-      'Color-matched protective topcoats & field touch-up kits',
+      'Controlled surface cleaning, primer adhesion, and multi-coat industrial finishing systems engineered to resist humid weather and plant abrasion.',
+    materials: [
+      'Red Oxide & Zinc-Rich Anti-Corrosion Primers',
+      'High-Build Industrial Epoxy Intermediates',
+      'UV-Stable Polyurethane & Enamel Topcoats',
     ],
-    applications: 'Exterior canopies, structural frames & chemical-adjacent walkways',
+    deliverables: [
+      'Degreasing, mill-scale removal & mechanical surface prep',
+      'Multi-pass shop prime and barrier coat application',
+      'Color-coded plant safety finishes & field weld touch-up',
+    ],
+    applications: 'Exterior canopies, structural trusses, chemical-adjacent walkways & steel doors',
   },
   {
     id: 'site-erection',
@@ -86,16 +106,130 @@ export const CAPABILITY_PILLARS: CapabilityPillar[] = [
     tag: 'ERECTION',
     title: 'Site Delivery & Erection',
     summary:
-      'Coordinated mobilization, rigging, alignment, and on-site installation executed by experienced crews from Calamba across NCR.',
-    materials: ['Certified Rigging Gear', 'Chemical & Mechanical Anchors', 'Field Torque & Leveling'],
-    deliverables: [
-      'Scheduled shop-to-site transport & sequencing',
-      'Anchored base setting, bolting, field welding & plumbing',
-      'Before/after photographic documentation & punch-list sign-off',
+      'Coordinated transport, rigging, anchoring, plumbing, and field welding executed cleanly inside active industrial estates from Laguna to NCR.',
+    materials: [
+      'Engineered Chemical & Expansion Anchors',
+      'High-Strength Structural Bolting',
+      'Dedicated Field Welding & Alignment Rigging',
     ],
-    applications: 'Active plant retrofits, shutdown turnarounds & new builds',
+    deliverables: [
+      'Sequenced shop-to-site fabrication delivery',
+      'Anchored column setting, bolting, torque checks & plumbing',
+      'Work-zone containment, housekeeping & final punch-list closure',
+    ],
+    applications: 'Operating factory retrofits, shutdown turnarounds & greenfield bay builds',
   },
 ]
+
+export interface FabricatedWorkExample {
+  id: 'canopy' | 'mezzanine' | 'ss304' | 'racks'
+  code: string
+  category: string
+  title: string
+  specSummary: string
+  specs: Array<{ label: string; value: string }>
+}
+
+export const FABRICATED_WORKS: FabricatedWorkExample[] = [
+  {
+    id: 'canopy',
+    code: 'WORK · 01',
+    category: 'Structural Steel',
+    title: 'Loading Bay Canopies & Roof Trusses',
+    specSummary:
+      'Cantilevered or column-supported warehouse dock shelters protecting goods handling from rain and solar heat.',
+    specs: [
+      { label: 'Frame', value: 'Wide-Flange / Tubular Truss' },
+      { label: 'Finish', value: 'Epoxy Primer + Polyurethane' },
+      { label: 'Install', value: 'Chemical-Anchored Base Plates' },
+    ],
+  },
+  {
+    id: 'mezzanine',
+    code: 'WORK · 02',
+    category: 'Plant Expansion',
+    title: 'Steel Mezzanines, Stairs & Catwalks',
+    specSummary:
+      'Heavy-duty intermediate storage decks, elevated maintenance catwalks, caged ladders, and safety handrails.',
+    specs: [
+      { label: 'Decking', value: 'Checkered Plate / Grating' },
+      { label: 'Safety', value: 'Toe-Boards & Dual Rails' },
+      { label: 'Joinery', value: 'Shop-Welded + Bolted Splices' },
+    ],
+  },
+  {
+    id: 'ss304',
+    code: 'WORK · 03',
+    category: 'Cleanroom & Process',
+    title: 'SS304 Plant Tables, Hoppers & Guards',
+    specSummary:
+      'Precision TIG-welded stainless fixtures with smooth sanitary bends designed for strict production floor hygiene.',
+    specs: [
+      { label: 'Alloy', value: '304 Stainless Steel' },
+      { label: 'Weld', value: 'Continuous TIG & Ground Smooth' },
+      { label: 'Use', value: 'Washdown & Cleanroom Lines' },
+    ],
+  },
+  {
+    id: 'racks',
+    code: 'WORK · 04',
+    category: 'Utility & Protection',
+    title: 'Pipe Racks, Bollards & Machine Guards',
+    specSummary:
+      'Overhead process piping supports, forklift impact barriers, and custom perimeter enclosures for critical equipment.',
+    specs: [
+      { label: 'Support', value: 'Channel & Angle Bracing' },
+      { label: 'Color', value: 'Safety Yellow / Custom Spec' },
+      { label: 'Field Fit', value: 'Survey-Matched Clearances' },
+    ],
+  },
+]
+
+export const SHOP_CAPABILITIES = [
+  {
+    code: 'SHOP · 01',
+    title: 'Layout, Shearing & Cut Prep',
+    detail:
+      'Shop-floor templating, angle-accurate steel section cutting, drilling, and edge beveling prior to sub-assembly.',
+  },
+  {
+    code: 'SHOP · 02',
+    title: 'Structural & Stainless Welding',
+    detail:
+      'Skilled SMAW, MIG, and precision TIG fabrication matched to carbon steel beams or light-gauge SS304 sheet.',
+  },
+  {
+    code: 'SHOP · 03',
+    title: 'Pre-Dispatch Trial Fit-Up',
+    detail:
+      'Critical assemblies and bolt-up splices are square-checked at Barandal before leaving the shop floor.',
+  },
+  {
+    code: 'SHOP · 04',
+    title: 'Dedicated Surface & Coating Bay',
+    detail:
+      'Controlled surface prep, primer sealing, and topcoat curing under roof so coatings arrive cured and clean.',
+  },
+] as const
+
+export const QA_HSE_STANDARDS = [
+  {
+    label: 'Material Spec Verification',
+    text: 'Steel sections, plate thicknesses, SS304 sheets, and hardware grades checked against quoted project takeoffs before cutting.',
+  },
+  {
+    label: 'Dimensional & Weld Inspection',
+    text: 'Joint alignment, plumb/level tolerances, bolt hole spacing, and visual weld continuity verified prior to priming.',
+  },
+  {
+    label: 'Industrial Park HSE Compliance',
+    text: 'Crews mobilize with complete PPE, hot-work fire blankets/extinguishers, rigging checks, and daily toolbox briefings.',
+  },
+  {
+    label: 'Photo-Verified Handover & Warranty',
+    text: 'Before-and-after site completion documentation and formal Work Acceptance & Warranty sign-off accompany every closeout.',
+  },
+] as const
 
 export interface IndustrySector {
   code: string
@@ -126,48 +260,48 @@ export const INDUSTRY_SECTORS: IndustrySector[] = [
   },
 ]
 
-export interface GovernanceStep {
+export interface ExecutionPhase {
   step: string
-  docRef: string
+  phaseTag: string
   title: string
   detail: string
 }
 
-export const GOVERNANCE_WORKFLOW: GovernanceStep[] = [
+export const EXECUTION_PHASES: ExecutionPhase[] = [
   {
     step: '01',
-    docRef: 'PRJ · SITE BRIEF',
-    title: 'Technical Inspection & Scope Capture',
+    phaseTag: 'SITE SURVEY',
+    title: 'On-Site Measurement & Assessment',
     detail:
-      'Site dimensions, field constraints, and operational safety requirements are documented into an anchored project record.',
+      'Field engineers inspect structural tie-ins, clearances, floor anchor zones, and plant access rules.',
   },
   {
     step: '02',
-    docRef: 'QT · 12% VAT LEDGER',
-    title: 'Itemized Quotation & Baseline Lock',
+    phaseTag: 'PROPOSAL',
+    title: 'Material Takeoff & Quotation',
     detail:
-      'Line-by-line quantities, units, lead times, and VAT-transparent pricing are issued cleanly and frozen upon client approval.',
+      'Itemized bill of quantities, steel/SS304 specs, coating scope, lead time, and transparent 12% VAT pricing.',
   },
   {
     step: '03',
-    docRef: 'BOM · REVISION CONTROL',
-    title: 'Engineered Bill of Materials',
+    phaseTag: 'SHOP FLOOR',
+    title: 'Fabrication & Trial Fit-Up',
     detail:
-      'Estimating and fabrication BOMs keep shop cuts, hardware grades, and coating schedules aligned with the approved scope.',
+      'Controlled cutting, forming, structural/TIG welding, grinding, and squareness inspection at our Barandal shop.',
   },
   {
     step: '04',
-    docRef: 'COC · BEFORE / AFTER',
-    title: 'Fabrication, Erection & Photo-Verified COC',
+    phaseTag: 'FINISHING',
+    title: 'Surface Prep & Industrial Coating',
     detail:
-      'Shop fabrication, protective finishing, and site installation conclude with a multi-page Certificate of Completion carrying before/after photo proof.',
+      'Cleaning, degreasing, anti-corrosion primer, and epoxy/polyurethane topcoat curing before dispatch.',
   },
   {
     step: '05',
-    docRef: 'WAC · AR TRANSPARENCY',
-    title: 'Warranty Acceptance & Milestone Billing',
+    phaseTag: 'HANDOVER',
+    title: 'Delivery, Erection & Warranty',
     detail:
-      'Formal Work Acceptance & Warranty sign-off paired with line-matched downpayment, progress, and retention billing statements.',
+      'Rigging, bolted/anchored erection, site cleanup, before/after photo completion packet & warranty sign-off.',
   },
 ]
 
@@ -175,21 +309,21 @@ export const CORE_PILLARS = [
   {
     tag: '01 · PRECISION',
     title: 'Shop-to-Site Accuracy',
-    copy: 'Every assembly is detailed and fabricated to fit clean on first arrival, minimizing plant downtime during installation.',
+    copy: 'Assemblies are detailed and trial-fitted in Barandal so field crews bolt up fast with minimal plant disruption.',
   },
   {
-    tag: '02 · TRACEABILITY',
-    title: 'Verifiable Documentation',
-    copy: 'Clients receive numbered quotations, itemized BOM controls, before/after site photos, and signed warranty certificates.',
+    tag: '02 · WORKMANSHIP',
+    title: 'Carbon Steel & SS304 Craft',
+    copy: 'From heavy wide-flange structural bays to cleanroom stainless fixtures, welds and finishes match industrial specs.',
   },
   {
-    tag: '03 · ACCOUNTABILITY',
-    title: 'Direct Principal Oversight',
-    copy: 'Projects are supervised from estimation through handover under General Manager Elmer E. Donato in Calamba, Laguna.',
+    tag: '03 · SITE SAFETY',
+    title: 'Industrial Park Disciplined Crews',
+    copy: 'Mobilization teams follow strict plant HSE protocols: hot-work safety, certified rigging, and clean work zones.',
   },
   {
-    tag: '04 · TRANSPARENCY',
-    title: 'Exact-Decimal Financial Clarity',
-    copy: 'Line-matched accomplishment billing and retention tracking keep client procurement and finance aligned at every milestone.',
+    tag: '04 · ACCOUNTABILITY',
+    title: 'Principal-Led Closeout',
+    copy: 'Supervised directly under General Manager Elmer E. Donato through inspection, accomplishment billing, and warranty.',
   },
 ] as const

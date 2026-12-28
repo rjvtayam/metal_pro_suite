@@ -45,6 +45,7 @@ from app.shared.mail import (
     build_password_changed_message,
     build_password_reset_message,
     build_welcome_onboarding_message,
+    mail_ready,
     safe_dispatch_email,
 )
 from app.shared.storage_models import Media, MediaKind
@@ -142,11 +143,11 @@ async def authenticate(
     stmt = select(User).where(User.email == email.lower().strip())
     user = (await session.execute(stmt)).scalar_one_or_none()
 
+    if user is None:
+        raise PermissionDeniedError("Invalid email or password.")
     # argon2id is deliberately expensive (~100 ms); run it off the event loop
     # so one login cannot stall every other in-flight request.
-    valid = user is not None and await asyncio.to_thread(
-        verify_password, password, user.password_hash
-    )
+    valid = await asyncio.to_thread(verify_password, password, user.password_hash)
     if not valid:
         raise PermissionDeniedError("Invalid email or password.")
     if user.service_ended_at is not None:
@@ -262,7 +263,7 @@ async def schedule_welcome_email(
     session: AsyncSession, user: User, background_tasks: BackgroundTasks
 ) -> bool:
     cfg = await mail_settings_service.resolve_mail_config(session)
-    if not cfg.enabled or not cfg.host:
+    if not mail_ready(cfg):
         return False
     token = create_password_reset_token(user_id=user.id, password_hash=user.password_hash)
     setup_url = _reset_url(cfg.frontend_base_url, token)
@@ -295,7 +296,7 @@ async def schedule_password_changed_email(
     background_tasks: BackgroundTasks,
 ) -> bool:
     cfg = await mail_settings_service.resolve_mail_config(session)
-    if not cfg.enabled or not cfg.host:
+    if not mail_ready(cfg):
         return False
     subject, text_body, html_body = build_password_changed_message(
         full_name=user.full_name,
@@ -573,7 +574,9 @@ async def end_service(
     user.is_active = False
     user.service_ended_at = ended_at
     user.service_end_reason = cleaned_reason
-    resolved_actor = actor_id if (actor_id and await session.get(User, actor_id)) else None
+    resolved_actor: UUID | None = None
+    if actor_id is not None and await session.get(User, actor_id) is not None:
+        resolved_actor = actor_id
     user.ended_by = resolved_actor
 
     await audit.record(
@@ -695,11 +698,11 @@ async def request_password_reset(
             entity="user",
             entity_id=user.id,
             ip=ip,
-            diff={"email": user.email, "smtp_enabled": cfg.enabled},
+            diff={"email": user.email, "smtp_enabled": mail_ready(cfg)},
         )
         queue_event(session, entity="user", action="password_reset_requested", entity_id=user.id)
         await session.flush()
-        if cfg.enabled and cfg.host and background_tasks is not None:
+        if mail_ready(cfg) and background_tasks is not None:
             reset_url = _reset_url(cfg.frontend_base_url, token)
             subject, text_body, html_body = build_password_reset_message(
                 cfg,
@@ -723,7 +726,7 @@ async def request_password_reset(
                 token,
             )
 
-    if cfg.enabled and cfg.host:
+    if mail_ready(cfg):
         return (
             "If an active account matches that email, a password reset link has been sent to "
             "the inbox."
@@ -796,9 +799,9 @@ async def create_admin_reset_token_and_email(
     email_sent = False
     if send_email:
         cfg = await mail_settings_service.resolve_mail_config(session)
-        if not cfg.enabled or not cfg.host:
+        if not mail_ready(cfg):
             raise ConflictError(
-                "Configure and enable SMTP in Settings before emailing reset links."
+                "Configure Resend API or enable SMTP in Settings before emailing reset links."
             )
         if background_tasks is not None:
             reset_url = _reset_url(cfg.frontend_base_url, token)
@@ -844,8 +847,10 @@ async def resend_welcome_email(
     if not user.is_active or user.service_ended_at is not None:
         raise ConflictError("Only active accounts can receive a welcome onboarding email.")
     cfg = await mail_settings_service.resolve_mail_config(session)
-    if not cfg.enabled or not cfg.host:
-        raise ConflictError("Configure and enable SMTP in Settings before sending welcome emails.")
+    if not mail_ready(cfg):
+        raise ConflictError(
+            "Configure Resend API or enable SMTP in Settings before sending welcome emails."
+        )
 
     sent = False
     if background_tasks is not None:

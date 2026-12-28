@@ -203,6 +203,8 @@ CHROMIUM_ARGS = [
     "--disable-dev-shm-usage",
     "--no-sandbox",
     "--disable-gpu",
+    "--disable-extensions",
+    "--no-zygote",
 ]
 
 
@@ -266,26 +268,32 @@ async def close_browser() -> None:
 
 
 async def render_pdf(template_name: str, context: dict) -> bytes:
-    """Render a server-side HTML template to PDF bytes (warm browser)."""
+    """Render a server-side HTML template to PDF bytes (warm or ephemeral browser)."""
+    from app.core.config import settings
+
     html = _render(template_name, context)
     last_error: Exception | None = None
-    # One retry: a browser that died between renders relaunches on the next try
-    # instead of surfacing a 500 to the user.
-    for _attempt in range(2):
-        browser = await _get_browser()
-        page = await browser.new_page()
-        try:
-            await page.set_content(html, wait_until="load")
-            return await page.pdf(
-                print_background=True,
-                prefer_css_page_size=True,
-            )
-        except Exception as exc:  # transient failure — retried once, then raised
-            last_error = exc
-        finally:
-            with suppress(Exception):
-                await page.close()
-    raise last_error  # type: ignore[misc]
+    try:
+        # One retry: a browser that died between renders relaunches on the next try
+        # instead of surfacing a 500 to the user.
+        for _attempt in range(2):
+            browser = await _get_browser()
+            page = await browser.new_page()
+            try:
+                await page.set_content(html, wait_until="load")
+                return await page.pdf(
+                    print_background=True,
+                    prefer_css_page_size=True,
+                )
+            except Exception as exc:  # transient failure — retried once, then raised
+                last_error = exc
+            finally:
+                with suppress(Exception):
+                    await page.close()
+        raise last_error  # type: ignore[misc]
+    finally:
+        if not settings.pdf_keep_browser_warm:
+            await close_browser()
 
 
 def is_landscape(template_name: str) -> bool:

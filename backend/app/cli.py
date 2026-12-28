@@ -85,10 +85,19 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--email", default=os.environ.get("BOOTSTRAP_ADMIN_EMAIL"))
     admin.add_argument("--full-name", default="Administrator")
     admin.add_argument("--password", default=None)
+    admin.add_argument(
+        "--if-env",
+        action="store_true",
+        help="exit 0 quietly when BOOTSTRAP_ADMIN_EMAIL/PASSWORD are unset (container entrypoint)",
+    )
 
     args = parser.parse_args(argv)
 
     if args.command == "create-admin":
+        if args.if_env and (
+            not args.email or not (args.password or os.environ.get("BOOTSTRAP_ADMIN_PASSWORD"))
+        ):
+            return 0
         if not args.email or "@" not in args.email:
             print(
                 "error: provide --email or set BOOTSTRAP_ADMIN_EMAIL",

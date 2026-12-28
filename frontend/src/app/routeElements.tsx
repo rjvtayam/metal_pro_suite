@@ -1,9 +1,15 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 
+const LandingPage = lazy(() =>
+  import('../features/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+)
 const CompanyProfilePage = lazy(() =>
   import('../features/company/CompanyProfilePage').then((m) => ({
     default: m.CompanyProfilePage,
   })),
+)
+const LoginPage = lazy(() =>
+  import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 )
 const DashboardPage = lazy(() =>
   import('../features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -85,10 +91,24 @@ function PublicFallback() {
   return <div className="min-h-screen bg-[#0c0e13]" aria-hidden="true" />
 }
 
+export function LandingRoute() {
+  return (
+    <Suspense fallback={<PublicFallback />}>
+      <LandingPage />
+    </Suspense>
+  )
+}
 export function CompanyProfileRoute() {
   return (
     <Suspense fallback={<PublicFallback />}>
       <CompanyProfilePage />
+    </Suspense>
+  )
+}
+export function LoginRoute() {
+  return (
+    <Suspense fallback={<PublicFallback />}>
+      <LoginPage />
     </Suspense>
   )
 }

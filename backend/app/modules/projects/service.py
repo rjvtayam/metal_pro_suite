@@ -7,8 +7,10 @@ Cross-module reads go through summary functions here or a dedicated aggregator.
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any, cast
 
 from sqlalchemy import case, func, or_, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError, UnprocessableError
@@ -261,7 +263,7 @@ async def update_project(
 
     if changed:
         # UUID values are stringified so the JSONB diff always serializes
-        diff = {"project_code": project.project_code}
+        diff: dict[str, Any] = {"project_code": project.project_code}
         diff.update(
             {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in changed.items()}
         )
@@ -542,13 +544,14 @@ async def soft_delete_project(
     )
 
     cascade = 0
-    for model in _PROJECT_CHILD_MODELS:
+    child_model: Any
+    for child_model in _PROJECT_CHILD_MODELS:
         result = await session.execute(
-            update(model)
-            .where(model.project_id == project.id, model.deleted_at.is_(None))
+            update(child_model)
+            .where(child_model.project_id == project.id, child_model.deleted_at.is_(None))
             .values(deleted_at=stamp)
         )
-        cascade += int(result.rowcount or 0)
+        cascade += int(cast(CursorResult[Any], result).rowcount or 0)
     if cascade:
         await audit.record(
             session,
@@ -581,13 +584,14 @@ async def restore_project(
     )
 
     restored = 0
-    for model in _PROJECT_CHILD_MODELS:
+    child_model: Any
+    for child_model in _PROJECT_CHILD_MODELS:
         result = await session.execute(
-            update(model)
-            .where(model.project_id == project.id, model.deleted_at == stamp)
+            update(child_model)
+            .where(child_model.project_id == project.id, child_model.deleted_at == stamp)
             .values(deleted_at=None)
         )
-        restored += int(result.rowcount or 0)
+        restored += int(cast(CursorResult[Any], result).rowcount or 0)
     if restored:
         await audit.record(
             session,

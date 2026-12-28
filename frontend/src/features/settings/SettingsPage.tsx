@@ -7,6 +7,7 @@ import {
   useEndMyServiceApiV1AuthMeEndServicePost,
   useGetMailSettingsApiV1AdminMailSettingsGet,
   useTestMailSettingsApiV1AdminMailSettingsTestPost,
+  useTestResendTransportApiV1AdminMailSettingsTestResendPost,
   useUpdateMailSettingsApiV1AdminMailSettingsPut,
   useUpdateMeApiV1AuthMePatch,
   useUploadMyAvatarApiV1AuthMeAvatarPost,
@@ -959,6 +960,20 @@ function MailSettingsForm({
     },
   })
 
+  const resendTestMutation = useTestResendTransportApiV1AdminMailSettingsTestResendPost({
+    mutation: {
+      onSuccess: (r) => {
+        if (r.status === 200) setTestResult(r.data)
+      },
+      onError: (err) => {
+        setTestResult({
+          ok: false,
+          message: err instanceof ApiError ? err.message : 'Failed to send Resend test email.',
+        })
+      },
+    },
+  })
+
   function applyPreset(presetHost: string, presetPort: number, presetSec: SmtpSecurity) {
     setHost(presetHost)
     setPort(String(presetPort))
@@ -996,14 +1011,26 @@ function MailSettingsForm({
       <div className="tech-card rounded-xl border border-line/60 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,15,20,0.06)] sm:rounded-2xl sm:p-5">
         <PanelHead
           icon={ICON_MAIL}
-          title="Outbound SMTP Email Delivery"
-          subtitle="Send password reset links, welcome onboarding links, and security alerts to real inboxes"
+          title="Outbound Email Delivery"
+          subtitle="Send password reset links, welcome onboarding links, and security alerts via Resend API or SMTP"
           right={
-            <Badge tone={initial.enabled ? 'green' : 'grey'}>
-              {initial.enabled ? 'SMTP Active' : 'Disabled'}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {initial.resend_configured && <Badge tone="green">Resend API Active</Badge>}
+              <Badge tone={initial.enabled ? 'green' : 'grey'}>
+                {initial.enabled ? 'SMTP Active' : 'SMTP Off'}
+              </Badge>
+            </div>
           }
         />
+
+        {initial.resend_configured && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-900">
+            <strong>Resend HTTP API is active</strong> (sender:{' '}
+            <span className="font-mono">{initial.email_from || initial.from_email}</span>). All
+            welcome onboarding links, password resets, and security alerts send automatically over
+            port 443 — compatible with Render Free where outbound SMTP ports are blocked.
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5 text-xs">
           <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-steel">
@@ -1162,16 +1189,21 @@ function MailSettingsForm({
         <PanelHead
           icon={ICON_MAIL}
           title="Verify Live Email Delivery"
-          subtitle="Send a test email using the saved SMTP settings above before onboarding staff"
+          subtitle="Test Resend HTTP API (recommended for Render Free) or saved SMTP settings before onboarding staff"
         />
 
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault()
             setTestResult(null)
-            testMutation.mutate({ data: { recipient: testRecipient.trim() } })
+            const target = testRecipient.trim()
+            if (initial.resend_configured) {
+              resendTestMutation.mutate({ data: { recipient: target } })
+            } else {
+              testMutation.mutate({ data: { recipient: target } })
+            }
           }}
-          className="mt-4 flex max-w-xl flex-wrap items-end gap-3"
+          className="mt-4 flex max-w-2xl flex-wrap items-end gap-3"
         >
           <div className="min-w-[240px] flex-1">
             <Field label="Test recipient inbox" required>
@@ -1185,9 +1217,30 @@ function MailSettingsForm({
               />
             </Field>
           </div>
-          <Button type="submit" variant="secondary" disabled={testMutation.isPending}>
-            {testMutation.isPending ? 'Sending test…' : 'Send test email'}
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={testMutation.isPending || resendTestMutation.isPending}
+          >
+            {testMutation.isPending || resendTestMutation.isPending
+              ? 'Sending test…'
+              : initial.resend_configured
+                ? 'Send Resend test'
+                : 'Send SMTP test'}
           </Button>
+          {initial.resend_configured && initial.enabled && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={testMutation.isPending || resendTestMutation.isPending}
+              onClick={() => {
+                setTestResult(null)
+                testMutation.mutate({ data: { recipient: testRecipient.trim() } })
+              }}
+            >
+              Send SMTP test
+            </Button>
+          )}
         </form>
 
         {testResult && (

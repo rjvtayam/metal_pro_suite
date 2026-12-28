@@ -54,4 +54,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # container start, so the previous container keeps serving. --proxy-headers +
 # --forwarded-allow-ips make uvicorn trust Caddy's X-Forwarded-* (the app's
 # own client-IP logic reads them too, deps.py P0-4).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.cli create-admin --if-env && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

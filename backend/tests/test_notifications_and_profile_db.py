@@ -274,7 +274,7 @@ async def test_notifications_check_all_batch_read_and_per_user_delete(db_session
     ack_read_clear = await notif_service.dismiss_all(
         db_session, user_id=viewer.id, role=UserRole.FABRICATOR, read_only=True
     )
-    assert ack_read_clear.total_count == len(viewer_initial.items) - 1
+    assert ack_read_clear.total_count == viewer_initial.total_count - 1
 
     # 3. Deleting the second key clears it from the viewer feed only;
     #    AuditLog rows and the admin feed stay untouched.
@@ -284,7 +284,7 @@ async def test_notifications_check_all_batch_read_and_per_user_delete(db_session
         role=UserRole.FABRICATOR,
         notification_keys=[target_keys[1]],
     )
-    assert ack_single_del.total_count == len(viewer_initial.items) - 2
+    assert ack_single_del.total_count == viewer_initial.total_count - 2
 
     admin_feed = await notif_service.list_notifications(
         db_session, user_id=admin_actor.id, role=UserRole.ADMIN, limit=50

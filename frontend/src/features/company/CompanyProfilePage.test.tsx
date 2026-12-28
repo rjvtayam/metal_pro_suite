@@ -51,21 +51,29 @@ function renderProfile() {
 }
 
 describe('CompanyProfilePage', () => {
-  it('renders official Metal-Pro corporate credentials and switches trade capability tabs', async () => {
+  it('renders fabrication contractor sections, workshop QA/HSE, and switches capability tabs', async () => {
     const user = userEvent.setup()
     renderProfile()
 
     expect(
-      screen.getByRole('heading', { name: /Precision Steel Fabrication & Industrial Contracting/i }),
+      screen.getByRole('heading', {
+        name: /Industrial Steel Fabrication, Custom SS304 & Site Erection/i,
+      }),
     ).toBeInTheDocument()
     expect(screen.getAllByText(/Elmer E\. Donato/i).length).toBeGreaterThan(0)
     expect(screen.getByText(/Block 35, Lot 16, Seattle St\./i)).toBeInTheDocument()
+    expect(screen.getByText(/Loading Bay Canopies & Roof Trusses/i)).toBeInTheDocument()
+    expect(screen.getByText(/Shop-Floor Capabilities & Quality Control/i)).toBeInTheDocument()
+    expect(screen.getByText(/Industrial Park HSE Compliance/i)).toBeInTheDocument()
+
+    // Ensure no internal ERP suite flow leaks into the standalone company profile.
+    expect(screen.queryByText(/AR LEDGER/i)).toBeNull()
 
     const ssTab = screen.getByRole('tab', { name: /SS304 Custom Metalwork/i })
     await user.click(ssTab)
     expect(ssTab).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByText(/Cleanroom worktables, pass-throughs & utility enclosures/i),
+      screen.getByText(/Cleanroom worktables, pass-through cabinets & utility sinks/i),
     ).toBeInTheDocument()
   })
 

@@ -10,7 +10,7 @@ import {
   useUploadMediaApiV1MediaPost,
 } from '../../shared/api/generated/endpoints'
 import type { ClientOut, ProjectCreate, ProjectOut } from '../../shared/api/generated/model'
-import { ApiError } from '../../shared/lib/api'
+import { ApiError, apiUrl } from '../../shared/lib/api'
 import { formatCurrency, formatDate } from '../../shared/lib/formatters'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { DataTable, type Column } from '../../shared/ui/DataTable'
@@ -595,7 +595,7 @@ function ProjectForm({
               <div className="relative h-28 w-44 shrink-0 overflow-hidden rounded-xl border border-dashed border-line bg-label/40">
                 {displayUrl ? (
                   <img
-                    src={displayUrl}
+                    src={apiUrl(displayUrl)}
                     alt="Project photo preview"
                     className="h-full w-full object-cover"
                   />
@@ -629,7 +629,7 @@ function ProjectForm({
                       type="button"
                       variant="secondary"
                       disabled={uploading}
-                      onClick={() => window.open(displayUrl, '_blank', 'noopener')}
+                      onClick={() => window.open(apiUrl(displayUrl), '_blank', 'noopener')}
                     >
                       View
                     </Button>

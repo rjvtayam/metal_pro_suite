@@ -74,6 +74,9 @@ class Settings(BaseSettings):
 
     # Outbound SMTP & SPA origin for emailed links
     frontend_base_url: str = "http://localhost:5173"
+    # Playwright PDF pool: keep Chromium warm across renders on VMs/local hosts;
+    # set PDF_KEEP_BROWSER_WARM=false on 512 MB containers (Render Free) to free RAM.
+    pdf_keep_browser_warm: bool = True
     smtp_enabled: bool = False
     smtp_host: str = ""
     smtp_port: int = 587
@@ -106,15 +109,37 @@ class Settings(BaseSettings):
             import json
 
             try:
-                return json.loads(v)
+                raw = json.loads(v)
             except (ValueError, TypeError):
-                return [o.strip() for o in v.split(",") if o.strip()]
-        return v
+                raw = [o.strip() for o in v.split(",") if o.strip()]
+        else:
+            raw = v
+        if isinstance(raw, list):
+            return [
+                str(item).strip().rstrip("/") or str(item).strip()
+                for item in raw
+                if str(item).strip()
+            ]
+        return raw
 
     @field_validator("allowed_hosts", mode="before")
     @classmethod
     def _parse_hosts(cls, v):
-        return cls._parse_origins(v)
+        items = cls._parse_origins(v)
+        if not isinstance(items, list):
+            return items
+        cleaned: list[str] = []
+        for raw in items:
+            host = str(raw).strip()
+            if "://" in host:
+                from urllib.parse import urlparse
+
+                host = urlparse(host).netloc or host
+            # Keep portless hostname (e.g. strip accidental trailing slash/path)
+            host = host.split("/", 1)[0].strip()
+            if host:
+                cleaned.append(host)
+        return cleaned
 
     @field_validator("database_url", mode="after")
     @classmethod
@@ -194,6 +219,10 @@ class Settings(BaseSettings):
             problems.append("FRONTEND_BASE_URL must be https:// in production")
         if self.smtp_enabled and not self.smtp_host.strip():
             problems.append("SMTP_HOST is required when SMTP_ENABLED is true")
+        if self.resend_api_key.strip() and not (
+            self.email_from.strip() or self.smtp_from_email.strip()
+        ):
+            problems.append("EMAIL_FROM is required when RESEND_API_KEY is set")
         if problems:
             raise ValueError(
                 "Refusing to start with env=production:\n  - " + "\n  - ".join(problems)

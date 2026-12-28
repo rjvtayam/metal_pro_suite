@@ -22,6 +22,8 @@ class SmtpSettingsOut(BaseSchema):
     frontend_base_url: str
     source: Literal["database", "env"]
     updated_at: datetime | None = None
+    resend_configured: bool = False
+    email_from: str = ""
 
 
 class SmtpSettingsUpdate(BaseSchema):

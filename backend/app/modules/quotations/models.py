@@ -105,6 +105,8 @@ class Quotation(Base, UUIDPkMixin, TimestampMixin, SoftDeleteMixin):
     items: Mapped[list["QuotationItem"]] = relationship(
         back_populates="quotation", cascade="all, delete-orphan", order_by="QuotationItem.line_no"
     )
+    # Ephemeral request-scoped flag populated on detail fetch (not persisted).
+    has_source_file: bool = False
 
 
 class QuotationItem(Base, UUIDPkMixin, TimestampMixin):

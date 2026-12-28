@@ -103,7 +103,10 @@ export function UsersPage() {
       enabled: currentUser?.role === 'admin',
     },
   })
-  const smtpEnabled = mailRes?.status === 200 && mailRes.data.enabled && Boolean(mailRes.data.host)
+  const mailReady =
+    mailRes?.status === 200 &&
+    (Boolean(mailRes.data.resend_configured) ||
+      (mailRes.data.enabled && Boolean(mailRes.data.host)))
 
   const { data: res, isLoading, error: listError } = useListUsersApiV1UsersGet(
     { include_inactive: true },
@@ -493,7 +496,7 @@ export function UsersPage() {
         <UserCreateForm
           submitting={create.isPending}
           error={msg(create.error)}
-          smtpEnabled={smtpEnabled}
+          mailReady={mailReady}
           onSubmit={(payload) => create.mutate({ data: payload })}
           onCancel={() => setShowForm(false)}
         />
@@ -658,7 +661,7 @@ export function UsersPage() {
       <UserDetailDrawer
         target={detailUser}
         isSelf={detailUser?.id === currentUser.id}
-        smtpEnabled={smtpEnabled}
+        smtpEnabled={mailReady}
         busy={anyBusy}
         onClose={() => setDetailUserId(null)}
         onEdit={(u) => {
@@ -730,13 +733,13 @@ export function UsersPage() {
 function UserCreateForm({
   submitting,
   error,
-  smtpEnabled,
+  mailReady,
   onSubmit,
   onCancel,
 }: {
   submitting: boolean
   error: string | null
-  smtpEnabled: boolean
+  mailReady: boolean
   onSubmit: (payload: {
     email: string
     password: string
@@ -789,7 +792,7 @@ function UserCreateForm({
       email: email.trim(),
       password,
       role,
-      send_welcome_email: smtpEnabled && sendWelcomeEmail,
+      send_welcome_email: mailReady && sendWelcomeEmail,
       ...(avatar ? { avatar_media_id: avatar.id } : {}),
     })
   }
@@ -919,15 +922,15 @@ function UserCreateForm({
             Send welcome onboarding &amp; password setup email
           </span>
           <p className="text-steel">
-            {smtpEnabled
+            {mailReady
               ? 'Emails a single-use password setup link straight to the email inbox entered above.'
-              : 'SMTP is currently disabled — configure it in Settings → Email & SMTP to send automatically.'}
+              : 'Email delivery is currently disabled — configure Resend API or SMTP in Settings to send automatically.'}
           </p>
         </div>
         <input
           type="checkbox"
-          checked={smtpEnabled ? sendWelcomeEmail : false}
-          disabled={!smtpEnabled}
+          checked={mailReady ? sendWelcomeEmail : false}
+          disabled={!mailReady}
           onChange={(e) => setSendWelcomeEmail(e.target.checked)}
           className="h-4 w-4 accent-[#b3141b] disabled:opacity-50"
         />

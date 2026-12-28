@@ -2,8 +2,6 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RouteErrorFallback } from './AppErrorBoundary'
 import { AppShell } from './AppShell'
 import { RequireAuth } from './RequireAuth'
-import { LandingPage } from '../features/landing/LandingPage'
-import { LoginPage } from '../features/auth/LoginPage'
 import {
   AuditLogsRoute,
   BillingTabRoute,
@@ -17,7 +15,9 @@ import {
   CocViewRoute,
   CompanyProfileRoute,
   DashboardRoute,
+  LandingRoute,
   LedgerRoute,
+  LoginRoute,
   ProjectOverviewRoute,
   ProjectsRoute,
   ProjectWorkspaceRoute,
@@ -29,13 +29,13 @@ import {
 
 export const router = createBrowserRouter([
   /* ---- public ---- */
-  { path: '/', element: <LandingPage />, errorElement: <RouteErrorFallback /> },
+  { path: '/', element: <LandingRoute />, errorElement: <RouteErrorFallback /> },
   {
     path: '/company-profile',
     element: <CompanyProfileRoute />,
     errorElement: <RouteErrorFallback />,
   },
-  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorFallback /> },
+  { path: '/login', element: <LoginRoute />, errorElement: <RouteErrorFallback /> },
 
   /* ---- protected (pathless layout: RequireAuth + AppShell) ---- */
   {

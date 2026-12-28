@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiUrl } from '../lib/api'
 
 type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
@@ -35,7 +36,8 @@ export function UserAvatar({
   className?: string
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
-  const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl
+  const resolvedUrl = avatarUrl ? apiUrl(avatarUrl) : null
+  const showImage = Boolean(resolvedUrl) && failedUrl !== resolvedUrl
 
   return (
     <span
@@ -47,11 +49,11 @@ export function UserAvatar({
           : 'bg-[#141519] text-white ring-1 ring-black/10'
       } ${className}`}
     >
-      {showImage && avatarUrl ? (
+      {showImage && resolvedUrl ? (
         <img
-          src={avatarUrl}
+          src={resolvedUrl}
           alt={name ? `${name} profile picture` : 'Profile picture'}
-          onError={() => setFailedUrl(avatarUrl)}
+          onError={() => setFailedUrl(resolvedUrl)}
           className={`h-full w-full object-cover ${ended ? 'grayscale opacity-75' : ''}`}
         />
       ) : (

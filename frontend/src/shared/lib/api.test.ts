@@ -306,4 +306,12 @@ describe('api.download', () => {
     expect(failure.code).toBe('not_found')
     expect(failure.status).toBe(404)
   })
+
+  it('resolves relative paths with apiUrl while leaving absolute and blob URLs intact', async () => {
+    const { apiUrl } = await import('./api')
+    expect(apiUrl('/media/avatars/a.png')).toBe('/media/avatars/a.png')
+    expect(apiUrl('media/avatars/a.png')).toBe('/media/avatars/a.png')
+    expect(apiUrl('https://cdn.example.com/photo.png')).toBe('https://cdn.example.com/photo.png')
+    expect(apiUrl('blob:https://example.com/123')).toBe('blob:https://example.com/123')
+  })
 })

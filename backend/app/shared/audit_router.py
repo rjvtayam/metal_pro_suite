@@ -183,19 +183,15 @@ async def list_audit_logs(
     offset: int = Query(default=0, ge=0),
     _: object = Depends(require("*")),
 ):
-    filter_kwargs = {
-        "entity": entity,
-        "action": action,
-        "category": category,
-        "actor_id": actor_id,
-        "date_from": date_from,
-        "date_to": date_to,
-        "q": q,
-    }
-
     count_stmt = _apply_filters(
         select(func.count(AuditLog.id)).outerjoin(User, User.id == AuditLog.actor_id),
-        **filter_kwargs,
+        entity=entity,
+        action=action,
+        category=category,
+        actor_id=actor_id,
+        date_from=date_from,
+        date_to=date_to,
+        q=q,
     )
     stmt = _apply_filters(
         select(AuditLog, User.full_name, User.email)
@@ -203,7 +199,13 @@ async def list_audit_logs(
         .order_by(AuditLog.created_at.desc())
         .offset(offset)
         .limit(limit),
-        **filter_kwargs,
+        entity=entity,
+        action=action,
+        category=category,
+        actor_id=actor_id,
+        date_from=date_from,
+        date_to=date_to,
+        q=q,
     )
 
     total = int((await session.execute(count_stmt)).scalar_one())

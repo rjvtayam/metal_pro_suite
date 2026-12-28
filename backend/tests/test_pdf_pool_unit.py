@@ -205,6 +205,20 @@ async def test_render_pdf_raises_the_last_error_after_two_failures(monkeypatch):
     assert len(browser.pages) == 2
 
 
+async def test_render_pdf_closes_browser_when_warm_pool_disabled(monkeypatch):
+    from app.core.config import settings
+
+    browser = FakeBrowser([b"%PDF-1.7 ephemeral"])
+    install_fake_playwright(monkeypatch, [browser])
+    monkeypatch.setattr(settings, "pdf_keep_browser_warm", False)
+
+    data = await pdf.render_pdf("wac.html", _WAC_CTX)
+
+    assert data == b"%PDF-1.7 ephemeral"
+    assert browser.closed is True
+    assert pdf._browser is None
+
+
 async def test_close_browser_stops_the_driver_and_allows_a_relaunch(monkeypatch):
     first = FakeBrowser([])
     second = FakeBrowser([])

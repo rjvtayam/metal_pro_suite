@@ -21,7 +21,11 @@ Rules:
 
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from app.modules.users.models import User
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -790,7 +794,7 @@ async def restore_billing(
     return await get_billing(session, billing.id)
 
 
-_TITLE_BY_TYPE = {
+_TITLE_BY_TYPE: dict[str, str] = {
     BillingType.PROGRESS: "PROGRESS BILLING",
     BillingType.FINAL: "FINAL BILLING",
     BillingType.DOWNPAYMENT: "DOWNPAYMENT BILLING",
@@ -800,7 +804,7 @@ _TITLE_BY_TYPE = {
 
 async def _user_names(
     session: AsyncSession, *user_ids: UUID | None
-) -> dict[UUID, str]:
+) -> dict[UUID, "User"]:
     ids = {uid for uid in user_ids if uid is not None}
     if not ids:
         return {}
@@ -900,9 +904,9 @@ async def build_pdf_context(session: AsyncSession, billing_id: UUID) -> dict:
     users = await _user_names(
         session, billing.prepared_by, billing.evaluated_by, billing.approved_by
     )
-    prepared = users.get(billing.prepared_by)
-    evaluated = users.get(billing.evaluated_by)
-    approved = users.get(billing.approved_by)
+    prepared = users.get(billing.prepared_by) if billing.prepared_by is not None else None
+    evaluated = users.get(billing.evaluated_by) if billing.evaluated_by is not None else None
+    approved = users.get(billing.approved_by) if billing.approved_by is not None else None
 
     return {
         "billing_no": billing.billing_no,

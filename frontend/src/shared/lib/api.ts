@@ -26,11 +26,13 @@ const REFRESH_KEY = 'mps.refresh_token'
  * dev behind the vite proxy — this is `''`, so every request stays relative
  * and behavior is byte-for-byte identical to before (plan D4-A / P0-3).
  */
-const API_BASE: string = import.meta.env.VITE_API_BASE ?? ''
+const API_BASE: string = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
 
-/** Prefix an app path (`/api/v1/...`, `/media/...`) with the API base. */
+/** Prefix a relative app path (`/api/v1/...`, `/media/...`) with the API base. */
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`
+  if (/^(?:https?:|blob:|data:)/i.test(path)) return path
+  const normalized = path.startsWith('/') ? path : `/${path}`
+  return `${API_BASE}${normalized}`
 }
 
 let refreshInFlight: Promise<string | null> | null = null

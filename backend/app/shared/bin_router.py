@@ -73,13 +73,13 @@ class PurgeOut(BaseSchema):
 @dataclass(frozen=True)
 class _Spec:
     entity: str
-    model: type
+    model: type[Any]
     permission: str
-    code_col: object | None  # column, or None when composed in Python
-    title_col: object | None
-    status_col: object | None
+    code_col: Any | None  # column, or None when composed in Python
+    title_col: Any | None
+    status_col: Any | None
     parent: str | None  # None | "client" | "project"
-    parent_id_col: object | None
+    parent_id_col: Any | None
 
 
 _SPECS: tuple[_Spec, ...] = (
@@ -251,10 +251,10 @@ async def _collect_purge_set(
             ).all()
             if not refs:
                 break
-            live = [qid for qid, deleted_at in refs if deleted_at is None]
-            if live:
+            live_revs = [qid for qid, deleted_at in refs if deleted_at is None]
+            if live_revs:
                 raise ConflictError(
-                    f"{len(live)} live quotation revision(s) still reference this record."
+                    f"{len(live_revs)} live quotation revision(s) still reference this record."
                 )
             quote_ids = [*quote_ids, *(qid for qid, _ in refs)]
         ids["quotation"] = quote_ids
@@ -378,7 +378,7 @@ async def list_bin(
                 )
             ).scalar_one()
         )
-        rows = list(
+        rows: list[Any] = list(
             (
                 await session.execute(
                     select(model)
@@ -429,12 +429,12 @@ async def list_bin(
         elif spec.parent == "project":
             pids = {r.project_id for r in rows} - parent_live.keys()
             if pids:
-                prows = (
+                proj_live_rows = (
                     await session.execute(
                         select(Project.id, Project.deleted_at).where(Project.id.in_(pids))
                     )
                 ).all()
-                for pid, pdeleted in prows:
+                for pid, pdeleted in proj_live_rows:
                     parent_live[pid] = pdeleted is None
 
         for r in rows:

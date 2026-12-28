@@ -154,6 +154,23 @@ def test_database_url_translates_libpq_ssl_params_for_asyncpg():
     plain = Settings(_env_file=None, database_url="postgresql+asyncpg://u:p@h/db")
     assert plain.database_url == "postgresql+asyncpg://u:p@h/db"
     disabled = Settings(
-        _env_file=None, database_url="postgresql+asyncpg://u:p@h/db?sslmode=disable"
+        _env_file=None,
+        database_url="postgresql+asyncpg://u:p@h/db?sslmode=disable",
     )
     assert disabled.database_url == "postgresql+asyncpg://u:p@h/db?ssl=disable"
+
+
+def test_allowed_origins_and_hosts_normalize_trailing_slashes_and_schemes():
+    s = Settings(
+        _env_file=None,
+        allowed_origins='["https://metalpro.vercel.app/"]',
+        allowed_hosts='["https://metalpro-api.onrender.com/"]',
+    )
+    assert s.allowed_origins == ["https://metalpro.vercel.app"]
+    assert s.allowed_hosts == ["metalpro-api.onrender.com"]
+
+
+def test_resend_without_sender_rejected_in_production():
+    with pytest.raises(ValidationError) as exc:
+        _prod(resend_api_key="re_live_123", email_from="", smtp_from_email="")
+    assert "EMAIL_FROM" in str(exc.value)

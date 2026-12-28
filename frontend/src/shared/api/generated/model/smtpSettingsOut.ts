@@ -19,4 +19,6 @@ export interface SmtpSettingsOut {
   frontend_base_url: string;
   source: SmtpSettingsOutSource;
   updated_at?: string | null;
+  resend_configured?: boolean;
+  email_from?: string;
 }

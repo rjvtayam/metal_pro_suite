@@ -15,8 +15,9 @@ __pycache__/
 htmlcov/
 *.log
 
-# Tests run in CI, not in the container.
+# Tests & one-off verification scripts run in CI, not in the container.
 tests/
+e2e_*.py
 
 # Host-uploaded media never enters the image: production stores files in
 # Cloudflare R2 (plan D5); the local dir is dev-only.

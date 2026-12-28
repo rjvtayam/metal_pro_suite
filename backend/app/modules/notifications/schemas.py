@@ -23,6 +23,7 @@ class NotificationListOut(BaseSchema):
     items: list[NotificationItemOut]
     unread_count: int
     urgent_count: int
+    total_count: int = 0
 
 
 class NotificationReadAckOut(BaseSchema):
