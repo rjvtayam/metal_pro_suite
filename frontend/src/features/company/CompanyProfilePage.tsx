@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import letterhead from '../../assets/mpro_document_logo.png'
 import { Reveal } from '../../shared/lib/motion'
@@ -13,10 +13,66 @@ import {
   INDUSTRY_SECTORS,
 } from './companyProfileData'
 
+/** Header section anchors; ids match the page's scroll-mt-20 sections. */
+const CP_SECTIONS = [
+  { id: 'cp-overview', code: '01', label: 'Overview', desc: 'Executive summary' },
+  { id: 'cp-capabilities', code: '02', label: 'Capabilities', desc: 'Four trade pillars' },
+  { id: 'cp-industries', code: '03', label: 'Sectors', desc: 'Industry coverage' },
+  { id: 'cp-governance', code: '04', label: 'Governance', desc: 'Approval workflow' },
+  { id: 'cp-contact', code: '05', label: 'Contact', desc: 'Offices & contact' },
+] as const
+
 export function CompanyProfilePage() {
   const { user } = useAuth()
   const [selectedCapId, setSelectedCapId] = useState(CAPABILITY_PILLARS[0].id)
   const [copiedDetails, setCopiedDetails] = useState(false)
+  const [activeSection, setActiveSection] = useState('')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const scrollLockUntilRef = useRef(0)
+
+  /* Scrollspy: same trigger line, bottom fallback and click-lock as the suite nav. */
+  useEffect(() => {
+    const updateActive = () => {
+      if (Date.now() < scrollLockUntilRef.current) return
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
+      if (nearBottom) {
+        setActiveSection(CP_SECTIONS[CP_SECTIONS.length - 1].id)
+        return
+      }
+      const triggerY = window.innerHeight * 0.35
+      let current = ''
+      for (const item of CP_SECTIONS) {
+        const el = document.getElementById(item.id)
+        if (!el) continue
+        if (el.getBoundingClientRect().top <= triggerY) current = item.id
+      }
+      setActiveSection(current)
+    }
+    updateActive()
+    window.addEventListener('scroll', updateActive, { passive: true })
+    window.addEventListener('resize', updateActive)
+    return () => {
+      window.removeEventListener('scroll', updateActive)
+      window.removeEventListener('resize', updateActive)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
+  function jumpTo(id: string) {
+    scrollLockUntilRef.current = Date.now() + 750
+    setActiveSection(id)
+    setMobileOpen(false)
+    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   const activeCap =
     CAPABILITY_PILLARS.find((c) => c.id === selectedCapId) ?? CAPABILITY_PILLARS[0]
@@ -65,41 +121,177 @@ export function CompanyProfilePage() {
             aria-label="Company profile sections"
             className="hidden items-center gap-1 lg:flex"
           >
-            {[
-              ['#cp-overview', 'Overview'],
-              ['#cp-capabilities', 'Capabilities'],
-              ['#cp-industries', 'Sectors'],
-              ['#cp-governance', 'Governance'],
-              ['#cp-contact', 'Contact'],
-            ].map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:bg-white/[0.07] hover:text-white"
-              >
-                {label}
-              </a>
-            ))}
+            {CP_SECTIONS.map((item) => {
+              const active = activeSection === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => jumpTo(item.id)}
+                  aria-current={active ? 'location' : undefined}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? 'bg-white/12 font-semibold text-white ring-1 ring-white/20'
+                      : 'text-white/65 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />}
+                    {item.label}
+                  </span>
+                </button>
+              )
+            })}
           </nav>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 hover:bg-white/12"
+              className="hidden min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 hover:bg-white/12 sm:inline-flex"
             >
               <IconDoc className="h-3.5 w-3.5 text-[#ff8589]" />
               <span>Print Profile</span>
             </button>
             <Link
               to={user ? '/dashboard' : '/login'}
+              aria-label={user ? 'Open dashboard' : 'Client / Staff Sign in'}
               className="inline-flex min-h-[34px] items-center rounded-full bg-[#b3141b] px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
             >
-              {user ? 'Open dashboard' : 'Client / Staff Sign in'}
+              <span className="sm:hidden">{user ? 'Dashboard' : 'Sign in'}</span>
+              <span className="hidden sm:inline">
+                {user ? 'Open dashboard' : 'Client / Staff Sign in'}
+              </span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Toggle navigation sections"
+              aria-expanded={mobileOpen}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition lg:hidden ${
+                mobileOpen
+                  ? 'border-[#ef3b3f]/60 bg-[#b3141b]/20 text-white'
+                  : 'border-white/15 bg-white/[0.06] text-white/85 hover:border-white/30 hover:bg-white/15'
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                {mobileOpen ? (
+                  <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+                ) : (
+                  <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+                )}
+              </svg>
+            </button>
           </div>
         </div>
       </header>
+
+      {mobileOpen && (
+        <>
+          <div
+            className="fixed inset-0 top-[66px] z-40 bg-black/75 backdrop-blur-xs lg:hidden print:hidden"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
+          <div
+            id="company-profile-mobile-menu"
+            className="fixed right-3 top-[72px] z-50 w-[64vw] min-w-[228px] max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-[#121318] p-3 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.95)] sm:right-5 sm:w-1/2 sm:max-w-[340px] sm:p-4 lg:hidden print:hidden"
+          >
+            <div
+              className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
+              aria-hidden
+            />
+            <div
+              className="pointer-events-none absolute left-2 top-2 h-2 w-2 rounded-tl border-l border-t border-[#ef3b3f]/65"
+              aria-hidden
+            />
+
+            <div className="mb-2.5 flex items-center justify-between gap-2 pl-1">
+              <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-white/45">
+                Section Directory
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white/65">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Calamba
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {CP_SECTIONS.map((item) => {
+                const active = activeSection === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => jumpTo(item.id)}
+                    aria-current={active ? 'location' : undefined}
+                    className={`group relative flex items-center justify-between gap-2.5 overflow-hidden rounded-xl border px-2.5 py-2 text-left transition sm:px-3 ${
+                      active
+                        ? 'border-[#ef3b3f]/60 bg-gradient-to-r from-[#b3141b]/20 via-[#b3141b]/10 to-white/[0.04] text-white shadow-sm'
+                        : 'border-white/10 bg-white/[0.03] text-white/80 hover:border-white/25 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-[#ef3b3f]"
+                        aria-hidden
+                      />
+                    )}
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-[9.5px] font-extrabold ${
+                          active
+                            ? 'border-[#ef3b3f]/50 bg-[#b3141b] text-white'
+                            : 'border-white/10 bg-white/[0.04] text-white/55 group-hover:border-white/25 group-hover:text-white'
+                        }`}
+                      >
+                        {item.code}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold tracking-tight">
+                          {item.label}
+                        </div>
+                        <div className="truncate font-mono text-[9.5px] text-white/45">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <IconArrow
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 ${
+                        active ? 'text-[#ff7b80]' : 'text-white/35 group-hover:text-white/80'
+                      }`}
+                    />
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3">
+              <Link
+                to={user ? '/dashboard' : '/login'}
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#b3141b] px-4 py-2 text-xs font-bold text-white shadow-md shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
+              >
+                {user ? 'Open dashboard' : 'Sign in to workspace'}
+                <IconArrow className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href="tel:+63495665506"
+                className="inline-flex min-h-[24px] items-center justify-center gap-1.5 font-mono text-[10.5px] font-semibold text-white/55 transition hover:text-white"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                Tel. (049566) 5506
+              </a>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* -------------------------------------------------- executive hero */}
       <section className="relative overflow-hidden bg-[#0c0e13] py-12 text-white sm:py-20 print:bg-white print:py-6 print:text-ink">
