@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import letterhead from '../../assets/mpro_document_logo.png'
 import { Reveal } from '../../shared/lib/motion'
@@ -92,6 +92,51 @@ function BlueprintDiagram({ kind }: { kind: FabricatedWorkExample['id'] }) {
 export function CompanyProfilePage() {
   const [selectedCapId, setSelectedCapId] = useState(CAPABILITY_PILLARS[0].id)
   const [copiedDetails, setCopiedDetails] = useState(false)
+  const [activeSection, setActiveSection] = useState('')
+  const scrollLockUntilRef = useRef(0)
+
+  /* Scrollspy: same trigger line, bottom fallback and click-lock as the suite nav. */
+  useEffect(() => {
+    const updateActive = () => {
+      if (Date.now() < scrollLockUntilRef.current) return
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
+      if (nearBottom) {
+        setActiveSection(PROFILE_SECTIONS[PROFILE_SECTIONS.length - 1][0])
+        return
+      }
+      const triggerY = window.innerHeight * 0.35
+      let current = ''
+      for (const [href] of PROFILE_SECTIONS) {
+        const el = document.getElementById(href.slice(1))
+        if (!el) continue
+        if (el.getBoundingClientRect().top <= triggerY) current = href
+      }
+      setActiveSection(current)
+    }
+    updateActive()
+    window.addEventListener('scroll', updateActive, { passive: true })
+    window.addEventListener('resize', updateActive)
+    return () => {
+      window.removeEventListener('scroll', updateActive)
+      window.removeEventListener('resize', updateActive)
+    }
+  }, [])
+
+  /* Keep the active pill centered in the mobile strip so it stays visible. */
+  useEffect(() => {
+    if (!activeSection) return
+    const strip = document.getElementById('cp-section-strip')
+    const pill = strip?.querySelector(`a[href="${activeSection}"]`)
+    pill?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [activeSection])
+
+  function jumpTo(href: string) {
+    scrollLockUntilRef.current = Date.now() + 750
+    setActiveSection(href)
+    const el = document.getElementById(href.slice(1))
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
 
   const activeCap =
     CAPABILITY_PILLARS.find((c) => c.id === selectedCapId) ?? CAPABILITY_PILLARS[0]
@@ -141,15 +186,30 @@ export function CompanyProfilePage() {
             aria-label="Company profile sections"
             className="hidden items-center gap-1 lg:flex"
           >
-            {PROFILE_SECTIONS.map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="rounded-full px-3 py-1.5 text-xs font-semibold text-white/75 transition hover:bg-white/[0.08] hover:text-white"
-              >
-                {label}
-              </a>
-            ))}
+            {PROFILE_SECTIONS.map(([href, label]) => {
+              const active = activeSection === href
+              return (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    jumpTo(href)
+                  }}
+                  aria-current={active ? 'location' : undefined}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-white/12 text-white ring-1 ring-white/20'
+                      : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />}
+                    {label}
+                  </span>
+                </a>
+              )
+            })}
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -179,16 +239,31 @@ export function CompanyProfilePage() {
 
         {/* Mobile / Tablet section pill bar */}
         <div className="border-t border-white/10 bg-[#0b0c10] lg:hidden">
-          <div className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 no-scrollbar">
-            {PROFILE_SECTIONS.map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-[10.5px] font-semibold text-white/80 transition hover:border-[#ef3b3f]/60 hover:text-white"
-              >
-                {label}
-              </a>
-            ))}
+          <div
+            id="cp-section-strip"
+            className="mx-auto flex max-w-6xl items-center gap-1.5 overflow-x-auto px-4 py-2 no-scrollbar"
+          >
+            {PROFILE_SECTIONS.map(([href, label]) => {
+              const active = activeSection === href
+              return (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    jumpTo(href)
+                  }}
+                  aria-current={active ? 'location' : undefined}
+                  className={`shrink-0 rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold transition ${
+                    active
+                      ? 'border-[#ef3b3f]/70 bg-[#b3141b]/35 text-white'
+                      : 'border-white/12 bg-white/[0.04] text-white/80 hover:border-[#ef3b3f]/60 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </a>
+              )
+            })}
           </div>
         </div>
       </header>
