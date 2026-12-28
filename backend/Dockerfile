@@ -17,9 +17,11 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# curl -> image HEALTHCHECK; ca-certificates -> Playwright + outbound TLS.
+# curl -> image HEALTHCHECK; ca-certificates -> Playwright + outbound TLS;
+# libatomic1 -> playwright/driver/node needs libatomic.so.1, which Debian
+# trixie slim omits (playwright install --with-deps does not pull it).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && apt-get install -y --no-install-recommends curl ca-certificates libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .
