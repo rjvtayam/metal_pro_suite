@@ -62,6 +62,8 @@ export function LocationMapSection() {
   const [layer, setLayer] = useState<OsmLayer>('mapnik')
   const [activeZone, setActiveZone] = useState<string>(FACILITY_LOCATION.serviceAreas[0])
   const [copiedAddr, setCopiedAddr] = useState(false)
+  const [iframeLoaded, setIframeLoaded] = useState(false)
+  const [embedTimedOut, setEmbedTimedOut] = useState(false)
   const [now, setNow] = useState(() => new Date())
 
   async function copyAddress() {
@@ -74,9 +76,23 @@ export function LocationMapSection() {
     }
   }
 
+  function changeScope(next: ZoomScope) {
+    if (next === scope) return
+    setScope(next)
+    setIframeLoaded(false)
+    setEmbedTimedOut(false)
+  }
+
+  function changeLayer(next: OsmLayer) {
+    if (next === layer) return
+    setLayer(next)
+    setIframeLoaded(false)
+    setEmbedTimedOut(false)
+  }
+
   function selectZone(zone: string) {
     setActiveZone(zone)
-    setScope(zone === 'Calamba & Laguna' ? 'city' : 'regional')
+    changeScope(zone === 'Calamba & Laguna' ? 'city' : 'regional')
   }
 
   useEffect(() => {
@@ -86,6 +102,12 @@ export function LocationMapSection() {
 
   const { lat, lng } = FACILITY_LOCATION
   const embedUrl = buildOsmEmbedUrl(scope, layer)
+
+  useEffect(() => {
+    if (iframeLoaded) return
+    const timer = window.setTimeout(() => setEmbedTimedOut(true), 6000)
+    return () => window.clearTimeout(timer)
+  }, [embedUrl, iframeLoaded])
   const fullMapUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=${
     scope === 'city' ? 16 : 12
   }/${lat}/${lng}`
@@ -177,7 +199,7 @@ export function LocationMapSection() {
                       <button
                         key={val}
                         type="button"
-                        onClick={() => setScope(val)}
+                        onClick={() => changeScope(val)}
                         aria-pressed={scope === val}
                         className={`rounded-md inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                           scope === val
@@ -204,7 +226,7 @@ export function LocationMapSection() {
                       <button
                         key={val}
                         type="button"
-                        onClick={() => setLayer(val)}
+                        onClick={() => changeLayer(val)}
                         aria-pressed={layer === val}
                         className={`rounded-md inline-flex min-h-[24px] items-center px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition ${
                           layer === val
@@ -219,13 +241,56 @@ export function LocationMapSection() {
                 </div>
               </div>
 
-              <div className="relative min-h-[260px] w-full flex-1 overflow-hidden bg-[#e9ecef] sm:min-h-[380px]">
+              <div className="relative min-h-[260px] w-full flex-1 overflow-hidden bg-[#eceef2] sm:min-h-[380px]">
+                {!iframeLoaded && (
+                  <div className="hero-grid absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <div className="rounded-xl border border-line/80 bg-white/95 px-5 py-4 shadow-sm backdrop-blur-xs">
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
+                        {embedTimedOut ? 'Map embed unavailable in this view' : 'Loading OpenStreetMap…'}
+                      </div>
+                      <div className="mt-1 text-sm font-bold text-ink">
+                        {FACILITY_LOCATION.shortLocality}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] text-steel">
+                        {FACILITY_LOCATION.plusCode} · {lat.toFixed(5)}° N, {lng.toFixed(5)}° E
+                      </div>
+                      {embedTimedOut && (
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                          <a
+                            href={fullMapUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex min-h-[28px] items-center rounded-full bg-[#b3141b] px-3.5 py-1 text-xs font-semibold text-white transition hover:bg-[#d0181f]"
+                          >
+                            Open interactive map ↗
+                          </a>
+                          <a
+                            href={directionsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex min-h-[28px] items-center rounded-full border border-line bg-white px-3.5 py-1 text-xs font-semibold text-ink transition hover:border-brand/45 hover:text-brand"
+                          >
+                            Get directions ↗
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <iframe
+                  key={embedUrl}
                   title="Metal-Pro Barandal, Calamba OpenStreetMap location"
                   src={embedUrl}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  className="h-[calc(100%+24px)] w-full border-0"
+                  onLoad={() => {
+                    setIframeLoaded(true)
+                    setEmbedTimedOut(false)
+                  }}
+                  onError={() => setEmbedTimedOut(true)}
+                  className={`relative z-10 h-[calc(100%+24px)] w-full border-0 transition-opacity duration-300 ${
+                    iframeLoaded ? 'opacity-100' : 'pointer-events-none opacity-0'
+                  }`}
                 />
               </div>
 
