@@ -186,7 +186,11 @@ export function CompanyProfilePage() {
       {/* --------------------------------------------------- sticky header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0e0f12]/95 text-white backdrop-blur-md print:hidden">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 xl:gap-2 2xl:max-w-7xl">
-          <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/"
+            aria-label="METAL-PRO — go to home page"
+            className="flex min-w-0 items-center gap-3"
+          >
             <Logo
               tone="dark"
               markClass="h-7 w-7"
@@ -194,7 +198,7 @@ export function CompanyProfilePage() {
               tagline="Industrial Fabrication &amp; Contracting"
               taglineClass="hidden sm:block xl:hidden"
             />
-          </div>
+          </Link>
 
           <nav
             aria-label="Company profile sections"
@@ -229,7 +233,7 @@ export function CompanyProfilePage() {
           <div className="flex shrink-0 items-center gap-2">
             <Link
               to="/"
-              className="hidden items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex"
+              className="hidden items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex xl:hidden 2xl:inline-flex"
             >
               <span aria-hidden>←</span>
               <span>Portal</span>
