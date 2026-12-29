@@ -757,12 +757,7 @@ export function CompanyProfilePage() {
         id="cp-gallery"
         className="relative scroll-mt-24 overflow-hidden border-t border-slate-200/80 bg-white py-12 text-ink sm:py-20 print:py-8"
       >
-        <FrostedSectionBackdrop
-          imageSrc={galleryBgImg}
-          imgClassName="opacity-40 saturate-[0.5] contrast-[1.04]"
-          scrimClassName="bg-gradient-to-r from-white/90 via-white/76 to-white/84"
-          rightEdgeTint="to-white/90"
-        />
+        <FrostedSectionBackdrop imageSrc={galleryBgImg} />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -986,7 +981,7 @@ export function CompanyProfilePage() {
         id="cp-workshop"
         className="relative scroll-mt-24 overflow-hidden bg-white py-12 text-ink sm:py-20 print:py-8"
       >
-        <FrostedSectionBackdrop imageSrc={shopBgImg} rightEdgeTint="to-[#f1f3f7]/85" />
+        <FrostedSectionBackdrop imageSrc={shopBgImg} />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <div className="grid gap-8 lg:grid-cols-12">
             {/* Shop capabilities */}
