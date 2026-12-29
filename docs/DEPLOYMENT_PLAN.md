@@ -362,13 +362,13 @@ rollback never meets a schema it cannot run against.
 
 ## 9. Production verification checklist (Phase 6)
 
-- [ ] `/healthz` → 200; login with the bootstrapped admin
+- [x] `/healthz` → 200; login with the bootstrapped admin
 - [ ] Create client → `CLT-2026-0001` (fresh Neon numbering, no residue)
 - [ ] Quotation create → issue → **PDF download renders** (Chromium fits in 512 MB, D1 canary)
 - [ ] Two browser tabs: action in tab A updates tab B (**SSE live**, F1)
 - [ ] Idle 30 min → UptimeRobot kept it awake (no sleep); if it did sleep, first request wakes in ~1 min
 - [ ] Media upload (Neon Object Storage, D5) → thumbnail renders → signed URL works **after a redeploy**
-- [ ] Password-reset mail sends via the **Resend HTTP API** (port 443) and the link opens the SPA
+- [x] Password-reset mail sends via the **Resend HTTP API** (port 443) and the link opens the SPA
 - [ ] Wrong password 10× → throttled (F6, proves P0-4 IP plumbing); audit shows real IPs
 - [ ] Viewer role sees no delete buttons; API answers 403 (RBAC intact in prod)
 - [ ] `ENV=production` guard: boot with a localhost origin → refuses (F4 sanity)
