@@ -855,7 +855,7 @@ export function CompanyProfilePage() {
         <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Embedded Workshop Map */}
-            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#0e1015] lg:col-span-6 print:hidden">
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0e1015] lg:col-span-6 print:hidden">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs">
                 <div>
                   <div className="font-bold text-white">Barandal Fabrication Workshop</div>
@@ -873,7 +873,7 @@ export function CompanyProfilePage() {
                   Directions ↗
                 </a>
               </div>
-              <div className="h-[260px] w-full bg-[#191b22]">
+              <div className="min-h-[260px] w-full flex-1 bg-[#191b22]">
                 <iframe
                   title="Metal-Pro Barandal Fabrication Workshop Map"
                   src={mapEmbedUrl}
