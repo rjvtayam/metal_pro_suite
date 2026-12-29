@@ -129,6 +129,8 @@ export function ShowcaseImageFrame({
   diagram,
   aspectClass = 'aspect-[16/10]',
   onPreview,
+  eager = false,
+  printClean = false,
 }: {
   imageSrc: string | null
   alt: string
@@ -137,21 +139,28 @@ export function ShowcaseImageFrame({
   diagram: PlateDiagramKind
   aspectClass?: string
   onPreview?: () => void
+  eager?: boolean
+  printClean?: boolean
 }) {
   const [imgFailed, setImgFailed] = useState(false)
   const hasPhoto = Boolean(imageSrc) && !imgFailed
 
   const body = (
     <div
-      className={`group relative w-full overflow-hidden rounded-xl border border-white/15 bg-[#0d0f14] ${aspectClass} print:border-line`}
+      className={`group relative w-full overflow-hidden border bg-[#0d0f14] ${
+        printClean ? 'rounded-lg border-line' : 'rounded-xl border-white/15 print:border-line'
+      } ${aspectClass}`}
     >
       {hasPhoto && imageSrc ? (
         <img
           src={imageSrc}
           alt={alt}
-          loading="lazy"
+          loading={eager ? 'eager' : 'lazy'}
+          decoding={eager ? 'sync' : 'async'}
           onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+          className={`h-full w-full object-cover ${
+            printClean ? '' : 'transition duration-500 group-hover:scale-[1.03]'
+          }`}
         />
       ) : (
         <BlueprintDiagram kind={diagram} className="h-full w-full" />
@@ -172,17 +181,21 @@ export function ShowcaseImageFrame({
       />
 
       {/* Top-left Plate Badge */}
-      <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/90 backdrop-blur-xs">
+      <div className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 px-2 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-[0.14em] text-white/95 backdrop-blur-xs">
         <span className={`h-1.5 w-1.5 rounded-full ${hasPhoto ? 'bg-emerald-400' : 'bg-[#ef3b3f]'}`} />
         {plateCode}
       </div>
 
       {/* Bottom caption bar */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-2 text-left">
-        <span className="line-clamp-1 font-mono text-[10px] font-medium text-white/80">
+      <div className="pointer-events-none absolute inset-x-2.5 bottom-2 flex items-end justify-between gap-2 text-left">
+        <span
+          className={`font-mono text-[9.5px] font-medium text-white/85 ${
+            printClean ? 'line-clamp-2 leading-tight' : 'line-clamp-1'
+          }`}
+        >
           {caption ?? alt}
         </span>
-        {onPreview && (
+        {onPreview && !printClean && (
           <span className="shrink-0 rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white/90 print:hidden">
             Inspect ↗
           </span>
@@ -191,7 +204,7 @@ export function ShowcaseImageFrame({
     </div>
   )
 
-  if (!onPreview) return body
+  if (!onPreview || printClean) return body
 
   return (
     <button

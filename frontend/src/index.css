@@ -645,3 +645,12 @@ html {
     transition-duration: 1.3s !important;
   }
 }
+
+/* Ensure scroll-revealed sections never print invisible if user prints before scrolling */
+@media print {
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

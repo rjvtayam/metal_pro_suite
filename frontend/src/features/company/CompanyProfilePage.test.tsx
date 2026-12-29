@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -57,24 +57,47 @@ describe('CompanyProfilePage', () => {
 
     expect(document.title).toMatch(/Company Profile — Metal-Pro/i)
     expect(
-      screen.getByRole('heading', {
+      screen.getAllByRole('heading', {
         name: /Industrial Steel Fabrication, Custom SS304 & Site Erection/i,
-      }),
-    ).toBeInTheDocument()
+      }).length,
+    ).toBeGreaterThan(0)
     expect(screen.getAllByText(/Elmer E\. Donato/i).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Structural Welding & Fit-Up Bay/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Structural Welding & Fit-Up Bay/i).length).toBeGreaterThan(0)
     expect(
-      screen.getByText(/invest time and effort and combine them with integrity and good planning/i),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/ensure your vision comes to fruition/i)).toBeInTheDocument()
+      screen.getAllByText(/invest time and effort and combine them with integrity and good planning/i)
+        .length,
+    ).toBeGreaterThan(0)
+    expect(screen.getAllByText(/ensure your vision comes to fruition/i).length).toBeGreaterThan(0)
 
     // Capability tabs work cleanly
     const ssTab = screen.getByRole('tab', { name: /SS304 Custom Metalwork/i })
     await user.click(ssTab)
     expect(ssTab).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByText(/Cleanroom worktables, pass-through cabinets & utility sinks/i),
-    ).toBeInTheDocument()
+      screen.getAllByText(/Cleanroom worktables, pass-through cabinets & utility sinks/i).length,
+    ).toBeGreaterThan(0)
+
+    // Printable A4 document expands all 4 trade disciplines & renders 4 paginated sheets
+    const printDoc = screen.getByLabelText(/Printable Company Profile A4 Document/i)
+    expect(within(printDoc).getByText(/Page 1 of 4/i)).toBeInTheDocument()
+    expect(within(printDoc).getByText(/Page 4 of 4/i)).toBeInTheDocument()
+    expect(within(printDoc).getByText(/Structural Steel Fabrication/i)).toBeInTheDocument()
+    expect(within(printDoc).getByText(/SS304 Custom Metalwork/i)).toBeInTheDocument()
+    expect(within(printDoc).getByText(/Protective Coating Systems/i)).toBeInTheDocument()
+    expect(within(printDoc).getByText(/Site Delivery & Erection/i)).toBeInTheDocument()
+
+    // Industrial corridor trust bar & interactive Works discipline filter
+    const corridorBar = screen.getByLabelText(/Industrial metrics and active service corridors/i)
+    expect(within(corridorBar).getByText(/Core Trade Disciplines/i)).toBeInTheDocument()
+    expect(within(corridorBar).getByText(/QA & Photo Closeout/i)).toBeInTheDocument()
+
+    const filterGroup = screen.getByRole('group', { name: /Filter fabricated works by discipline/i })
+    await user.click(within(filterGroup).getByRole('button', { name: /Cleanroom & SS304/i }))
+    expect(within(filterGroup).getByRole('button', { name: /Cleanroom & SS304/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(within(filterGroup).getByRole('button', { name: /All Works/i }))
 
     // Visual plate opens Lightbox and closes cleanly with Escape
     await user.click(
