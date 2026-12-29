@@ -1,6 +1,39 @@
 import { useId, useState } from 'react'
 import type { PlateDiagramKind } from './companyProfileData'
 
+/**
+ * Full-bleed decorative architectural photo backdrop with a directional
+ * white frosted scrim so dark-ink copy stays high-contrast on light sections
+ * while staying hidden from print media.
+ */
+export function FrostedSectionBackdrop({
+  imageSrc,
+  rightEdgeTint = 'to-white/90',
+  imgClassName = 'opacity-35 saturate-[0.65] contrast-[1.06]',
+  scrimClassName = 'bg-gradient-to-r from-white/95 via-white/88 to-white/68',
+}: {
+  imageSrc: string
+  rightEdgeTint?: string
+  imgClassName?: string
+  scrimClassName?: string
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden print:hidden" aria-hidden>
+      <img
+        src={imageSrc}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className={`h-full w-full object-cover object-center ${imgClassName}`}
+      />
+      <div className={`absolute inset-0 ${scrimClassName}`} />
+      <div
+        className={`absolute inset-0 bg-gradient-to-b from-white/85 via-transparent ${rightEdgeTint}`}
+      />
+    </div>
+  )
+}
+
 export function BlueprintDiagram({
   kind,
   className = 'h-24 w-full',

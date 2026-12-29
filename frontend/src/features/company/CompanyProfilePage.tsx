@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import galleryBgImg from '../../assets/cmpy_prfl_facility_gallery_section_bg_img.png'
+import shopBgImg from '../../assets/cmpy_prfl_shop_&_safety_bg_img.png'
 import letterhead from '../../assets/mpro_document_logo.png'
 import { CountUp, Reveal } from '../../shared/lib/motion'
 import { Logo } from '../../shared/ui/Logo'
@@ -40,7 +42,7 @@ import {
 } from './companyProfileData'
 import { AboutDiamondShowcase } from './AboutDiamondShowcase'
 import { CompanyProfilePrintDocument } from './CompanyProfilePrintDocument'
-import { BlueprintDiagram, ShowcaseImageFrame } from './ShowcaseImageFrame'
+import { BlueprintDiagram, FrostedSectionBackdrop, ShowcaseImageFrame } from './ShowcaseImageFrame'
 
 const PROFILE_SECTIONS = [
   ['#cp-overview', 'Overview'],
@@ -753,9 +755,15 @@ export function CompanyProfilePage() {
       {/* --------------------------- workshop & field visual gallery */}
       <section
         id="cp-gallery"
-        className="scroll-mt-24 border-t border-slate-200/80 bg-white py-12 text-ink sm:py-20 print:py-8"
+        className="relative scroll-mt-24 overflow-hidden border-t border-slate-200/80 bg-white py-12 text-ink sm:py-20 print:py-8"
       >
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
+        <FrostedSectionBackdrop
+          imageSrc={galleryBgImg}
+          imgClassName="opacity-40 saturate-[0.5] contrast-[1.04]"
+          scrimClassName="bg-gradient-to-r from-white/90 via-white/76 to-white/84"
+          rightEdgeTint="to-white/90"
+        />
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
               <div className="max-w-2xl">
@@ -765,12 +773,12 @@ export function CompanyProfilePage() {
                 <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-4xl">
                   Inside the Barandal Shop &amp; Active Field Erection
                 </h2>
-                <p className="mt-3 text-base leading-relaxed text-steel">
+                <p className="mt-3 text-base leading-relaxed text-[#3f4249]">
                   Dedicated bays separate heavy structural fabrication, clean SS304 metalwork, and
                   industrial epoxy finishing prior to CALABARZON &amp; NCR site dispatch.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-line/70 bg-[#fafafb] px-3.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-steel">
+              <div className="inline-flex items-center gap-2 rounded-full border border-line/70 bg-white/92 px-3.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-steel shadow-xs backdrop-blur-xs">
                 <IconCamera className="h-3.5 w-3.5 text-brand" />
                 <span>Calamba Facility Visuals</span>
               </div>
@@ -781,7 +789,7 @@ export function CompanyProfilePage() {
             {WORKSHOP_GALLERY.map((item) => (
               <div
                 key={item.slotKey}
-                className="lift flex flex-col justify-between rounded-2xl border border-line/75 bg-[#fafafb] p-3.5 print:break-inside-avoid"
+                className="tech-card lift flex flex-col justify-between rounded-2xl border border-line/75 bg-white/92 p-3.5 shadow-xs backdrop-blur-xs print:break-inside-avoid print:bg-[#fafafb]"
               >
                 <ShowcaseImageFrame
                   imageSrc={item.imageSrc}
@@ -974,8 +982,12 @@ export function CompanyProfilePage() {
       </section>
 
       {/* --------------------------- workshop strength, qa/qc & site safety */}
-      <section id="cp-workshop" className="scroll-mt-24 bg-white py-12 text-ink sm:py-20 print:py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
+      <section
+        id="cp-workshop"
+        className="relative scroll-mt-24 overflow-hidden bg-white py-12 text-ink sm:py-20 print:py-8"
+      >
+        <FrostedSectionBackdrop imageSrc={shopBgImg} rightEdgeTint="to-[#f1f3f7]/85" />
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <div className="grid gap-8 lg:grid-cols-12">
             {/* Shop capabilities */}
             <div className="lg:col-span-6">
@@ -985,7 +997,7 @@ export function CompanyProfilePage() {
               <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
                 Shop-Floor Capabilities &amp; Quality Control
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-steel sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#3f4249] sm:text-base">
                 Located in Calamba Hills Village 1, our fabrication workshop separates cutting,
                 welding, trial fit-up, and industrial coating prep so structures arrive field-ready.
               </p>
@@ -994,7 +1006,7 @@ export function CompanyProfilePage() {
                 {SHOP_CAPABILITIES.map((item) => (
                   <div
                     key={item.code}
-                    className="tech-card lift rounded-2xl border border-line/75 bg-[#fafafb] p-4 print:break-inside-avoid"
+                    className="tech-card lift rounded-2xl border border-line/75 bg-white/92 p-4 shadow-xs backdrop-blur-xs print:break-inside-avoid print:bg-[#fafafb]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand">
@@ -1005,7 +1017,7 @@ export function CompanyProfilePage() {
                       </span>
                     </div>
                     <h3 className="mt-2 text-sm font-extrabold text-ink">{item.title}</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-steel">{item.detail}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#3f4249]">{item.detail}</p>
                   </div>
                 ))}
               </div>
@@ -1013,7 +1025,7 @@ export function CompanyProfilePage() {
 
             {/* QA / HSE & Vendor Accreditation */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-line/80 bg-[#141519] p-6 text-white shadow-xl sm:p-7 print:break-inside-avoid print:border-line print:bg-[#fafafb] print:text-ink print:shadow-none">
+              <div className="rounded-2xl border border-line/80 bg-[#141519]/95 p-6 text-white shadow-2xl backdrop-blur-xs sm:p-7 print:break-inside-avoid print:border-line print:bg-[#fafafb] print:text-ink print:shadow-none">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4 print:border-line">
                   <div>
                     <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff8589] print:text-brand">

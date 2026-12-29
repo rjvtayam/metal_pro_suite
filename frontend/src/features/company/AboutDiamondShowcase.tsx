@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import aboutBgImg from '../../assets/cmpy_prfl_about_bg_img.png'
 import { Reveal } from '../../shared/lib/motion'
 import { IconAward, IconShield } from '../landing/LandingIcons'
 import {
@@ -17,7 +18,7 @@ import {
   WORKSHOP_GALLERY,
   type PlateDiagramKind,
 } from './companyProfileData'
-import { BlueprintDiagram } from './ShowcaseImageFrame'
+import { BlueprintDiagram, FrostedSectionBackdrop } from './ShowcaseImageFrame'
 
 export interface AboutPlateRequest {
   title: string
@@ -179,9 +180,11 @@ export function AboutDiamondShowcase({
       id="cp-overview"
       className="relative scroll-mt-24 overflow-hidden bg-white py-14 text-ink sm:py-20 print:py-8"
     >
+      <FrostedSectionBackdrop imageSrc={aboutBgImg} />
+
       {/* Subtle architectural dot backdrop */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-45"
+        className="pointer-events-none absolute inset-0 opacity-30 print:hidden"
         style={{
           backgroundImage: 'radial-gradient(rgb(15 15 20 / 0.06) 1px, transparent 1px)',
           backgroundSize: '20px 20px',
@@ -235,7 +238,7 @@ export function AboutDiamondShowcase({
                     <div
                       onMouseEnter={() => setHoveredIdx(idx)}
                       onMouseLeave={() => setHoveredIdx(null)}
-                      className="group flex items-start gap-5 rounded-2xl p-2 -mx-2 transition-colors duration-200 hover:bg-[#f8f9fc]"
+                      className="group -mx-2 flex items-start gap-5 rounded-2xl bg-white/60 p-2 backdrop-blur-[2px] transition-colors duration-200 hover:bg-white/92"
                     >
                       {/* Rotated Rounded-Diamond Icon Medallion */}
                       <div className="pt-1.5 pl-1.5">
@@ -243,7 +246,7 @@ export function AboutDiamondShowcase({
                           className={`flex h-12 w-12 shrink-0 rotate-45 items-center justify-center rounded-xl border transition-all duration-300 ${
                             isActive
                               ? 'scale-105 border-[#b3141b] bg-[#b3141b] text-white shadow-lg shadow-[#b3141b]/25'
-                              : 'border-slate-300 bg-white text-brand shadow-xs group-hover:border-[#b3141b] group-hover:bg-[#b3141b] group-hover:text-white'
+                              : 'border-slate-300 bg-white/95 text-brand shadow-xs group-hover:border-[#b3141b] group-hover:bg-[#b3141b] group-hover:text-white'
                           }`}
                         >
                           <div className="-rotate-45 transition-transform duration-300 group-hover:scale-110">
@@ -257,11 +260,11 @@ export function AboutDiamondShowcase({
                           <h3 className="text-base font-extrabold tracking-tight text-ink">
                             {row.title}
                           </h3>
-                          <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-steel/80">
+                          <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#4b5058]">
                             {row.code}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-xs leading-relaxed text-steel sm:text-sm">
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#3f4249] sm:text-sm">
                           {row.content}
                         </p>
                       </div>
@@ -317,7 +320,7 @@ export function AboutDiamondShowcase({
             {CORE_PILLARS.map((pillar) => (
               <div
                 key={pillar.tag}
-                className="tech-card lift flex h-full flex-col justify-between rounded-2xl border border-line/75 bg-white p-4 shadow-2xs"
+                className="tech-card lift flex h-full flex-col justify-between rounded-2xl border border-line/75 bg-white/92 p-4 shadow-xs backdrop-blur-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -329,7 +332,7 @@ export function AboutDiamondShowcase({
                     </span>
                   </div>
                   <h3 className="mt-2 text-base font-extrabold text-ink">{pillar.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-steel sm:text-sm">
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#3f4249] sm:text-sm">
                     {pillar.copy}
                   </p>
                 </div>
@@ -337,7 +340,7 @@ export function AboutDiamondShowcase({
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/70 bg-[#fafafb] px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line/70 bg-white/92 px-4 py-3 shadow-xs backdrop-blur-xs">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand">
                 <IconAward className="h-4 w-4" />
