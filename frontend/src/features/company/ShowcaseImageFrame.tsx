@@ -9,7 +9,7 @@ import type { PlateDiagramKind } from './companyProfileData'
 export function FrostedSectionBackdrop({
   imageSrc,
   rightEdgeTint = '',
-  imgClassName = '',
+  imgClassName = 'opacity-60',
   scrimClassName = '',
 }: {
   imageSrc: string
