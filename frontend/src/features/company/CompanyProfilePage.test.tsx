@@ -63,6 +63,10 @@ describe('CompanyProfilePage', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText(/Elmer E\. Donato/i).length).toBeGreaterThan(0)
     expect(screen.getByText(/Structural Welding & Fit-Up Bay/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/invest time and effort and combine them with integrity and good planning/i),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/ensure your vision comes to fruition/i)).toBeInTheDocument()
 
     // Capability tabs work cleanly
     const ssTab = screen.getByRole('tab', { name: /SS304 Custom Metalwork/i })

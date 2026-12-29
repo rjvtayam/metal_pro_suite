@@ -441,3 +441,28 @@ export const CORE_PILLARS = [
     copy: 'Supervised directly under General Manager Elmer E. Donato through inspection, accomplishment billing, and warranty.',
   },
 ] as const
+
+export const COMPANY_CREDO = {
+  services: {
+    code: '01 · STRATEGIC MANDATE',
+    title: 'Our Services',
+    text: 'As a step to overcome this challenging market, METAL-PRO was established as a strategic line of business to meet most industrial needs. We are proactive professionals always ready to assist valuable customers. We take special care to meet project specifications, industry standards and client requirements.',
+  },
+  philosophy: {
+    code: '02 · GUIDING PRINCIPLE',
+    title: 'Our Philosophy',
+    text: 'At METAL-PRO, we invest time and effort and combine them with integrity and good planning, so that our clients receive quality products and excellent service.',
+  },
+  mission: {
+    code: '03 · PURPOSE & PARTNERSHIP',
+    title: 'Our Mission',
+    lead: 'Communication is the key to our success. We have the ',
+    highlight: 'green thumb',
+    tail: ' and work with you to ensure your vision comes to fruition.',
+  },
+  vision: {
+    code: '04 · LONG-TERM OUTLOOK',
+    title: 'Our Vision',
+    text: 'To be the trusted industrial steel and custom SS304 fabrication partner across CALABARZON and Metro Manila—recognized for integrity, disciplined planning, safe site erection, and enduring workmanship.',
+  },
+} as const
