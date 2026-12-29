@@ -204,12 +204,12 @@ export function AboutDiamondShowcase({
                     <span className="h-2 w-2 rotate-45 rounded-[2px] bg-[#141519]" />
                   </div>
                   <span className="h-px w-10 bg-line" aria-hidden />
-                  <span className="ml-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-brand">
+                  <span className="ml-1 text-xs font-bold uppercase tracking-[0.24em] text-brand">
                     About Metal-Pro
                   </span>
                 </div>
 
-                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-ink sm:text-4xl">
                   Built for Heavy Industry from Raw Steel to Handover
                 </h2>
 
@@ -254,14 +254,14 @@ export function AboutDiamondShowcase({
 
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-base font-extrabold tracking-tight text-ink sm:text-lg">
+                          <h3 className="text-base font-extrabold tracking-tight text-ink">
                             {row.title}
                           </h3>
                           <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-steel/80">
                             {row.code}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-steel sm:text-[13.5px]">
+                        <p className="mt-1.5 text-xs leading-relaxed text-steel sm:text-sm">
                           {row.content}
                         </p>
                       </div>
@@ -306,12 +306,6 @@ export function AboutDiamondShowcase({
                     }
                   />
                 ))}
-
-                {/* Corner technical plate annotation */}
-                <div className="pointer-events-none absolute bottom-1 left-2 inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-white/90 px-3 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-steel shadow-xs backdrop-blur-xs">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#b3141b]" />
-                  <span>Click any diamond plate to inspect</span>
-                </div>
               </div>
             </Reveal>
           </div>
@@ -334,8 +328,10 @@ export function AboutDiamondShowcase({
                       <PillarIcon tag={pillar.tag} />
                     </span>
                   </div>
-                  <h3 className="mt-2 text-sm font-extrabold text-ink">{pillar.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-steel">{pillar.copy}</p>
+                  <h3 className="mt-2 text-base font-extrabold text-ink">{pillar.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-steel sm:text-sm">
+                    {pillar.copy}
+                  </p>
                 </div>
               </div>
             ))}
