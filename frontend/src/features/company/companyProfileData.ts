@@ -1,3 +1,19 @@
+const COMPANY_ASSET_FILES = import.meta.glob<string>(
+  '../../assets/company/*.{jpg,jpeg,png,webp,avif}',
+  { eager: true, import: 'default' },
+)
+
+function resolveCompanyAsset(slotKey: string): string | null {
+  for (const [assetPath, resolvedUrl] of Object.entries(COMPANY_ASSET_FILES)) {
+    const file = assetPath.split('/').pop() ?? ''
+    const stem = file.replace(/\.[^.]+$/, '').toLowerCase()
+    if (stem === slotKey.toLowerCase()) {
+      return resolvedUrl
+    }
+  }
+  return null
+}
+
 export const COMPANY_PROFILE_INFO = {
   legalName: 'Metal-Pro Industrial Products and Services',
   shortName: 'METAL-PRO',
@@ -30,6 +46,37 @@ export const COMPANY_PROFILE_INFO = {
     'Before/After Photo Closeout & Signed Warranty',
   ],
 } as const
+
+export type PlateDiagramKind =
+  | 'hero'
+  | 'canopy'
+  | 'mezzanine'
+  | 'ss304'
+  | 'racks'
+  | 'welding'
+  | 'ss304-bay'
+  | 'coating'
+  | 'erection'
+
+export interface ShowcaseVisualSpec {
+  slotKey: string
+  plateCode: string
+  title: string
+  caption: string
+  recommendedSize: string
+  diagram: PlateDiagramKind
+  imageSrc: string | null
+}
+
+export const HERO_SHOWCASE: ShowcaseVisualSpec = {
+  slotKey: 'hero-fabrication',
+  plateCode: 'ARCHIVE · PLATE 00',
+  title: 'Barandal Fabrication Floor & Structural Operations',
+  caption: 'Steel assembly bay, TIG stainless line & pre-dispatch inspection floor — Calamba, Laguna',
+  recommendedSize: '1600×900 px',
+  diagram: 'hero',
+  imageSrc: resolveCompanyAsset('hero-fabrication'),
+}
 
 export interface CapabilityPillar {
   id: string
@@ -123,21 +170,29 @@ export const CAPABILITY_PILLARS: CapabilityPillar[] = [
 
 export interface FabricatedWorkExample {
   id: 'canopy' | 'mezzanine' | 'ss304' | 'racks'
+  slotKey: string
+  plateCode: string
   code: string
   category: string
   title: string
   specSummary: string
+  recommendedSize: string
+  imageSrc: string | null
   specs: Array<{ label: string; value: string }>
 }
 
 export const FABRICATED_WORKS: FabricatedWorkExample[] = [
   {
     id: 'canopy',
+    slotKey: 'work-canopy',
+    plateCode: 'PLATE 01 · CANOPY',
     code: 'WORK · 01',
     category: 'Structural Steel',
     title: 'Loading Bay Canopies & Roof Trusses',
     specSummary:
       'Cantilevered or column-supported warehouse dock shelters protecting goods handling from rain and solar heat.',
+    recommendedSize: '1200×750 px',
+    imageSrc: resolveCompanyAsset('work-canopy'),
     specs: [
       { label: 'Frame', value: 'Wide-Flange / Tubular Truss' },
       { label: 'Finish', value: 'Epoxy Primer + Polyurethane' },
@@ -146,11 +201,15 @@ export const FABRICATED_WORKS: FabricatedWorkExample[] = [
   },
   {
     id: 'mezzanine',
+    slotKey: 'work-mezzanine',
+    plateCode: 'PLATE 02 · MEZZANINE',
     code: 'WORK · 02',
     category: 'Plant Expansion',
     title: 'Steel Mezzanines, Stairs & Catwalks',
     specSummary:
       'Heavy-duty intermediate storage decks, elevated maintenance catwalks, caged ladders, and safety handrails.',
+    recommendedSize: '1200×750 px',
+    imageSrc: resolveCompanyAsset('work-mezzanine'),
     specs: [
       { label: 'Decking', value: 'Checkered Plate / Grating' },
       { label: 'Safety', value: 'Toe-Boards & Dual Rails' },
@@ -159,11 +218,15 @@ export const FABRICATED_WORKS: FabricatedWorkExample[] = [
   },
   {
     id: 'ss304',
+    slotKey: 'work-ss304',
+    plateCode: 'PLATE 03 · SS304',
     code: 'WORK · 03',
     category: 'Cleanroom & Process',
     title: 'SS304 Plant Tables, Hoppers & Guards',
     specSummary:
       'Precision TIG-welded stainless fixtures with smooth sanitary bends designed for strict production floor hygiene.',
+    recommendedSize: '1200×750 px',
+    imageSrc: resolveCompanyAsset('work-ss304'),
     specs: [
       { label: 'Alloy', value: '304 Stainless Steel' },
       { label: 'Weld', value: 'Continuous TIG & Ground Smooth' },
@@ -172,16 +235,67 @@ export const FABRICATED_WORKS: FabricatedWorkExample[] = [
   },
   {
     id: 'racks',
+    slotKey: 'work-racks',
+    plateCode: 'PLATE 04 · UTILITY',
     code: 'WORK · 04',
     category: 'Utility & Protection',
     title: 'Pipe Racks, Bollards & Machine Guards',
     specSummary:
       'Overhead process piping supports, forklift impact barriers, and custom perimeter enclosures for critical equipment.',
+    recommendedSize: '1200×750 px',
+    imageSrc: resolveCompanyAsset('work-racks'),
     specs: [
       { label: 'Support', value: 'Channel & Angle Bracing' },
       { label: 'Color', value: 'Safety Yellow / Custom Spec' },
       { label: 'Field Fit', value: 'Survey-Matched Clearances' },
     ],
+  },
+]
+
+export interface GalleryItem extends ShowcaseVisualSpec {
+  locationTag: string
+}
+
+export const WORKSHOP_GALLERY: GalleryItem[] = [
+  {
+    slotKey: 'shop-welding',
+    plateCode: 'FACILITY · 01',
+    title: 'Structural Welding & Fit-Up Bay',
+    caption: 'Heavy wide-flange assembly, SMAW/MIG structural seams & jig squareness control.',
+    locationTag: 'Barandal Shop Floor',
+    recommendedSize: '1200×900 px',
+    diagram: 'welding',
+    imageSrc: resolveCompanyAsset('shop-welding'),
+  },
+  {
+    slotKey: 'shop-ss304-bay',
+    plateCode: 'FACILITY · 02',
+    title: 'SS304 Cleanroom & TIG Bench',
+    caption: 'Dedicated stainless fabrication zone isolated from carbon dust for sanitary welds.',
+    locationTag: 'Clean Fabrication Zone',
+    recommendedSize: '1200×900 px',
+    diagram: 'ss304-bay',
+    imageSrc: resolveCompanyAsset('shop-ss304-bay'),
+  },
+  {
+    slotKey: 'shop-coating',
+    plateCode: 'FACILITY · 03',
+    title: 'Surface Prep & Coating Stage',
+    caption: 'Degreasing, primer sealing, and polyurethane topcoat curing before dispatch.',
+    locationTag: 'Finishing Bay',
+    recommendedSize: '1200×900 px',
+    diagram: 'coating',
+    imageSrc: resolveCompanyAsset('shop-coating'),
+  },
+  {
+    slotKey: 'site-erection',
+    plateCode: 'FIELD OPS · 04',
+    title: 'Site Rigging & Plant Erection',
+    caption: 'Anchored column installation, overhead bolting & clean industrial-park handover.',
+    locationTag: 'CALABARZON & NCR Sites',
+    recommendedSize: '1200×900 px',
+    diagram: 'erection',
+    imageSrc: resolveCompanyAsset('site-erection'),
   },
 ]
 

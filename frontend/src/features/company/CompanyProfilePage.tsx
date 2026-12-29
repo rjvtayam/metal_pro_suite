@@ -3,101 +3,88 @@ import { Link } from 'react-router-dom'
 import letterhead from '../../assets/mpro_document_logo.png'
 import { Reveal } from '../../shared/lib/motion'
 import { Logo } from '../../shared/ui/Logo'
-import { IconArrow, IconAward, IconCheck, IconDoc, IconShield } from '../landing/LandingIcons'
+import { IconArrow, IconAward, IconCheck, IconDoc, IconShield, IconX } from '../landing/LandingIcons'
 import {
   CAPABILITY_PILLARS,
   COMPANY_PROFILE_INFO,
   CORE_PILLARS,
   EXECUTION_PHASES,
   FABRICATED_WORKS,
+  HERO_SHOWCASE,
   INDUSTRY_SECTORS,
   QA_HSE_STANDARDS,
   SHOP_CAPABILITIES,
-  type FabricatedWorkExample,
+  WORKSHOP_GALLERY,
+  type PlateDiagramKind,
 } from './companyProfileData'
+import { BlueprintDiagram, ShowcaseImageFrame } from './ShowcaseImageFrame'
 
 const PROFILE_SECTIONS = [
   ['#cp-overview', 'Overview'],
   ['#cp-works', 'Fabricated Works'],
+  ['#cp-gallery', 'Facility Gallery'],
   ['#cp-capabilities', 'Trade Scope'],
   ['#cp-workshop', 'Shop & Safety'],
   ['#cp-process', 'Execution'],
   ['#cp-contact', 'Location & RFQ'],
 ] as const
 
-function BlueprintDiagram({ kind }: { kind: FabricatedWorkExample['id'] }) {
-  const stroke = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  }
-
-  return (
-    <svg viewBox="0 0 180 86" className="h-20 w-full text-[#ef3b3f]" aria-hidden>
-      <defs>
-        <pattern id={`bp-grid-${kind}`} width="12" height="12" patternUnits="userSpaceOnUse">
-          <path d="M12 0H0V12" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="0.7" />
-        </pattern>
-      </defs>
-      <rect width="180" height="86" rx="8" fill="#0e1015" />
-      <rect width="180" height="86" rx="8" fill={`url(#bp-grid-${kind})`} />
-
-      {kind === 'canopy' && (
-        <g {...stroke} className="text-white/85">
-          <path d="M22 68V26l124-10v10L22 38" stroke="#ef3b3f" strokeWidth={2} />
-          <path d="M22 26l18 10 18-11 18 10 18-11 18 10 18-11 16 7" stroke="rgba(255,255,255,0.75)" />
-          <path d="M22 38v30M18 68h14" stroke="rgba(255,255,255,0.9)" strokeWidth={2.2} />
-          <path d="M146 26v24M140 50h12" strokeDasharray="3 3" stroke="rgba(255,255,255,0.45)" />
-          <path d="M14 72h152" stroke="rgba(255,255,255,0.28)" />
-        </g>
-      )}
-
-      {kind === 'mezzanine' && (
-        <g {...stroke} className="text-white/85">
-          <path d="M18 70h144" stroke="rgba(255,255,255,0.28)" />
-          <path d="M30 70V40h84v30M72 40v30" stroke="rgba(255,255,255,0.85)" strokeWidth={2} />
-          <path d="M28 40h88" stroke="#ef3b3f" strokeWidth={2.4} />
-          <path d="M32 26v14M52 26v14M72 26v14M92 26v14M112 26v14M30 26h84M30 33h84" stroke="rgba(255,255,255,0.7)" />
-          <path d="M114 40l30 30M124 40l26 26" stroke="#ef3b3f" />
-        </g>
-      )}
-
-      {kind === 'ss304' && (
-        <g {...stroke}>
-          <rect x="28" y="24" width="124" height="10" rx="2" stroke="#ef3b3f" strokeWidth={2} />
-          <path d="M36 34v34M144 34v34M36 56h108" stroke="rgba(255,255,255,0.85)" strokeWidth={1.9} />
-          <rect x="52" y="14" width="28" height="10" rx="1.5" stroke="rgba(255,255,255,0.65)" />
-          <path d="M100 34v12h36V34" stroke="rgba(255,255,255,0.65)" />
-          <path d="M20 72h140" stroke="rgba(255,255,255,0.28)" />
-        </g>
-      )}
-
-      {kind === 'racks' && (
-        <g {...stroke}>
-          <path d="M26 70V18M76 70V18M126 70V18" stroke="rgba(255,255,255,0.85)" strokeWidth={2} />
-          <path d="M18 30h140M18 48h140" stroke="#ef3b3f" strokeWidth={2.2} />
-          <circle cx="48" cy="24" r="4" stroke="rgba(255,255,255,0.75)" />
-          <circle cx="96" cy="24" r="4" stroke="rgba(255,255,255,0.75)" />
-          <circle cx="62" cy="42" r="3.5" stroke="rgba(255,255,255,0.75)" />
-          <path d="M148 70V52a5 5 0 0 1 10 0v18" stroke="#ef3b3f" strokeWidth={2} />
-          <path d="M16 72h150" stroke="rgba(255,255,255,0.28)" />
-        </g>
-      )}
-    </svg>
-  )
+interface LightboxPlate {
+  title: string
+  plateCode: string
+  caption: string
+  imageSrc: string | null
+  diagram: PlateDiagramKind
+  tag: string
 }
 
 export function CompanyProfilePage() {
   const [selectedCapId, setSelectedCapId] = useState(CAPABILITY_PILLARS[0].id)
   const [copiedDetails, setCopiedDetails] = useState(false)
   const [activeSection, setActiveSection] = useState('')
+  const [showTopBtn, setShowTopBtn] = useState(false)
+  const [lightbox, setLightbox] = useState<LightboxPlate | null>(null)
+  const [mapLoaded, setMapLoaded] = useState(false)
+  const [mapTimedOut, setMapTimedOut] = useState(false)
+
+  // Quick RFQ Brief Builder state
+  const [rfqTrade, setRfqTrade] = useState<string>(CAPABILITY_PILLARS[0].title)
+  const [rfqZone, setRfqZone] = useState<string>(COMPANY_PROFILE_INFO.coverageZones[0])
+  const [rfqNotes, setRfqNotes] = useState('')
+  const [copiedRfq, setCopiedRfq] = useState(false)
+
   const scrollLockUntilRef = useRef(0)
 
-  /* Scrollspy: same trigger line, bottom fallback and click-lock as the suite nav. */
+  /* Browser tab title specific to the Company Profile standalone view */
+  useEffect(() => {
+    const prevTitle = document.title
+    document.title = `Company Profile — ${COMPANY_PROFILE_INFO.legalName}`
+    return () => {
+      document.title = prevTitle
+    }
+  }, [])
+
+  /* Escape key closes active gallery lightbox */
+  useEffect(() => {
+    if (!lightbox) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightbox])
+
+  /* Map embed timeout fallback */
+  useEffect(() => {
+    if (mapLoaded) return
+    const timer = window.setTimeout(() => setMapTimedOut(true), 6000)
+    return () => window.clearTimeout(timer)
+  }, [mapLoaded])
+
+  /* Scrollspy + Back-to-Top visibility */
   useEffect(() => {
     const updateActive = () => {
+      setShowTopBtn(window.scrollY > 480)
       if (Date.now() < scrollLockUntilRef.current) return
       const nearBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 48
@@ -147,6 +134,22 @@ export function CompanyProfilePage() {
 
   const directionsUrl = `https://www.openstreetmap.org/directions?to=${COMPANY_PROFILE_INFO.lat}%2C${COMPANY_PROFILE_INFO.lng}`
 
+  const rfqSubject = `RFQ Inquiry: ${rfqTrade} (${rfqZone})`
+  const rfqBodyText = [
+    `Hello ${COMPANY_PROFILE_INFO.legalName} Estimating Team,`,
+    '',
+    'Please coordinate a site survey / fabrication quotation for the following scope:',
+    `- Trade Discipline: ${rfqTrade}`,
+    `- Site Location / Corridor: ${rfqZone}`,
+    `- Scope Notes: ${rfqNotes.trim() || '[Please attach dimensions, steel specs, or target schedule]'}`,
+    '',
+    'Sent via Metal-Pro Company Profile',
+  ].join('\n')
+
+  const rfqMailtoHref = `${COMPANY_PROFILE_INFO.emailHref}?subject=${encodeURIComponent(
+    rfqSubject,
+  )}&body=${encodeURIComponent(rfqBodyText)}`
+
   async function handleCopyCredentials() {
     const summary = [
       COMPANY_PROFILE_INFO.legalName,
@@ -162,6 +165,16 @@ export function CompanyProfilePage() {
       await navigator.clipboard.writeText(summary)
       setCopiedDetails(true)
       window.setTimeout(() => setCopiedDetails(false), 2000)
+    } catch {
+      /* ignore clipboard unavailability */
+    }
+  }
+
+  async function handleCopyRfqBrief() {
+    try {
+      await navigator.clipboard.writeText(`${rfqSubject}\n\n${rfqBodyText}`)
+      setCopiedRfq(true)
+      window.setTimeout(() => setCopiedRfq(false), 2000)
     } catch {
       /* ignore clipboard unavailability */
     }
@@ -230,6 +243,10 @@ export function CompanyProfilePage() {
             </button>
             <a
               href="#cp-contact"
+              onClick={(e) => {
+                e.preventDefault()
+                jumpTo('#cp-contact')
+              }}
               className="inline-flex min-h-[34px] items-center rounded-full bg-[#b3141b] px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
             >
               Request Quote
@@ -304,6 +321,10 @@ export function CompanyProfilePage() {
               <div className="mt-7 flex flex-wrap items-center gap-3 print:hidden">
                 <a
                   href="#cp-works"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    jumpTo('#cp-works')
+                  }}
                   className="group inline-flex items-center gap-2 rounded-full bg-[#b3141b] px-6 py-3 text-sm font-bold text-white shadow-xl shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
                 >
                   Inspect Fabricated Works
@@ -318,24 +339,26 @@ export function CompanyProfilePage() {
                 </button>
               </div>
 
-              <div className="mt-9 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {[
-                  { label: 'Core Trades', value: 'Steel · SS304 · Coating' },
-                  { label: 'Dispatch Base', value: 'Calamba, Laguna' },
-                  { label: 'Field Coverage', value: 'CALABARZON & NCR' },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-3 backdrop-blur-xs print:border-line print:bg-[#fafafb]"
-                  >
-                    <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/50 print:text-steel">
-                      {stat.label}
-                    </div>
-                    <div className="mt-1 text-xs font-extrabold text-white sm:text-sm print:text-ink">
-                      {stat.value}
-                    </div>
-                  </div>
-                ))}
+              {/* Hero Executive Image Plate */}
+              <div className="mt-7">
+                <ShowcaseImageFrame
+                  imageSrc={HERO_SHOWCASE.imageSrc}
+                  alt={HERO_SHOWCASE.title}
+                  plateCode={HERO_SHOWCASE.plateCode}
+                  caption={HERO_SHOWCASE.caption}
+                  diagram={HERO_SHOWCASE.diagram}
+                  aspectClass="aspect-[16/9]"
+                  onPreview={() =>
+                    setLightbox({
+                      title: HERO_SHOWCASE.title,
+                      plateCode: HERO_SHOWCASE.plateCode,
+                      caption: HERO_SHOWCASE.caption,
+                      imageSrc: HERO_SHOWCASE.imageSrc,
+                      diagram: HERO_SHOWCASE.diagram,
+                      tag: 'Barandal HQ Workshop',
+                    })
+                  }
+                />
               </div>
             </div>
 
@@ -433,6 +456,19 @@ export function CompanyProfilePage() {
                     </span>
                   </div>
                 </dl>
+
+                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line/60 pt-4 text-center">
+                  {[
+                    ['4 Trades', 'Steel · SS304 · Coat'],
+                    ['Barandal HQ', 'Calamba, Laguna'],
+                    ['NCR + South', 'Dispatch Corridor'],
+                  ].map(([title, sub]) => (
+                    <div key={title} className="rounded-xl bg-[#fafafb] px-2 py-2">
+                      <div className="text-xs font-extrabold text-ink">{title}</div>
+                      <div className="mt-0.5 font-mono text-[9px] text-steel">{sub}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -452,10 +488,15 @@ export function CompanyProfilePage() {
                   Built for Heavy Industry from Raw Steel to Final Handover
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-steel">
-                  Based in Barandal, Calamba City, <strong className="text-ink">Metal-Pro Industrial Products and Services</strong> serves plant engineers, facility managers, and general contractors who require dependable metal fabrication without jobsite delays or guesswork.
+                  Based in Barandal, Calamba City,{' '}
+                  <strong className="text-ink">{COMPANY_PROFILE_INFO.legalName}</strong> serves
+                  plant engineers, facility managers, and general contractors who require dependable
+                  metal fabrication without jobsite delays or guesswork.
                 </p>
                 <p className="mt-3 text-sm leading-relaxed text-steel sm:text-base">
-                  Every project is scoped on-site, fabricated in our dedicated Laguna workshop with verified material thickness and weld continuity, coated against corrosion, and erected safely by experienced field teams.
+                  Every project is scoped on-site, fabricated in our dedicated Laguna workshop with
+                  verified material thickness and weld continuity, coated against corrosion, and
+                  erected safely by experienced field teams.
                 </p>
 
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -464,7 +505,9 @@ export function CompanyProfilePage() {
                       Our Vision
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-ink">
-                      To be the premier industrial steel and custom SS304 fabrication partner across CALABARZON and Metro Manila—known for precision shop work, safe erection, and lasting finishes.
+                      To be the premier industrial steel and custom SS304 fabrication partner across
+                      CALABARZON and Metro Manila—known for precision shop work, safe erection, and
+                      lasting finishes.
                     </p>
                   </div>
                   <div className="rounded-2xl border border-line/70 bg-[#fafafb] p-5 print:break-inside-avoid">
@@ -472,7 +515,9 @@ export function CompanyProfilePage() {
                       Our Mission
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-ink">
-                      To deliver turnkey steel structures, protective coating systems, and cleanroom metalwork backed by transparent pricing, on-time installation, and written warranty coverage.
+                      To deliver turnkey steel structures, protective coating systems, and
+                      cleanroom metalwork backed by transparent pricing, on-time installation, and
+                      written warranty coverage.
                     </p>
                   </div>
                 </div>
@@ -523,11 +568,12 @@ export function CompanyProfilePage() {
                   What We Build &amp; Install for Industrial Facilities
                 </h2>
                 <p className="mt-3 text-base leading-relaxed text-steel">
-                  From heavy structural overhangs to sanitary stainless steel plant fixtures, every assembly is engineered to the operating load and site constraints.
+                  From heavy structural overhangs to sanitary stainless steel plant fixtures, every
+                  assembly is engineered to the operating load and site constraints.
                 </p>
               </div>
               <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-steel">
-                Custom Shop Drawings &amp; Field Fit
+                Click Any Plate to Inspect
               </div>
             </div>
           </Reveal>
@@ -539,7 +585,24 @@ export function CompanyProfilePage() {
                 className="tech-card lift flex flex-col justify-between rounded-2xl border border-line/75 bg-white p-4 shadow-xs print:break-inside-avoid print:shadow-none"
               >
                 <div>
-                  <BlueprintDiagram kind={work.id} />
+                  <ShowcaseImageFrame
+                    imageSrc={work.imageSrc}
+                    alt={work.title}
+                    plateCode={work.plateCode}
+                    caption={work.category}
+                    diagram={work.id}
+                    aspectClass="aspect-[16/10]"
+                    onPreview={() =>
+                      setLightbox({
+                        title: work.title,
+                        plateCode: work.plateCode,
+                        caption: work.specSummary,
+                        imageSrc: work.imageSrc,
+                        diagram: work.id,
+                        tag: work.category,
+                      })
+                    }
+                  />
                   <div className="mt-3.5 flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-brand">
                       {work.code}
@@ -551,9 +614,7 @@ export function CompanyProfilePage() {
                   <h3 className="mt-2 text-base font-extrabold leading-snug text-ink">
                     {work.title}
                   </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-steel">
-                    {work.specSummary}
-                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-steel">{work.specSummary}</p>
                 </div>
 
                 <dl className="mt-4 space-y-1.5 border-t border-line/60 pt-3 text-[11px]">
@@ -564,6 +625,69 @@ export function CompanyProfilePage() {
                     </div>
                   ))}
                 </dl>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* --------------------------- workshop & field visual gallery */}
+      <section
+        id="cp-gallery"
+        className="scroll-mt-24 border-t border-slate-200/80 bg-white py-12 text-ink sm:py-20 print:py-8"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
+          <Reveal>
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
+                  Workshop &amp; Site Operations Gallery
+                </div>
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-4xl">
+                  Inside the Barandal Shop &amp; Active Field Erection
+                </h2>
+                <p className="mt-3 text-base leading-relaxed text-steel">
+                  Dedicated bays separate heavy structural fabrication, clean SS304 metalwork, and
+                  industrial epoxy finishing prior to CALABARZON &amp; NCR site dispatch.
+                </p>
+              </div>
+              <div className="rounded-full border border-line/70 bg-[#fafafb] px-3.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-steel">
+                Calamba Facility Visuals
+              </div>
+            </div>
+          </Reveal>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {WORKSHOP_GALLERY.map((item) => (
+              <div
+                key={item.slotKey}
+                className="flex flex-col justify-between rounded-2xl border border-line/75 bg-[#fafafb] p-3.5 print:break-inside-avoid"
+              >
+                <ShowcaseImageFrame
+                  imageSrc={item.imageSrc}
+                  alt={item.title}
+                  plateCode={item.plateCode}
+                  caption={item.locationTag}
+                  diagram={item.diagram}
+                  aspectClass="aspect-[4/3]"
+                  onPreview={() =>
+                    setLightbox({
+                      title: item.title,
+                      plateCode: item.plateCode,
+                      caption: item.caption,
+                      imageSrc: item.imageSrc,
+                      diagram: item.diagram,
+                      tag: item.locationTag,
+                    })
+                  }
+                />
+                <div className="mt-3 px-0.5">
+                  <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-brand">
+                    {item.locationTag}
+                  </div>
+                  <h3 className="mt-1 text-sm font-extrabold text-ink">{item.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-steel">{item.caption}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -586,7 +710,8 @@ export function CompanyProfilePage() {
                 Four Specialized Fabrication &amp; Field Disciplines
               </h2>
               <p className="mt-3 text-base leading-relaxed text-white/70 print:text-steel">
-                Select any trade discipline below to inspect typical materials, shop deliverables, and plant applications.
+                Select any trade discipline below to inspect typical materials, shop deliverables, and
+                plant applications.
               </p>
             </div>
           </Reveal>
@@ -623,7 +748,7 @@ export function CompanyProfilePage() {
                     <div className="mt-1.5 text-base font-extrabold tracking-tight">
                       {cap.title}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-white/65 line-clamp-2 print:text-steel">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/65 print:text-steel">
                       {cap.summary}
                     </p>
                   </button>
@@ -716,7 +841,8 @@ export function CompanyProfilePage() {
                 Shop-Floor Capabilities &amp; Quality Control
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-steel sm:text-base">
-                Located in Calamba Hills Village 1, our fabrication workshop separates cutting, welding, trial fit-up, and industrial coating prep so structures arrive field-ready.
+                Located in Calamba Hills Village 1, our fabrication workshop separates cutting,
+                welding, trial fit-up, and industrial coating prep so structures arrive field-ready.
               </p>
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -854,7 +980,7 @@ export function CompanyProfilePage() {
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <div className="grid gap-6 lg:grid-cols-12">
-            {/* Embedded Workshop Map */}
+            {/* Embedded Workshop Map with Loading & Fallback Overlay */}
             <div className="flex flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0e1015] lg:col-span-6 print:hidden">
               <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs">
                 <div>
@@ -873,54 +999,147 @@ export function CompanyProfilePage() {
                   Directions ↗
                 </a>
               </div>
-              <div className="min-h-[260px] w-full flex-1 bg-[#191b22]">
+
+              <div className="relative min-h-[280px] w-full flex-1 overflow-hidden bg-[#191b22]">
+                {!mapLoaded && (
+                  <div className="hero-grid absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                    <div className="rounded-xl border border-white/15 bg-[#121318]/95 px-5 py-4 shadow-md backdrop-blur-xs">
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff8589]">
+                        {mapTimedOut ? 'Map embed unavailable' : 'Loading Workshop Map…'}
+                      </div>
+                      <div className="mt-1 text-sm font-bold text-white">
+                        Calamba Hills Village 1 · Barandal
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] text-white/60">
+                        {COMPANY_PROFILE_INFO.plusCode}
+                      </div>
+                      {mapTimedOut && (
+                        <a
+                          href={directionsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex min-h-[28px] items-center rounded-full bg-[#b3141b] px-4 py-1 text-xs font-semibold text-white transition hover:bg-[#d0181f]"
+                        >
+                          Open Interactive Directions ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <iframe
                   title="Metal-Pro Barandal Fabrication Workshop Map"
                   src={mapEmbedUrl}
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
-                  className="h-full w-full border-0"
+                  onLoad={() => {
+                    setMapLoaded(true)
+                    setMapTimedOut(false)
+                  }}
+                  onError={() => setMapTimedOut(true)}
+                  className={`relative z-10 h-full w-full border-0 transition-opacity duration-300 ${
+                    mapLoaded ? 'opacity-100' : 'pointer-events-none opacity-0'
+                  }`}
                 />
               </div>
             </div>
 
-            {/* Direct RFQ Card */}
-            <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#8d1016]/45 bg-gradient-to-br from-[#6d0c11] via-[#a31219] to-[#c41921] p-6 text-white shadow-2xl sm:p-8 lg:col-span-6 print:col-span-12 print:border-line print:bg-none print:text-ink print:shadow-none">
+            {/* Direct RFQ Brief Builder Card */}
+            <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#8d1016]/45 bg-gradient-to-br from-[#6d0c11] via-[#a31219] to-[#c41921] p-6 text-white shadow-2xl sm:p-7 lg:col-span-6 print:col-span-12 print:border-line print:bg-none print:text-ink print:shadow-none">
               <div className="hero-grid absolute inset-0 opacity-30 print:hidden" aria-hidden />
               <div className="relative">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/85 print:text-brand">
-                  Direct Project &amp; RFQ Inquiries
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-white/85 print:text-brand">
+                    Quick RFQ &amp; Site Survey Desk
+                  </span>
+                  <span className="font-mono text-[10px] text-white/80 print:text-steel">
+                    Mon–Sat · 8AM–5PM
+                  </span>
                 </div>
-                <h2 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-                  Request an On-Site Survey or Fabrication Quote
+                <h2 className="mt-2 text-2xl font-extrabold tracking-tight">
+                  Prepare a Fabrication Inquiry
                 </h2>
-                <p className="mt-2.5 text-sm leading-relaxed text-white/85 print:text-steel">
-                  Send engineering drawings, site measurements, or scope inquiries directly to our Barandal estimating desk ({COMPANY_PROFILE_INFO.operatingHours}).
-                </p>
 
-                <div className="mt-5 space-y-1.5 font-mono text-xs text-white/90 print:text-ink">
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 print:hidden">
+                  <label className="block">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/80">
+                      Trade Discipline
+                    </span>
+                    <select
+                      aria-label="Select RFQ trade discipline"
+                      value={rfqTrade}
+                      onChange={(e) => setRfqTrade(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/25 bg-black/25 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-white"
+                    >
+                      {CAPABILITY_PILLARS.map((c) => (
+                        <option key={c.id} value={c.title} className="text-ink">
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/80">
+                      Project Location
+                    </span>
+                    <select
+                      aria-label="Select RFQ project location"
+                      value={rfqZone}
+                      onChange={(e) => setRfqZone(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/25 bg-black/25 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-white"
+                    >
+                      {COMPANY_PROFILE_INFO.coverageZones.map((zone) => (
+                        <option key={zone} value={zone} className="text-ink">
+                          {zone}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <label className="mt-3 block print:hidden">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-white/80">
+                    Scope / Dimensions Note (Optional)
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={rfqNotes}
+                    onChange={(e) => setRfqNotes(e.target.value)}
+                    placeholder="e.g., 12m loading bay canopy in Carmelray, epoxy finish, target next month…"
+                    className="mt-1 w-full rounded-xl border border-white/25 bg-black/25 px-3 py-2 text-xs text-white placeholder:text-white/50 outline-none focus:border-white"
+                  />
+                </label>
+
+                <div className="mt-4 space-y-1 font-mono text-[11px] text-white/90 print:text-ink">
                   <div>
                     <strong className="font-bold">Shop:</strong> {COMPANY_PROFILE_INFO.operationsAddress}
                   </div>
                   <div>
-                    <strong className="font-bold">Coverage:</strong>{' '}
-                    {COMPANY_PROFILE_INFO.coverageZones.join(' · ')}
+                    <strong className="font-bold">Direct:</strong>{' '}
+                    {COMPANY_PROFILE_INFO.phoneDisplay} · {COMPANY_PROFILE_INFO.emailDisplay}
                   </div>
                 </div>
               </div>
 
-              <div className="relative mt-6 flex flex-wrap items-center gap-3 print:hidden">
+              <div className="relative mt-5 flex flex-wrap items-center gap-2.5 print:hidden">
+                <a
+                  href={rfqMailtoHref}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#9e1118] shadow-lg transition hover:bg-[#fafafb]"
+                >
+                  Send RFQ Email ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyRfqBrief()}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-black/25 px-4 py-2.5 text-xs font-semibold text-white transition hover:border-white hover:bg-black/40"
+                >
+                  {copiedRfq ? 'RFQ Brief Copied ✓' : 'Copy RFQ Brief'}
+                </button>
                 <a
                   href={COMPANY_PROFILE_INFO.phoneHref}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#9e1118] shadow-lg transition hover:bg-[#fafafb] sm:text-sm"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/15 px-4 py-2.5 text-xs font-semibold text-white transition hover:border-white"
                 >
                   Call {COMPANY_PROFILE_INFO.phoneDisplay}
-                </a>
-                <a
-                  href={COMPANY_PROFILE_INFO.emailHref}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-black/20 px-5 py-2.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:border-white hover:bg-black/35 sm:text-sm"
-                >
-                  Email {COMPANY_PROFILE_INFO.emailDisplay}
                 </a>
               </div>
             </div>
@@ -932,6 +1151,70 @@ export function CompanyProfilePage() {
           </div>
         </div>
       </section>
+
+      {/* -------------------------------------- Floating Back-to-Top button */}
+      {showTopBtn && (
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSection('')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          aria-label="Scroll to top"
+          className="fixed bottom-5 right-5 z-30 inline-flex min-h-[38px] items-center gap-1 rounded-full border border-white/20 bg-[#141519]/90 px-4 py-2 font-mono text-[11px] font-bold text-white shadow-xl backdrop-blur-md transition hover:border-[#ef3b3f] hover:bg-[#b3141b] print:hidden"
+        >
+          ↑ Top
+        </button>
+      )}
+
+      {/* -------------------------------------- Visual Plate Lightbox Modal */}
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.title}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightbox(null)
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs print:hidden"
+        >
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#121318] text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+              <div>
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#ff8589]">
+                  {lightbox.plateCode} · {lightbox.tag}
+                </div>
+                <h3 className="mt-0.5 text-base font-extrabold">{lightbox.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                aria-label="Close visual preview"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] text-white/80 transition hover:border-white/40 hover:text-white"
+              >
+                <IconX className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/12 bg-[#0c0e13]">
+                {lightbox.imageSrc ? (
+                  <img
+                    src={lightbox.imageSrc}
+                    alt={lightbox.title}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <BlueprintDiagram kind={lightbox.diagram} className="h-full w-full" />
+                )}
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-white/75 sm:text-sm">
+                {lightbox.caption}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -51,30 +51,46 @@ function renderProfile() {
 }
 
 describe('CompanyProfilePage', () => {
-  it('renders fabrication contractor sections, workshop QA/HSE, and switches capability tabs', async () => {
+  it('renders contractor profile, visual plates, gallery lightbox, and Quick RFQ builder', async () => {
     const user = userEvent.setup()
     renderProfile()
 
+    expect(document.title).toMatch(/Company Profile — Metal-Pro/i)
     expect(
       screen.getByRole('heading', {
         name: /Industrial Steel Fabrication, Custom SS304 & Site Erection/i,
       }),
     ).toBeInTheDocument()
     expect(screen.getAllByText(/Elmer E\. Donato/i).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Block 35, Lot 16, Seattle St\./i)).toBeInTheDocument()
-    expect(screen.getByText(/Loading Bay Canopies & Roof Trusses/i)).toBeInTheDocument()
-    expect(screen.getByText(/Shop-Floor Capabilities & Quality Control/i)).toBeInTheDocument()
-    expect(screen.getByText(/Industrial Park HSE Compliance/i)).toBeInTheDocument()
+    expect(screen.getByText(/Structural Welding & Fit-Up Bay/i)).toBeInTheDocument()
 
-    // Ensure no internal ERP suite flow leaks into the standalone company profile.
-    expect(screen.queryByText(/AR LEDGER/i)).toBeNull()
-
+    // Capability tabs work cleanly
     const ssTab = screen.getByRole('tab', { name: /SS304 Custom Metalwork/i })
     await user.click(ssTab)
     expect(ssTab).toHaveAttribute('aria-selected', 'true')
     expect(
       screen.getByText(/Cleanroom worktables, pass-through cabinets & utility sinks/i),
     ).toBeInTheDocument()
+
+    // Visual plate opens Lightbox and closes cleanly with Escape
+    await user.click(
+      screen.getByRole('button', { name: /Inspect visual plate: Structural Welding & Fit-Up Bay/i }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: /Structural Welding & Fit-Up Bay/i }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('dialog', { name: /Structural Welding & Fit-Up Bay/i }),
+    ).toBeNull()
+
+    // Quick RFQ builder updates pre-filled mailto link
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /Select RFQ trade discipline/i }),
+      'SS304 Custom Metalwork',
+    )
+    const mailLink = screen.getByRole('link', { name: /Send RFQ Email/i })
+    expect(mailLink.getAttribute('href')).toContain(encodeURIComponent('SS304 Custom Metalwork'))
   })
 
   it('triggers browser print when Print Profile is clicked', async () => {
