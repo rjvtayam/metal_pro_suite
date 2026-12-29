@@ -791,7 +791,7 @@ export function CompanyProfilePage() {
         id="cp-gallery"
         className="relative scroll-mt-24 overflow-hidden border-t border-slate-200/80 bg-white py-12 text-ink sm:py-20 print:py-8"
       >
-        <FrostedSectionBackdrop imageSrc={galleryBgImg} />
+        <FrostedSectionBackdrop imageSrc={galleryBgImg} imgClassName="opacity-50" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
           <Reveal>
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
