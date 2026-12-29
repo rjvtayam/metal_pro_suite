@@ -185,14 +185,14 @@ export function CompanyProfilePage() {
     <div className="min-h-screen overflow-x-clip bg-[#0c0e13] text-ink print:bg-white">
       {/* --------------------------------------------------- sticky header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0e0f12]/95 text-white backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 2xl:max-w-7xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 xl:gap-2 2xl:max-w-7xl">
           <div className="flex min-w-0 items-center gap-3">
             <Logo
               tone="dark"
               markClass="h-7 w-7"
               textClass="text-sm sm:text-base"
               tagline="Industrial Fabrication &amp; Contracting"
-              taglineClass="hidden sm:block xl:hidden 2xl:block"
+              taglineClass="hidden sm:block xl:hidden"
             />
           </div>
 
@@ -211,7 +211,7 @@ export function CompanyProfilePage() {
                     jumpTo(href)
                   }}
                   aria-current={active ? 'location' : undefined}
-                  className={`rounded-full whitespace-nowrap px-3 py-1.5 text-xs font-semibold transition xl:px-2.5 2xl:px-3 ${
+                  className={`rounded-full whitespace-nowrap px-3 py-1.5 text-xs font-semibold transition xl:px-2 2xl:px-3 ${
                     active
                       ? 'bg-white/12 text-white ring-1 ring-white/20'
                       : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
