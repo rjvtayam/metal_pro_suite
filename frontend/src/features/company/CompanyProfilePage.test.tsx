@@ -99,9 +99,11 @@ describe('CompanyProfilePage', () => {
     )
     await user.click(within(filterGroup).getByRole('button', { name: /All Works/i }))
 
-    // Visual plate opens Lightbox and closes cleanly with Escape
+    // Visual plate (diamond showcase or gallery card) opens Lightbox and closes cleanly with Escape
     await user.click(
-      screen.getByRole('button', { name: /Inspect visual plate: Structural Welding & Fit-Up Bay/i }),
+      screen.getAllByRole('button', {
+        name: /Inspect visual plate: Structural Welding & Fit-Up Bay/i,
+      })[0],
     )
     expect(
       screen.getByRole('dialog', { name: /Structural Welding & Fit-Up Bay/i }),

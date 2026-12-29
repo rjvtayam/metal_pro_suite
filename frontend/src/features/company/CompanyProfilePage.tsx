@@ -15,13 +15,11 @@ import {
   IconCopy,
   IconCraneRig,
   IconFactory,
-  IconHorizon,
   IconMail,
   IconPhone,
   IconPin,
   IconPrinter,
   IconRuler,
-  IconScale,
   IconSpark,
   IconSprayShield,
   IconSteelSheet,
@@ -30,9 +28,7 @@ import {
 } from './CompanyProfileIcons'
 import {
   CAPABILITY_PILLARS,
-  COMPANY_CREDO,
   COMPANY_PROFILE_INFO,
-  CORE_PILLARS,
   EXECUTION_PHASES,
   FABRICATED_WORKS,
   HERO_SHOWCASE,
@@ -42,6 +38,7 @@ import {
   WORKSHOP_GALLERY,
   type PlateDiagramKind,
 } from './companyProfileData'
+import { AboutDiamondShowcase } from './AboutDiamondShowcase'
 import { CompanyProfilePrintDocument } from './CompanyProfilePrintDocument'
 import { BlueprintDiagram, ShowcaseImageFrame } from './ShowcaseImageFrame'
 
@@ -91,13 +88,6 @@ function TradeIcon({ id, className = 'h-5 w-5' }: { id: string; className?: stri
     default:
       return <IconCraneRig className={className} />
   }
-}
-
-function PillarIcon({ tag, className = 'h-5 w-5' }: { tag: string; className?: string }) {
-  if (tag.includes('PRECISION')) return <IconRuler className={className} />
-  if (tag.includes('WORKMANSHIP')) return <IconSpark className={className} />
-  if (tag.includes('SAFETY')) return <IconShield className={className} />
-  return <IconAward className={className} />
 }
 
 function SectorIcon({ code, className = 'h-5 w-5' }: { code: string; className?: string }) {
@@ -272,16 +262,16 @@ export function CompanyProfilePage() {
       <div className="print:hidden">
         {/* --------------------------------------------------- sticky header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0e0f12]/95 text-white backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 xl:gap-2 2xl:max-w-7xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5 xl:gap-2 2xl:max-w-7xl">
           <Link
             to="/"
             aria-label="METAL-PRO — go to home page"
-            className="flex min-w-0 items-center gap-3"
+            className="flex shrink-0 items-center whitespace-nowrap"
           >
             <Logo
               tone="dark"
-              markClass="h-7 w-7"
-              textClass="text-sm sm:text-base"
+              markClass="h-6 w-6 sm:h-7 sm:w-7"
+              textClass="text-[13px] sm:text-base"
               tagline="Industrial Fabrication &amp; Contracting"
               taglineClass="hidden sm:block xl:hidden"
             />
@@ -317,7 +307,7 @@ export function CompanyProfilePage() {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link
               to="/"
               className="hidden items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white sm:inline-flex xl:hidden 2xl:inline-flex"
@@ -327,11 +317,13 @@ export function CompanyProfilePage() {
             </Link>
             <button
               type="button"
+              aria-label="Print Profile"
               onClick={() => window.print()}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 hover:bg-white/12"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:border-white/40 hover:bg-white/12 sm:px-3.5 sm:text-xs"
             >
               <IconPrinter className="h-3.5 w-3.5 text-[#ff8589]" />
-              <span>Print Profile</span>
+              <span className="hidden sm:inline">Print Profile</span>
+              <span className="sm:hidden">Print</span>
             </button>
             <a
               href="#cp-contact"
@@ -339,7 +331,7 @@ export function CompanyProfilePage() {
                 e.preventDefault()
                 jumpTo('#cp-contact')
               }}
-              className="inline-flex min-h-[34px] items-center rounded-full bg-[#b3141b] px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
+              className="inline-flex min-h-[34px] items-center whitespace-nowrap rounded-full bg-[#b3141b] px-3 py-1.5 text-[11px] font-bold text-white shadow-lg shadow-[#b3141b]/30 transition hover:bg-[#d0181f] sm:px-4 sm:text-xs"
             >
               Request Quote
             </a>
@@ -393,7 +385,10 @@ export function CompanyProfilePage() {
           <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-7">
               <div className="anim-fade-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/85 print:border-line print:text-brand">
-                <span className="anim-ping h-1.5 w-1.5 rounded-full bg-[#ef3b3f]" />
+                <span className="relative flex h-2 w-2">
+                  <span className="anim-ping absolute inset-0 rounded-full bg-[#ef3b3f]" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#ef3b3f]" />
+                </span>
                 Corporate Profile · Barandal, Calamba, Laguna
               </div>
 
@@ -510,14 +505,14 @@ export function CompanyProfilePage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 border-t border-line/60 pt-3.5 sm:grid-cols-2">
-                    <div className="flex items-start gap-2">
+                  <div className="grid grid-cols-1 gap-3 border-t border-line/60 pt-3.5 sm:grid-cols-12">
+                    <div className="flex items-start gap-2 sm:col-span-5">
                       <IconPhone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
                       <div>
                         <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
                           Telefax / Direct Line
                         </dt>
-                        <dd className="mt-0.5 font-mono font-bold text-ink">
+                        <dd className="mt-0.5 font-mono text-[11px] font-bold text-ink">
                           <a
                             href={COMPANY_PROFILE_INFO.phoneHref}
                             className="transition hover:text-brand"
@@ -527,13 +522,13 @@ export function CompanyProfilePage() {
                         </dd>
                       </div>
                     </div>
-                    <div className="flex min-w-0 items-start gap-2">
+                    <div className="flex min-w-0 items-start gap-2 sm:col-span-7">
                       <IconMail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
                       <div className="min-w-0">
                         <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
                           RFQ &amp; Admin Email
                         </dt>
-                        <dd className="mt-0.5 truncate font-mono font-bold text-ink">
+                        <dd className="mt-0.5 break-all font-mono text-[11px] font-bold text-ink">
                           <a
                             href={COMPANY_PROFILE_INFO.emailHref}
                             className="transition hover:text-brand"
@@ -645,191 +640,7 @@ export function CompanyProfilePage() {
       </section>
 
       {/* ---------------------------------- corporate overview & mandate */}
-      <section id="cp-overview" className="scroll-mt-24 bg-white py-12 text-ink sm:py-20 print:py-8">
-        <div className="mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
-          <Reveal>
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-stretch">
-              <div className="flex flex-col justify-between lg:col-span-6">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.24em] text-brand">
-                    About Metal-Pro
-                  </div>
-                  <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-4xl">
-                    Built for Heavy Industry from Raw Steel to Final Handover
-                  </h2>
-
-                  {/* Official Our Services corporate mandate block */}
-                  <div className="lift relative mt-5 overflow-hidden rounded-2xl border border-line/75 bg-[#fafafb] p-5 sm:p-6 print:break-inside-avoid">
-                    <span
-                      className="pointer-events-none absolute inset-y-4 left-0 w-1 rounded-r-full bg-[#b3141b]"
-                      aria-hidden
-                    />
-                    <div className="flex items-center justify-between gap-2 pl-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-light text-brand">
-                          <IconCompass className="h-3.5 w-3.5" />
-                        </span>
-                        {COMPANY_CREDO.services.title}
-                      </span>
-                      <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-steel">
-                        {COMPANY_CREDO.services.code}
-                      </span>
-                    </div>
-                    <p className="mt-2.5 pl-2 text-sm leading-relaxed text-ink sm:text-[15px]">
-                      {COMPANY_CREDO.services.text}
-                    </p>
-                  </div>
-
-                  <p className="mt-4 text-sm leading-relaxed text-steel sm:text-base">
-                    Operating from our Barandal, Calamba fabrication shop,{' '}
-                    <strong className="text-ink">{COMPANY_PROFILE_INFO.legalName}</strong> pairs
-                    verified material thickness and weld continuity with protective industrial
-                    coatings and disciplined on-site erection crews.
-                  </p>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line/65 bg-white px-4 py-3 shadow-2xs print:break-inside-avoid">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand">
-                      <IconAward className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <div className="text-xs font-extrabold text-ink">
-                        {COMPANY_PROFILE_INFO.generalManager}
-                      </div>
-                      <div className="font-mono text-[10px] text-steel">
-                        {COMPANY_PROFILE_INFO.managerTitle} · Barandal, Calamba HQ
-                      </div>
-                    </div>
-                  </div>
-                  <span className="hidden rounded-full border border-line/70 bg-[#fafafb] px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-steel sm:inline-block">
-                    Direct Supervision
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:col-span-6">
-                {CORE_PILLARS.map((pillar) => (
-                  <div
-                    key={pillar.tag}
-                    className="tech-card lift relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-line/75 bg-white p-5 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.18)] print:break-inside-avoid print:shadow-none"
-                  >
-                    <span
-                      className="pointer-events-none absolute left-2.5 top-2.5 h-2 w-2 rounded-tl border-l border-t border-brand/40"
-                      aria-hidden
-                    />
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-                          {pillar.tag}
-                        </span>
-                        <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-brand/15 bg-brand-light/70 text-brand">
-                          <PillarIcon tag={pillar.tag} className="h-4 w-4" />
-                        </span>
-                      </div>
-                      <h3 className="mt-2.5 text-base font-extrabold tracking-tight text-ink">
-                        {pillar.title}
-                      </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-steel sm:text-sm">
-                        {pillar.copy}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-steel">
-                      <IconShield className="h-3.5 w-3.5 text-brand" />
-                      <span>Contractor Standard</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Philosophy · Mission · Vision 3-card executive triad */}
-            <div className="mt-8 grid auto-rows-fr gap-4 md:grid-cols-3">
-              <Reveal delay={40}>
-                <div className="tech-card lift relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-line/75 bg-gradient-to-br from-white via-white to-[#f8f9fc] p-6 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.16)] print:break-inside-avoid print:shadow-none">
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#b3141b]"
-                    aria-hidden
-                  />
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-                        <IconScale className="h-4 w-4" />
-                        {COMPANY_CREDO.philosophy.title}
-                      </span>
-                      <span className="rounded-md bg-[#f1f3f7] px-2 py-0.5 font-mono text-[9.5px] font-bold text-steel">
-                        01
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm leading-relaxed font-medium text-ink sm:text-[15px]">
-                      {COMPANY_CREDO.philosophy.text}
-                    </p>
-                  </div>
-                  <div className="mt-5 border-t border-line/50 pt-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-steel">
-                    Integrity &amp; Planning
-                  </div>
-                </div>
-              </Reveal>
-
-              <Reveal delay={110}>
-                <div className="tech-card lift relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-line/75 bg-gradient-to-br from-white via-white to-[#f8f9fc] p-6 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.16)] print:break-inside-avoid print:shadow-none">
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#141519]"
-                    aria-hidden
-                  />
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-                        <IconTarget className="h-4 w-4" />
-                        {COMPANY_CREDO.mission.title}
-                      </span>
-                      <span className="rounded-md bg-[#141519] px-2 py-0.5 font-mono text-[9.5px] font-bold text-white">
-                        02
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm leading-relaxed font-medium text-ink sm:text-[15px]">
-                      {COMPANY_CREDO.mission.lead}
-                      <em className="italic font-semibold text-brand">
-                        {COMPANY_CREDO.mission.highlight}
-                      </em>
-                      {COMPANY_CREDO.mission.tail}
-                    </p>
-                  </div>
-                  <div className="mt-5 border-t border-line/50 pt-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-steel">
-                    Communication &amp; Delivery
-                  </div>
-                </div>
-              </Reveal>
-
-              <Reveal delay={180}>
-                <div className="tech-card lift relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-line/75 bg-gradient-to-br from-white via-white to-[#f8f9fc] p-6 shadow-[0_12px_30px_-18px_rgba(15,23,42,0.16)] print:break-inside-avoid print:shadow-none">
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#b3141b]"
-                    aria-hidden
-                  />
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-brand">
-                        <IconHorizon className="h-4 w-4" />
-                        {COMPANY_CREDO.vision.title}
-                      </span>
-                      <span className="rounded-md bg-[#f1f3f7] px-2 py-0.5 font-mono text-[9.5px] font-bold text-steel">
-                        03
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm leading-relaxed font-medium text-ink sm:text-[15px]">
-                      {COMPANY_CREDO.vision.text}
-                    </p>
-                  </div>
-                  <div className="mt-5 border-t border-line/50 pt-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-steel">
-                    Regional Industrial Leadership
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-          </Reveal>
-        </div>
-      </section>
+      <AboutDiamondShowcase onSelectPlate={setLightbox} />
 
       {/* ------------------------------- representative fabricated works */}
       <section
