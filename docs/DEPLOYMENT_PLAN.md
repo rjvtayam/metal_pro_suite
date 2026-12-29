@@ -366,7 +366,7 @@ rollback never meets a schema it cannot run against.
 - [ ] Create client → `CLT-2026-0001` (fresh Neon numbering, no residue)
 - [ ] Quotation create → issue → **PDF download renders** (Chromium fits in 512 MB, D1 canary)
 - [ ] Two browser tabs: action in tab A updates tab B (**SSE live**, F1)
-- [ ] Idle 30 min → UptimeRobot kept it awake (no sleep); if it did sleep, first request wakes in ~1 min
+- [x] Idle 30 min → UptimeRobot kept it awake (no sleep); if it did sleep, first request wakes in ~1 min
 - [ ] Media upload (Neon Object Storage, D5) → thumbnail renders → signed URL works **after a redeploy**
 - [x] Password-reset mail sends via the **Resend HTTP API** (port 443) and the link opens the SPA
 - [ ] Wrong password 10× → throttled (F6, proves P0-4 IP plumbing); audit shows real IPs
