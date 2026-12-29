@@ -69,6 +69,13 @@ describe('CompanyProfilePage', () => {
     ).toBeGreaterThan(0)
     expect(screen.getAllByText(/ensure your vision comes to fruition/i).length).toBeGreaterThan(0)
 
+    // Hero quick-jump trade pill activates the corresponding Trade Scope tab
+    await user.click(screen.getByRole('button', { name: /03 · SURFACE.*Protective Coating Systems/i }))
+    expect(screen.getByRole('tab', { name: /Protective Coating Systems/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+
     // Capability tabs work cleanly
     const ssTab = screen.getByRole('tab', { name: /SS304 Custom Metalwork/i })
     await user.click(ssTab)

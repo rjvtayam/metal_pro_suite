@@ -199,13 +199,19 @@ export function IconCamera({ className }: { className?: string }) {
 /**
  * Architectural rotating circular stamp seal for Hero focal balance.
  */
-export function CapabilitySealSvg({ className = '' }: { className?: string }) {
+export function CapabilitySealSvg({
+  className = '',
+  positionClass = 'relative',
+}: {
+  className?: string
+  positionClass?: string
+}) {
   const uid = useId().replace(/:/g, '')
   const ringId = `cp-seal-ring-${uid}`
 
   return (
     <div
-      className={`relative flex h-24 w-24 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)] backdrop-blur-md ${className}`}
+      className={`${positionClass} flex h-24 w-24 items-center justify-center rounded-full border border-white/15 bg-[#121318]/95 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.85)] backdrop-blur-md ${className}`}
       aria-hidden
     >
       <svg viewBox="0 0 120 120" className="anim-spin-slow h-[88px] w-[88px] text-white/80">

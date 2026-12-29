@@ -372,7 +372,7 @@ export function CompanyProfilePage() {
       </header>
 
       {/* -------------------------------------------------- executive hero */}
-      <section className="relative overflow-hidden bg-[#0c0e13] py-12 text-white sm:py-20 print:bg-white print:py-6 print:text-ink">
+      <section className="relative overflow-hidden bg-[#0c0e13] pb-10 pt-8 text-white sm:pb-14 sm:pt-12 lg:pb-16 lg:pt-14 print:bg-white print:py-6 print:text-ink">
         <div className="hero-grid hero-grid-animated absolute inset-0 opacity-75 print:hidden" aria-hidden />
         <div
           className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-[#b3141b]/28 blur-[120px] print:hidden"
@@ -384,8 +384,9 @@ export function CompanyProfilePage() {
         />
 
         <div className="relative mx-auto max-w-6xl px-4 sm:px-5 2xl:max-w-7xl">
-          <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
+          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* Left Column: Catchy Executive Pitch + Interactive Trade Quick-Jump Index */}
+            <div className="lg:col-span-6">
               <div className="anim-fade-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-white/85 print:border-line print:text-brand">
                 <span className="relative flex h-2 w-2">
                   <span className="anim-ping absolute inset-0 rounded-full bg-[#ef3b3f]" />
@@ -394,27 +395,30 @@ export function CompanyProfilePage() {
                 Corporate Profile · Barandal, Calamba, Laguna
               </div>
 
-              <h1 className="anim-fade-up delay-1 mt-5 text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl print:text-3xl print:text-ink">
-                Industrial Steel Fabrication, Custom SS304 &amp; Site Erection.
+              <h1 className="anim-fade-up delay-1 mt-5 text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.1rem] print:text-3xl print:text-ink">
+                Industrial Steel Fabrication,{' '}
+                <span className="anim-gradient-pan bg-gradient-to-r from-[#ef3b3f] via-[#ff7b80] to-[#ef3b3f] bg-clip-text text-transparent">
+                  Custom SS304 &amp; Site Erection.
+                </span>
               </h1>
 
-              <p className="anim-fade-up delay-2 mt-5 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg print:text-steel">
+              <p className="anim-fade-up delay-2 mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base lg:text-[17px] print:text-steel">
                 <strong className="font-bold text-white print:text-ink">
                   {COMPANY_PROFILE_INFO.legalName}
                 </strong>{' '}
                 engineers, fabricates, coats, and installs heavy structural steelwork and custom
-                stainless steel systems for manufacturing plants, industrial parks, logistics bays,
-                and commercial facilities across CALABARZON and Metro Manila.
+                stainless steel systems for manufacturing plants, logistics bays, and industrial
+                parks across CALABARZON &amp; Metro Manila.
               </p>
 
-              <div className="anim-fade-up delay-3 mt-7 flex flex-wrap items-center gap-3 print:hidden">
+              <div className="anim-fade-up delay-3 mt-6 flex flex-wrap items-center gap-3 print:hidden">
                 <a
                   href="#cp-works"
                   onClick={(e) => {
                     e.preventDefault()
                     jumpTo('#cp-works')
                   }}
-                  className="group inline-flex items-center gap-2 rounded-full bg-[#b3141b] px-6 py-3 text-sm font-bold text-white shadow-xl shadow-[#b3141b]/30 transition hover:bg-[#d0181f]"
+                  className="group inline-flex items-center gap-2 rounded-full bg-[#b3141b] px-6 py-3 text-sm font-bold text-white shadow-xl shadow-[#b3141b]/35 transition hover:bg-[#d0181f] hover:shadow-[#b3141b]/55 active:scale-[.98]"
                 >
                   Inspect Fabricated Works
                   <IconArrow className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -429,15 +433,51 @@ export function CompanyProfilePage() {
                 </button>
               </div>
 
-              {/* Hero Executive Image Plate + Rotating Capability Seal */}
-              <div className="anim-fade-up delay-4 relative mt-7">
+              {/* 4 Interactive Trade Quick-Jump Pills */}
+              <div className="anim-fade-up delay-4 mt-7 border-t border-white/10 pt-5 print:hidden">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-white/50">
+                  Core Fabrication Disciplines · Quick Jump
+                </div>
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {CAPABILITY_PILLARS.map((cap) => (
+                    <button
+                      key={cap.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCapId(cap.id)
+                        jumpTo('#cp-capabilities')
+                      }}
+                      className="group flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-left transition hover:border-[#ef3b3f]/60 hover:bg-[#b3141b]/18"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#b3141b]/25 text-[#ff8589] ring-1 ring-[#ef3b3f]/30 transition group-hover:bg-[#b3141b] group-hover:text-white">
+                        <TradeIcon id={cap.id} className="h-3.5 w-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono text-[8.5px] font-bold uppercase tracking-wider text-white/50">
+                          {cap.code}
+                        </div>
+                        <div className="truncate text-xs font-bold text-white/90 group-hover:text-white">
+                          {cap.title}
+                        </div>
+                      </div>
+                      <IconArrow className="h-3.5 w-3.5 shrink-0 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-[#ff8589]" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Unified Dark-Glass Flagship Visual + Docked Vendor Dossier */}
+            <div className="anim-fade-up delay-2 relative lg:col-span-6">
+              {/* Top Flagship Showcase Frame with Rotating Seal visible above the fold */}
+              <div className="relative rounded-2xl border border-white/15 bg-[#121319] p-2.5 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.8)]">
                 <ShowcaseImageFrame
                   imageSrc={HERO_SHOWCASE.imageSrc}
                   alt={HERO_SHOWCASE.title}
                   plateCode={HERO_SHOWCASE.plateCode}
                   caption={HERO_SHOWCASE.caption}
                   diagram={HERO_SHOWCASE.diagram}
-                  aspectClass="aspect-[16/9]"
+                  aspectClass="aspect-[2/1]"
                   eager
                   onPreview={() =>
                     setLightbox({
@@ -450,130 +490,124 @@ export function CompanyProfilePage() {
                     })
                   }
                 />
-                <CapabilitySealSvg className="pointer-events-none absolute -bottom-5 right-4 hidden md:flex" />
+                <CapabilitySealSvg
+                  positionClass="absolute"
+                  className="pointer-events-none -right-3 -top-5 z-20 hidden md:flex"
+                />
               </div>
-            </div>
 
-            {/* Official Corporate & Vendor Dossier Card */}
-            <div className="anim-fade-up delay-2 lg:col-span-5">
-              <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white p-5 text-ink shadow-[0_28px_64px_-20px_rgba(0,0,0,0.75)] sm:rounded-3xl sm:p-7 print:break-inside-avoid print:border-line print:shadow-none">
+              {/* Docked Dark-HUD Official Vendor Dossier Card */}
+              <div className="tech-card tech-card-dark relative mt-3.5 overflow-hidden rounded-2xl border border-white/15 p-5 text-white shadow-[0_28px_64px_-20px_rgba(0,0,0,0.85)] print:break-inside-avoid print:border-line print:bg-white print:text-ink print:shadow-none">
                 <div
-                  className="sweep-thin pointer-events-none absolute inset-x-0 top-0 h-1.5 overflow-hidden bg-gradient-to-r from-[#8d1016] via-[#b3141b] to-[#ef3b3f]"
+                  className="sweep-thin pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-gradient-to-r from-[#8d1016] via-[#ef3b3f] to-[#8d1016]"
                   aria-hidden
                 />
-                <div className="flex items-start justify-between gap-4 border-b border-dashed border-line pb-5 pt-1">
-                  <img
-                    src={letterhead}
-                    alt={COMPANY_PROFILE_INFO.legalName}
-                    className="h-12 w-auto sm:h-14"
-                  />
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+
+                {/* Clean White Letterhead Header Strip inside Dark HUD Card */}
+                <div className="flex items-center justify-between gap-2.5 border-b border-white/10 pb-3.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="shrink-0 rounded-lg bg-white px-2 py-1 shadow-sm">
+                      <img
+                        src={letterhead}
+                        alt={COMPANY_PROFILE_INFO.legalName}
+                        className="h-7 w-auto"
+                      />
+                    </div>
+                    <div className="hidden min-w-0 sm:block">
+                      <div className="font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[#ff8589]">
+                        Official Vendor Dossier
+                      </div>
+                      <div className="truncate text-[11.5px] font-extrabold text-white">
+                        {COMPANY_PROFILE_INFO.legalName}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                     Fabrication Hub
                   </span>
                 </div>
 
-                <dl className="mt-5 space-y-3.5 text-xs">
-                  <div>
-                    <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
-                      Registered Trade Name
-                    </dt>
-                    <dd className="mt-0.5 text-sm font-extrabold text-ink">
-                      {COMPANY_PROFILE_INFO.legalName}
-                    </dd>
-                  </div>
-
-                  <div className="flex items-start gap-2.5">
-                    <IconPin className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-                    <div>
-                      <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
+                {/* Compact Structured Credentials Grid */}
+                <dl className="mt-3.5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                  <div className="flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                    <IconPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef3b3f]" />
+                    <div className="min-w-0">
+                      <dt className="font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-white/50">
                         Fabrication Shop &amp; Yard
                       </dt>
-                      <dd className="mt-0.5 leading-relaxed font-medium text-ink">
+                      <dd className="mt-0.5 text-[11px] leading-snug font-medium text-white/90">
                         {COMPANY_PROFILE_INFO.operationsAddress}
                       </dd>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-2.5">
-                    <IconBuilding className="mt-0.5 h-4 w-4 shrink-0 text-steel" />
-                    <div>
-                      <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
-                        Corporate Office Address
+                  <div className="flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                    <IconBuilding className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/60" />
+                    <div className="min-w-0">
+                      <dt className="font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-white/50">
+                        Corporate Office
                       </dt>
-                      <dd className="mt-0.5 leading-relaxed font-medium text-ink">
+                      <dd className="mt-0.5 text-[11px] leading-snug font-medium text-white/90">
                         {COMPANY_PROFILE_INFO.registeredAddress}
                       </dd>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 border-t border-line/60 pt-3.5 sm:grid-cols-12">
-                    <div className="flex items-start gap-2 sm:col-span-5">
-                      <IconPhone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
-                      <div>
-                        <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
-                          Telefax / Direct Line
-                        </dt>
-                        <dd className="mt-0.5 font-mono text-[11px] font-bold text-ink">
-                          <a
-                            href={COMPANY_PROFILE_INFO.phoneHref}
-                            className="transition hover:text-brand"
-                          >
-                            {COMPANY_PROFILE_INFO.phoneDisplay}
-                          </a>
-                        </dd>
-                      </div>
-                    </div>
-                    <div className="flex min-w-0 items-start gap-2 sm:col-span-7">
-                      <IconMail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
-                      <div className="min-w-0">
-                        <dt className="font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-steel">
-                          RFQ &amp; Admin Email
-                        </dt>
-                        <dd className="mt-0.5 break-all font-mono text-[11px] font-bold text-ink">
-                          <a
-                            href={COMPANY_PROFILE_INFO.emailHref}
-                            className="transition hover:text-brand"
-                          >
-                            {COMPANY_PROFILE_INFO.emailDisplay}
-                          </a>
-                        </dd>
-                      </div>
+                  <div className="flex items-start gap-2 rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                    <IconPhone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef3b3f]" />
+                    <div>
+                      <dt className="font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-white/50">
+                        Telefax / Direct Line
+                      </dt>
+                      <dd className="mt-0.5 font-mono text-[11px] font-bold text-white">
+                        <a
+                          href={COMPANY_PROFILE_INFO.phoneHref}
+                          className="transition hover:text-[#ff8589]"
+                        >
+                          {COMPANY_PROFILE_INFO.phoneDisplay}
+                        </a>
+                      </dd>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-line/60 bg-[#fafafb] px-3.5 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-light text-brand">
-                        <IconAward className="h-4 w-4" />
-                      </span>
-                      <div>
-                        <div className="font-mono text-[9px] font-bold uppercase tracking-wider text-steel">
-                          {COMPANY_PROFILE_INFO.managerTitle}
-                        </div>
-                        <div className="text-xs font-extrabold text-ink">
-                          {COMPANY_PROFILE_INFO.generalManager}
-                        </div>
-                      </div>
+                  <div className="flex min-w-0 items-start gap-2 rounded-xl border border-white/8 bg-white/[0.03] p-2.5">
+                    <IconMail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef3b3f]" />
+                    <div className="min-w-0">
+                      <dt className="font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-white/50">
+                        RFQ &amp; Admin Email
+                      </dt>
+                      <dd className="mt-0.5 break-all font-mono text-[11px] font-bold text-white">
+                        <a
+                          href={COMPANY_PROFILE_INFO.emailHref}
+                          className="transition hover:text-[#ff8589]"
+                        >
+                          {COMPANY_PROFILE_INFO.emailDisplay}
+                        </a>
+                      </dd>
                     </div>
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-steel">
-                      <IconClock className="h-3 w-3 text-brand" />
-                      <span>{COMPANY_PROFILE_INFO.plusCode}</span>
-                    </span>
                   </div>
                 </dl>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line/60 pt-4 text-center">
-                  {[
-                    ['4 Trades', 'Steel · SS304 · Coat'],
-                    ['Barandal HQ', 'Calamba, Laguna'],
-                    ['NCR + South', 'Dispatch Corridor'],
-                  ].map(([title, sub]) => (
-                    <div key={title} className="rounded-xl bg-[#fafafb] px-2 py-2">
-                      <div className="text-xs font-extrabold text-ink">{title}</div>
-                      <div className="mt-0.5 font-mono text-[9px] text-steel">{sub}</div>
+                {/* General Manager & Plus Code Endorsement Bar */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b3141b]/25 text-[#ff8589] ring-1 ring-[#ef3b3f]/40">
+                      <IconAward className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <div className="font-mono text-[8.5px] font-bold uppercase tracking-wider text-white/55">
+                        {COMPANY_PROFILE_INFO.managerTitle}
+                      </div>
+                      <div className="text-xs font-extrabold text-white">
+                        {COMPANY_PROFILE_INFO.generalManager}
+                      </div>
                     </div>
-                  ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold text-white/75">
+                    <IconClock className="h-3 w-3 text-[#ff8589]" />
+                    <span>{COMPANY_PROFILE_INFO.plusCode}</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -582,7 +616,7 @@ export function CompanyProfilePage() {
           {/* Industrial Coverage & Accreditation Strip (Hero-to-Overview Bridge) */}
           <div
             aria-label="Industrial metrics and active service corridors"
-            className="mt-10 rounded-2xl border border-white/12 bg-[#14161d]/90 p-5 shadow-xl backdrop-blur-md sm:mt-12 sm:p-6"
+            className="mt-8 rounded-2xl border border-white/12 bg-[#14161d]/90 p-5 shadow-xl backdrop-blur-md sm:mt-10 sm:p-6"
           >
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
